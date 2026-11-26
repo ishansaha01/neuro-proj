@@ -81,6 +81,18 @@ Output: simulated CT volume in HU from the same head, plus the scan settings use
 - [x] Metrics: decoding accuracy, activation-map overlap, CBV correlation, contrast, uncertainty calibration, runtime.
 - [ ] Robustness: elastic solver with shear waves, perturbed HU maps, a different solver; then real transcranial data.
 
+### Phase 6 — 3D ultrasound physics *(from 25 Nov; plan approved 25 Nov, decision D-024)*
+Simulator only; 3D reconstruction is the next phase. The 2D pipeline and reconstruction keep working unchanged.
+- [ ] Docs: D-024, `docs/ARCHITECTURE.md` contracts for 3D.
+- [ ] Core geometry: `ProbeFrame`, `sample_frame`, `VolumeMedium`, `MatrixTransducer` (32 x 32), 2-tilt plane waves, 3D reference Green's function.
+- [ ] 3D eikonal solver; timing gate (measured s per node per element on the M5 Pro, projected demo cost, user confirms the size if over target).
+- [ ] 3D ray integrals (travel time, absorption, 3D interface transmission, transport-equation spreading) and the ray-parameter bank.
+- [ ] 3D imaging chain: synthesis, beamforming with a 2D aperture, sparse PSF operator, 3D speckle and resolution, both fidelities.
+- [ ] 3D scene, 3D CT prior, probe pose with two tilts, bundle I/O, `configs/run_demo3d.yaml` and `run_small3d.yaml`.
+- [ ] 3D viewer (volume slices, maximum-intensity projection over time, probe footprint on the head).
+- [ ] Demo run from seed 0 and comparison with the 2D run of the same pose.
+- Evals planned: E-FUS-026 to E-FUS-035, E-DATA-012, E-DATA-013 (claims in the change-log entry of 25 Nov).
+
 ### Open items *(as of the evening of 17 Nov, after the fixes to speckle, refraction and the skull model)*
 
 Next steps, most important first:
@@ -168,9 +180,40 @@ The statistical tier's speckle variance is derived per pixel from the local bloo
 **D-023 — The unknown skull is a CT model in medium space, used for its delays, calibrated by re-beamforming.** *Decided while building, 17 Nov. Replaces the per-element phase screen of the first reconstruction design.*
 The skull model is a family of media built from the scene's CT image: HU-mapping constants within the CT package's ranges plus 16 smooth lateral modes of extra slowness in bone. Its parameters are calibrated per scene by maximising a focus criterion on re-beamformed data (time-averaged blood power over the beamformer's noise floor), starting from the nominal CT mapping. Reconstruction then works on condition averages (rest mean, task mean), not single images. Three choices to confirm: (a) the model is used for delays only, because its amplitudes are wrong by more than a decade and destroy the image; (b) re-beamforming is emulated at the operator level, since the datasets hold images and not channel data, and the criterion is computed on the expected time-averaged image; (c) one common amplitude per model is matched assuming a mean brain CBV of 0.03. The first design stays available (`--design screen`) with its evals.
 
+
+**D-024 — Ultrasound in 3D: a 32 x 32 matrix probe imaging a volume, refraction through the skull in 3D.** *Decided by the user, 25 Nov. Supersedes D-003; changes the storage of D-006 and D-007 for 3D; extends D-015, D-021 and D-022.*
+D-003 kept the ultrasound in 2D because a full-wave 3D grid at 2 MHz has about 10^9 points. The 3D move keeps full wave out of data generation (as D-008 already does) and uses the bent-ray model in 3D. The probe is a 32 x 32 matrix at 1-wavelength pitch (0.77 mm at 2 MHz, about 25 mm square), the layout of the 1024-element probe in Rabut et al., Nature Methods 16:994, 2019 (4D fUS in rats; element count from the paper's supplementary information, not checked against the full text). Four 2D storage and physics choices do not scale and are replaced:
+1. Per-frequency Green's banks (about 42 GB per bank at 1024 elements x 31^3 nodes x 136 frequencies) are replaced by a ray-parameter bank: three float32 values per element and node, from which B(f) is rebuilt exactly (about 0.2 GB).
+2. The dense operator `H` (about 4.3 GB per beamformer at 32^3 voxels) becomes sparse, with a support box that keeps 99 % of the energy.
+3. A 3D eikonal solver, the same factored sweeping method as the 2D one.
+4. Line-source physics is replaced by point-source physics: the spherical reference Green's function, transport-equation spreading, a 2D receive aperture, and a 3D resolution cell.
+Provisional demo size, to be fixed after the timing gate: 2 MHz, 9 transmits (3 x 3 tilts over ±10°), 24 x 24 x 30 mm of 1 mm voxels, a 0.25 mm acoustic grid, about 48 frequencies, 120 images, under 1 hour and 12 GB per scene on the M5 Pro. Known limits carried over from 2D: first arrival only, no reverberation, fluid skull.
 ---
 
 ## 3. Change log
+
+### 2026-11-25 — Plan the move to 3D ultrasound (D-024, Phase 6); update the architecture contracts
+- **What:** Recorded decision D-024 (ultrasound in 3D with a 32 x 32 matrix probe; the user chose the probe and a simulator-first scope) and the Phase 6 milestones. Updated `docs/ARCHITECTURE.md` before any code, as it requires:
+  - the probe frame, whose `y = 0` plane is the 2D imaging plane, so 2D and 3D runs of one pose are comparable;
+  - `ProbeFrame` and `frame_points`; `VolumeMedium`, sharing its maps with `PlaneMedium`; one sampler, `sample_frame`, wrapped by `sample_plane`;
+  - the 3D reference Green's function; the matrix transducer and two-tilt plane waves (reducing to the 2D sequence when the elevation tilt is 0);
+  - the ray-parameter bank; transport-equation spreading; the 3D eikonal; sparse operators; 3D speckle;
+  - `build_volume_scene`, a thick CT slab, and the scale of 3D runs.
+- **Why:** the user asked for the ultrasound itself in 3D. The code map behind the plan found no conceptual blocker, only the four storage and physics choices listed in D-024.
+- **Evals planned** (claims fixed now, thresholds set when each is written, before it runs):
+  - E-FUS-026: the 3D eikonal is r/c in water.
+  - E-FUS-027: on a y-invariant medium, the 3D mid-plane times equal the 2D solver's.
+  - E-FUS-028: travel time through a flat slab for an element offset in elevation matches Snell.
+  - E-FUS-029: amplitude falls as 1/r in water.
+  - E-FUS-030: amplitude through a flat slab matches point-source spreading in layered media.
+  - E-FUS-031: bent-ray matches 3D k-Wave on a small low-frequency slab.
+  - E-FUS-032: the ray-parameter bank rebuilds the per-frequency bank exactly.
+  - E-FUS-033: water PSF widths match diffraction theory for the 2D aperture.
+  - E-FUS-034: the sparse operator keeps at least 99 % of the dense energy.
+  - E-FUS-035: the statistical tier matches the scatterer tier in 3D.
+  - E-DATA-012: a homogenised flat slab removes the aberration delay spread in 3D.
+  - E-DATA-013: 3D determinism and seed-stream isolation.
+- **Files:** `ROADMAP.md`, `docs/ARCHITECTURE.md`
 
 ### 2026-11-25 — Add the interactive viewer; share palette, time-course helpers and beamformer titles
 - **What:** `scripts/export_viewer.py` packs one saved run (`run_pipeline.py --save-media`) into a self-contained HTML page (`src/neurosim/viewer/export.py` builds the payload, `src/neurosim/viewer/viewer.html` draws it; no external libraries). The page has three sections:
