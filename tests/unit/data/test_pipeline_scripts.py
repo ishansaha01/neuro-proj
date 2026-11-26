@@ -1,9 +1,12 @@
-"""scripts/run_pipeline.py, plot_run.py and make_dataset.py: smoke tests on the quick run."""
+"""scripts/run_pipeline.py, plot_run.py, export_viewer.py and make_dataset.py: smoke tests on
+the quick run."""
 
 from __future__ import annotations
 
 import json
+import re
 
+import h5py
 import yaml
 
 from neurosim.common import io as common_io
@@ -11,7 +14,8 @@ from neurosim.common.config import dump_yaml
 from neurosim.data.io import load_run, media_paths
 from neurosim.data.sweep import INDEX_NAME, scene_file
 from neurosim.head.io import load_plane_medium
-from scripts import make_dataset, plot_run, run_pipeline
+from neurosim.viewer.export import decode_array
+from scripts import export_viewer, make_dataset, plot_run, run_pipeline
 
 from .conftest import SMALL_SEED
 
@@ -40,6 +44,28 @@ def test_run_pipeline_estimates_then_saves_run_and_media_and_plot_run_draws_them
     figure = tmp_path / "run.png"
     assert plot_run.main(["--run", str(out), "--out", str(figure)]) == 0
     assert figure.read_bytes().startswith(b"\x89PNG") and figure.stat().st_size > 20_000
+
+    page = tmp_path / "viewer.html"
+    assert export_viewer.main(["--run", str(out), "--out", str(page)]) == 0
+    assert "reproduces the run's plane medium exactly" in capsys.readouterr().out
+    text = page.read_text(encoding="utf-8")
+    payload = json.loads(
+        re.search(r'<script id="payload" type="application/json">(.*?)</script>', text,
+                  flags=re.DOTALL).group(1)
+    )
+    n_images = quick_cfg.trials.n_images
+    for beamformer in payload["fus"]["beamformers"]:
+        assert decode_array(beamformer["blood"]).shape == (n_images, *scene.pixel_grid.shape)
+    assert [course["key"] for course in payload["fus"]["courses"]][0] == "truth"
+    assert len(payload["head"]["outlines"]["pixels"]) == 4
+
+    # A run whose stored seed names another head is refused, and nothing is written.
+    with h5py.File(out, "r+") as bundle:
+        bundle.attrs["root_seed"] = SMALL_SEED + 1
+    refused = tmp_path / "refused.html"
+    assert export_viewer.main(["--run", str(out), "--out", str(refused)]) == 1
+    assert "is not the run's head; nothing written" in capsys.readouterr().out
+    assert not refused.exists()
 
 
 def test_make_dataset_estimates_then_generates_the_requested_scenes(tmp_path, quick_cfg, capsys):

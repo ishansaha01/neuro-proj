@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>neurosim viewer</title>
+<style>
+  :root {
+    --bg: #fcfcfb; --surface: #ffffff; --ink: #0b0b0b; --muted: #52514e; --faint: #898781;
+    --line: #e4e3df; --accent: #2a78d6; --chip: #f1f0ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141413; --surface: #1d1d1b; --ink: #f2f1ec; --muted: #b5b3ab; --faint: #8a8880;
+      --line: #33322f; --accent: #5b9bea; --chip: #2a2a27;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141413; --surface: #1d1d1b; --ink: #f2f1ec; --muted: #b5b3ab; --faint: #8a8880;
+    --line: #33322f; --accent: #5b9bea; --chip: #2a2a27;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 16px; margin: 0; }
+  .sub { color: var(--muted); margin: 0; }
+  .prov { color: var(--faint); font-size: 12px; margin-top: 6px; word-break: break-word; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+            padding: 16px; margin-top: 16px; }
+  .head-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline;
+              justify-content: space-between; margin-bottom: 12px; }
+  .note { color: var(--muted); font-size: 13px; margin: 4px 0 0; max-width: 80ch; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+              margin-bottom: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px;
+         overflow: hidden; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; color: var(--ink); padding: 6px 10px;
+                font: inherit; font-size: 13px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  button.btn { border: 1px solid var(--line); background: var(--chip); color: var(--ink);
+               border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px;
+               cursor: pointer; min-width: 72px; }
+  label.inline { display: inline-flex; gap: 6px; align-items: center; color: var(--muted);
+                 font-size: 13px; }
+  input[type="range"] { accent-color: var(--accent); }
+  select { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink);
+           border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .grid.five { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  figure { margin: 0; min-width: 0; }
+  figcaption { font-size: 13px; color: var(--ink); margin-bottom: 6px; display: flex;
+               flex-direction: column; }
+  figcaption .val { color: var(--muted); font-size: 12px; min-height: 1.45em;
+                    font-variant-numeric: tabular-nums; }
+  .stage { position: relative; width: 100%; background: var(--chip); border-radius: 6px;
+           overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage canvas.base { image-rendering: pixelated; }
+  .slider { width: 100%; margin-top: 6px; }
+  .readout { font-size: 13px; color: var(--muted); min-height: 1.45em;
+             font-variant-numeric: tabular-nums; margin-top: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 12px;
+            color: var(--muted); align-items: center; }
+  .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px;
+            vertical-align: -2px; margin-right: 5px; border: 1px solid rgba(0,0,0,0.12); }
+  .bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px;
+         color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar canvas { flex: 1; height: 10px; border-radius: 3px; min-width: 60px; }
+  .series { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .series button { border: 1px solid var(--line); background: transparent; color: var(--ink);
+                   border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px;
+                   cursor: pointer; }
+  .series button[aria-pressed="false"] { opacity: 0.4; }
+  .series i { display: inline-block; width: 14px; height: 3px; border-radius: 2px;
+              vertical-align: 3px; margin-right: 6px; }
+  #timeline { width: 100%; height: 200px; display: block; margin-top: 12px; cursor: pointer; }
+  .stat { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  #status { color: var(--muted); margin-top: 16px; }
+  .err { color: #c0392b; }
+</style>
+</head>
+<body>
+<main>
+  <h1>neurosim viewer</h1>
+  <p class="sub">One simulated run: the 3D ground-truth head, the imaging plane under the probe, and the functional-ultrasound images through the skull.</p>
+  <div class="prov" id="prov"></div>
+  <div id="status">Decoding the run…</div>
+
+  <section id="s-head" hidden>
+    <div class="head-row">
+      <div>
+        <h2>1 · Ground-truth head</h2>
+        <p class="note">Three orthogonal slices through the 3D head. Drag a slider to move a slice; click a view to move the other two slices to that point. The dark outline is the 2D imaging plane the ultrasound is simulated in, and the orange outline is the patch the fUS images cover, both projected onto each view. The plane is almost parallel to the y slice, so it shows full size there and edge-on in the other two.</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" id="head-field" role="group" aria-label="Map"></div>
+      <label class="inline"><input type="checkbox" id="head-plane" checked> imaging plane</label>
+    </div>
+    <div class="grid" id="head-views"></div>
+    <div class="readout" id="head-readout">Hover a view to read values.</div>
+    <div id="head-key"></div>
+  </section>
+
+  <section id="s-plane" hidden>
+    <div class="head-row">
+      <div>
+        <h2>2 · Imaging plane</h2>
+        <p class="note" id="plane-note"></p>
+      </div>
+    </div>
+    <div class="grid" id="plane-views"></div>
+    <div class="readout" id="plane-readout">Hover a map to read values.</div>
+  </section>
+
+  <section id="s-fus" hidden>
+    <div class="head-row">
+      <div>
+        <h2>3 · Functional ultrasound through the skull</h2>
+        <p class="note">Power Doppler images (blood signal minus the noise floor) for each way of beamforming, next to the true blood volume. A single image is about one speckle look; raise <b>average over</b> to see what averaging recovers. Each panel has its own colour scale (its 99th percentile at this averaging), so compare patterns, not brightness. <b>r</b> is the correlation with the true blood volume inside the brain over the same images.</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn" id="play">Play</button>
+      <label class="inline">image <input type="range" id="frame" min="0" value="0"></label>
+      <span class="readout" style="margin:0" id="frame-label"></span>
+      <label class="inline">speed
+        <select id="speed"><option value="2">2 /s</option><option value="5" selected>5 /s</option><option value="10">10 /s</option><option value="20">20 /s</option></select>
+      </label>
+      <label class="inline">average over <input type="range" id="window" min="1" max="40" value="1"> <span id="window-label"></span></label>
+      <label class="inline"><input type="checkbox" id="outline" checked> activated region</label>
+    </div>
+    <div class="grid five" id="fus-views"></div>
+    <div class="bar"><span>0</span><canvas id="fus-bar" width="256" height="1"></canvas><span>99th percentile of each panel</span></div>
+    <canvas id="timeline" aria-label="Activated-region time course"></canvas>
+    <div class="series" id="series"></div>
+    <p class="note">Time course: fractional change of the activated region (activation-weighted sum, relative to the rest images), computed by the simulator's own code. Shaded: task blocks. The averaging above also smooths these curves. Click the plot to jump to an image.</p>
+  </section>
+</main>
+
+<script id="payload" type="application/json">__NEUROSIM_PAYLOAD__</script>
+<script>
+"use strict";
+const P = JSON.parse(document.getElementById("payload").textContent);
+const $ = (id) => document.getElementById(id);
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+async function decode(enc) {
+  const binary = atob(enc.data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const buffer = await new Response(stream).arrayBuffer();
+  return enc.dtype === "uint8" ? new Uint8Array(buffer) : new Float32Array(buffer);
+}
+
+function hexRgb(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+// 256-entry RGB table, linear in RGB between the palette stops (as matplotlib's from_list).
+function rampLut(stops) {
+  const rgb = stops.map(hexRgb), lut = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i < 256; i++) {
+    const x = (i / 255) * (rgb.length - 1), a = Math.min(Math.floor(x), rgb.length - 2), f = x - a;
+    for (let c = 0; c < 3; c++) lut[i * 3 + c] = rgb[a][c] + f * (rgb[a + 1][c] - rgb[a][c]);
+  }
+  return lut;
+}
+const RAMP = rampLut(P.palette.magnitude);
+const TISSUE = P.palette.tissue.map(hexRgb);
+
+function drawBar(canvas) {
+  const ctx = canvas.getContext("2d"), img = ctx.createImageData(256, 1);
+  for (let i = 0; i < 256; i++) {
+    img.data.set([RAMP[i * 3], RAMP[i * 3 + 1], RAMP[i * 3 + 2], 255], i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function fmt(v, unit) {
+  const a = Math.abs(v);
+  const s = a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toFixed(3);
+  return unit ? `${s} ${unit}` : s;
+}
+
+// A stage: a pixelated base canvas at native resolution plus a crisp overlay canvas.
+function makeStage(parent, width, height, caption) {
+  const fig = document.createElement("figure");
+  const cap = document.createElement("figcaption");
+  const title = document.createElement("span"), val = document.createElement("span");
+  title.textContent = caption; val.className = "val";
+  cap.append(title, val);
+  const stage = document.createElement("div");
+  stage.className = "stage";
+  stage.style.aspectRatio = `${width} / ${height}`;
+  const base = document.createElement("canvas"), over = document.createElement("canvas");
+  base.className = "base"; base.width = width; base.height = height;
+  stage.append(base, over);
+  fig.append(cap, stage);
+  parent.append(fig);
+  const s = { fig, title, val, stage, base, over, width, height,
+              image: base.getContext("2d").createImageData(width, height) };
+  s.fitOverlay = () => {
+    const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    // A hidden stage measures 0 x 0; a zero-size canvas then draws nothing.
+    over.width = Math.round(r.width * dpr);
+    over.height = Math.round(r.height * dpr);
+    return over.getContext("2d");
+  };
+  s.pixelAt = (event) => {
+    const r = base.getBoundingClientRect();
+    const c = Math.floor(((event.clientX - r.left) / r.width) * width);
+    const row = Math.floor(((event.clientY - r.top) / r.height) * height);
+    return c >= 0 && c < width && row >= 0 && row < height ? [c, row] : null;
+  };
+  return s;
+}
+
+// ---------------------------------------------------------------- 1. head
+async function setupHead() {
+  const H = P.head, [nx, ny, nz] = H.grid.shape, sp = H.grid.spacing, o = H.grid.origin;
+  const labels = await decode(H.labels);
+  const fields = [];
+  for (const f of H.fields) fields.push({ ...f, q: await decode(f.q) });
+  const n = [nx, ny, nz], names = ["x", "y", "z"];
+  const idx = (i, j, k) => (i * ny + j) * nz + k;
+  const mm = (axis, i) => (o[axis] + i * sp) * P.mm_per_m;
+  // Start at the voxel where the activation is largest.
+  const act = fields.find((f) => f.key === "activation").q;
+  let best = 0;
+  for (let t = 1; t < act.length; t++) if (act[t] > act[best]) best = t;
+  const pos = [Math.floor(best / (ny * nz)), Math.floor(best / nz) % ny, best % nz];
+  // Per view: the axis normal to the slice, then the horizontal and the vertical (up) axis.
+  const VIEWS = [[0, 1, 2], [1, 0, 2], [2, 0, 1]];
+  let mode = "tissue", showPlane = true;
+
+  const seg = $("head-field");
+  const modes = [{ key: "tissue", title: "tissue" }, ...fields.map((f) => ({ key: f.key, title: f.title }))];
+  for (const m of modes) {
+    const b = document.createElement("button");
+    b.textContent = m.title; b.setAttribute("aria-pressed", String(m.key === mode));
+    b.onclick = () => { mode = m.key; [...seg.children].forEach((c) => c.setAttribute("aria-pressed", String(c === b))); drawAll(); drawKey(); };
+    seg.append(b);
+  }
+  $("head-plane").onchange = (e) => { showPlane = e.target.checked; drawAll(); };
+
+  const views = VIEWS.map(([a, h, v]) => {
+    const s = makeStage($("head-views"), n[h], n[v], "");
+    s.axes = [a, h, v];
+    const slider = document.createElement("input");
+    slider.type = "range"; slider.className = "slider"; slider.min = 0; slider.max = n[a] - 1;
+    slider.setAttribute("aria-label", `${names[a]} slice`);
+    slider.oninput = () => { pos[a] = +slider.value; drawAll(); };
+    s.fig.append(slider); s.slider = slider;
+    s.voxel = (c, r) => { const p = pos.slice(); p[h] = c; p[v] = n[v] - 1 - r; return p; };
+    s.base.parentElement.addEventListener("mousemove", (e) => {
+      const px = s.pixelAt(e); if (!px) return;
+      readout(s.voxel(px[0], px[1]));
+    });
+    s.base.parentElement.addEventListener("click", (e) => {
+      const px = s.pixelAt(e); if (!px) return;
+      const p = s.voxel(px[0], px[1]); pos[h] = p[h]; pos[v] = p[v]; drawAll(); readout(p);
+    });
+    return s;
+  });
+
+  function valueAt(f, t) { return f.lo + (f.q[t] / 255) * (f.hi - f.lo); }
+  function readout(p) {
+    const t = idx(p[0], p[1], p[2]);
+    const parts = [`x ${fmt(mm(0, p[0]))}, y ${fmt(mm(1, p[1]))}, z ${fmt(mm(2, p[2]))} mm`,
+                   H.tissues[labels[t]]];
+    for (const f of fields) parts.push(`${f.title} ${fmt(valueAt(f, t), f.unit === "m/s" || f.unit === "kg/m³" ? f.unit : "")}`);
+    $("head-readout").textContent = parts.join(" · ");
+  }
+
+  function drawView(s) {
+    const [a, h, v] = s.axes, d = s.image.data, field = fields.find((f) => f.key === mode);
+    s.slider.value = pos[a];
+    s.title.textContent = `${names[a]} = ${fmt(mm(a, pos[a]))} mm`;
+    for (let r = 0; r < s.height; r++) {
+      for (let c = 0; c < s.width; c++) {
+        const p = [0, 0, 0]; p[a] = pos[a]; p[h] = c; p[v] = s.height - 1 - r;
+        const t = idx(p[0], p[1], p[2]);
+        let rgb;
+        if (field) { const q = field.q[t]; rgb = [RAMP[q * 3], RAMP[q * 3 + 1], RAMP[q * 3 + 2]]; }
+        else rgb = TISSUE[labels[t]];
+        const o4 = (r * s.width + c) * 4;
+        d[o4] = rgb[0]; d[o4 + 1] = rgb[1]; d[o4 + 2] = rgb[2]; d[o4 + 3] = 255;
+      }
+    }
+    s.base.getContext("2d").putImageData(s.image, 0, 0);
+    const ctx = s.fitOverlay(), W = s.over.width, Hh = s.over.height;
+    const cx = ((pos[h] + 0.5) / s.width) * W, cy = ((s.height - 1 - pos[v] + 0.5) / s.height) * Hh;
+    ctx.strokeStyle = "rgba(11,11,11,0.55)"; ctx.lineWidth = Math.max(1, W / 400);
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, Hh); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
+    if (showPlane) {
+      // Project each outline onto the view by dropping the slice-normal index.
+      const X = (p) => ((p[h] + 0.5) / s.width) * W, Y = (p) => ((s.height - 1 - p[v] + 0.5) / s.height) * Hh;
+      ctx.setLineDash([]);
+      for (const [corners, colour, width] of [[H.outlines.plane, P.palette.ink, 1.5], [H.outlines.pixels, "#eb6834", 2.5]]) {
+        ctx.strokeStyle = colour; ctx.lineWidth = width * (window.devicePixelRatio || 1);
+        ctx.beginPath();
+        corners.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))));
+        ctx.closePath(); ctx.stroke();
+      }
+    }
+    s.val.textContent = `${names[h]} → , ${names[v]} ↑`;
+  }
+  function drawAll() { views.forEach(drawView); }
+  function drawKey() {
+    const key = $("head-key"); key.innerHTML = "";
+    const field = fields.find((f) => f.key === mode);
+    if (!field) {
+      const lg = document.createElement("div"); lg.className = "legend";
+      H.tissues.forEach((name, i) => {
+        const e = document.createElement("span");
+        e.innerHTML = `<span class="swatch" style="background:${P.palette.tissue[i]}"></span>${name}`;
+        lg.append(e);
+      });
+      key.append(lg); return;
+    }
+    const bar = document.createElement("div"); bar.className = "bar";
+    const c = document.createElement("canvas"); c.width = 256; c.height = 1; drawBar(c);
+    const lo = document.createElement("span"), hi = document.createElement("span");
+    lo.textContent = fmt(field.lo); hi.textContent = `${fmt(field.hi)} ${field.unit}`;
+    bar.append(lo, c, hi); key.append(bar);
+    const note = document.createElement("div"); note.className = "stat";
+    note.textContent = `Stored at 8 bits: values are exact to within ${fmt((field.hi - field.lo) / 510)} ${field.unit}.`;
+    key.append(note);
+  }
+  window.addEventListener("resize", drawAll);
+  $("s-head").hidden = false;
+  drawAll(); drawKey(); readout(pos);
+}
+
+// ---------------------------------------------------------------- 2. plane
+async function setupPlane() {
+  const G = P.plane, [nzp, nxp] = G.grid.shape, sp = G.grid.spacing, [z0, x0] = G.grid.origin;
+  const labels = await decode(G.labels);
+  const maps = [];
+  for (const m of G.maps) maps.push({ ...m, q: await decode(m.q) });
+  $("s-plane").hidden = false;
+  const F = P.fus.grid, half = F.spacing / 2;
+  const box = { z0: F.origin[0] - half, z1: F.origin[0] + (F.shape[0] - 0.5) * F.spacing,
+                x0: F.origin[1] - half, x1: F.origin[1] + (F.shape[1] - 0.5) * F.spacing };
+  $("plane-note").textContent =
+    `The 2D slice the ultrasound is simulated in (depth down from the probe). The CT-derived map is what the scanner side would know: it explains ${(100 * G.ct_r2).toFixed(0)} % of the variance of the true skull sound speed here. Dashed: the area the fUS images cover.`;
+  const toMm = (m) => m * P.mm_per_m;
+  const entries = [...maps, { key: "tissue", title: "tissue", unit: "" }];
+  for (const m of entries) {
+    const s = makeStage($("plane-views"), nxp, nzp, m.title);
+    const d = s.image.data;
+    for (let t = 0; t < nzp * nxp; t++) {
+      const rgb = m.q ? [RAMP[m.q[t] * 3], RAMP[m.q[t] * 3 + 1], RAMP[m.q[t] * 3 + 2]] : TISSUE[labels[t]];
+      d.set([rgb[0], rgb[1], rgb[2], 255], t * 4);
+    }
+    s.base.getContext("2d").putImageData(s.image, 0, 0);
+    if (m.q) s.val.textContent = `${fmt(m.lo)} – ${fmt(m.hi)} ${m.unit}`;
+    const drawBox = () => {
+      const ctx = s.fitOverlay(), W = s.over.width, Hh = s.over.height;
+      const X = (x) => ((x - (x0 - sp / 2)) / (nxp * sp)) * W, Z = (z) => ((z - (z0 - sp / 2)) / (nzp * sp)) * Hh;
+      ctx.setLineDash([5, 4]); ctx.lineWidth = Math.max(1, W / 300); ctx.strokeStyle = "rgba(11,11,11,0.8)";
+      ctx.strokeRect(X(box.x0), Z(box.z0), X(box.x1) - X(box.x0), Z(box.z1) - Z(box.z0));
+    };
+    drawBox(); window.addEventListener("resize", drawBox);
+    s.stage.addEventListener("mousemove", (e) => {
+      const px = s.pixelAt(e); if (!px) return;
+      const t = px[1] * nxp + px[0];
+      const parts = [`lateral ${fmt(toMm(x0 + px[0] * sp))} mm, depth ${fmt(toMm(z0 + px[1] * sp))} mm`, P.head.tissues[labels[t]]];
+      for (const mm of maps) parts.push(`${mm.title} ${fmt(mm.lo + (mm.q[t] / 255) * (mm.hi - mm.lo), mm.unit)}`);
+      $("plane-readout").textContent = parts.join(" · ");
+    });
+  }
+}
+
+// ---------------------------------------------------------------- 3. fUS
+async function setupFus() {
+  const U = P.fus, [nz, nx] = U.grid.shape, npx = nz * nx, n = U.time.length;
+  const mask = await decode(U.brain_mask), act = await decode(U.activation);
+  const panels = [{ key: "truth", title: "true blood volume (CBV)", color: P.palette.ink, data: await decode(U.cbv) }];
+  for (const b of U.beamformers) panels.push({ ...b, data: await decode(b.blood) });
+  // Prefix sums over images, so any trailing average costs one pass over the pixels.
+  for (const p of panels) {
+    p.cum = new Float64Array((n + 1) * npx);
+    for (let t = 0; t < n; t++) for (let i = 0; i < npx; i++)
+      p.cum[(t + 1) * npx + i] = p.cum[t * npx + i] + p.data[t * npx + i];
+  }
+  let frame = 0, win = 1, playing = false, timer = null, outline = true;
+  const avg = (p, t, w) => {
+    const a = Math.max(0, t - w + 1), out = new Float64Array(npx);
+    for (let i = 0; i < npx; i++) out[i] = (p.cum[(t + 1) * npx + i] - p.cum[a * npx + i]) / (t + 1 - a);
+    return out;
+  };
+  const corr = (u, v) => {
+    let su = 0, sv = 0, k = 0;
+    for (let i = 0; i < npx; i++) if (mask[i]) { su += u[i]; sv += v[i]; k++; }
+    su /= k; sv /= k;
+    let a = 0, b = 0, c = 0;
+    for (let i = 0; i < npx; i++) if (mask[i]) { const du = u[i] - su, dv = v[i] - sv; a += du * dv; b += du * du; c += dv * dv; }
+    return a / Math.sqrt(b * c);
+  };
+  // Colour scale: the 99th percentile of every averaged image of the panel at this window.
+  const scaleFor = (p) => {
+    const all = new Float64Array(n * npx);
+    for (let t = 0; t < n; t++) all.set(avg(p, t, win), t * npx);
+    all.sort();
+    return Math.max(all[Math.floor(0.99 * (all.length - 1))], 1e-30);
+  };
+  const stages = panels.map((p) => {
+    const s = makeStage($("fus-views"), nx, nz, p.title);
+    const stat = document.createElement("div"); stat.className = "stat"; s.fig.append(stat); s.stat = stat;
+    return s;
+  });
+  const timeline = $("timeline"), seriesOn = Object.fromEntries(U.courses.map((c) => [c.key, true]));
+  for (const c of U.courses) {
+    const b = document.createElement("button");
+    b.innerHTML = `<i style="background:${c.key === "truth" ? "var(--ink)" : c.color}"></i>${c.title}`;
+    b.setAttribute("aria-pressed", "true");
+    b.onclick = () => { seriesOn[c.key] = !seriesOn[c.key]; b.setAttribute("aria-pressed", String(seriesOn[c.key])); drawTimeline(); };
+    $("series").append(b);
+  }
+  const mmX = (c) => (U.grid.origin[1] + c * U.grid.spacing) * P.mm_per_m;
+  const mmZ = (r) => (U.grid.origin[0] + r * U.grid.spacing) * P.mm_per_m;
+  stages.forEach((s, k) => s.stage.addEventListener("mousemove", (e) => {
+    const px = s.pixelAt(e); if (!px) return;
+    s.val.textContent = `${fmt(mmX(px[0]))}, ${fmt(mmZ(px[1]))} mm`;
+  }));
+
+  function drawOutline(s) {
+    const ctx = s.fitOverlay(); if (!outline) return;
+    const W = s.over.width, Hh = s.over.height, cw = W / nx, ch = Hh / nz;
+    const on = (r, c) => r >= 0 && r < nz && c >= 0 && c < nx && act[r * nx + c] >= 0.5;
+    ctx.strokeStyle = "#eb6834"; ctx.lineWidth = Math.max(1.5, W / 160); ctx.beginPath();
+    for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) {
+      if (!on(r, c)) continue;
+      if (!on(r - 1, c)) { ctx.moveTo(c * cw, r * ch); ctx.lineTo((c + 1) * cw, r * ch); }
+      if (!on(r + 1, c)) { ctx.moveTo(c * cw, (r + 1) * ch); ctx.lineTo((c + 1) * cw, (r + 1) * ch); }
+      if (!on(r, c - 1)) { ctx.moveTo(c * cw, r * ch); ctx.lineTo(c * cw, (r + 1) * ch); }
+      if (!on(r, c + 1)) { ctx.moveTo((c + 1) * cw, r * ch); ctx.lineTo((c + 1) * cw, (r + 1) * ch); }
+    }
+    ctx.stroke();
+  }
+
+  function drawFrame() {
+    const truth = avg(panels[0], frame, win);
+    panels.forEach((p, k) => {
+      const s = stages[k], img = k === 0 ? truth : avg(p, frame, win), d = s.image.data;
+      for (let i = 0; i < npx; i++) {
+        const q = Math.round(Math.min(Math.max(img[i] / p.scale, 0), 1) * 255);
+        d.set([RAMP[q * 3], RAMP[q * 3 + 1], RAMP[q * 3 + 2], 255], i * 4);
+      }
+      s.base.getContext("2d").putImageData(s.image, 0, 0);
+      drawOutline(s);
+      s.stat.textContent = k === 0 ? "ground truth" : `r = ${corr(img, truth).toFixed(2)}`;
+    });
+    const a = Math.max(0, frame - win + 1);
+    $("frame").value = frame;
+    $("frame-label").textContent = `t = ${U.time[frame].toFixed(0)} s · ${U.label[frame] ? "task" : "rest"}` +
+      (win > 1 ? ` · images ${a + 1}–${frame + 1}` : ` · image ${frame + 1} of ${n}`);
+    drawTimeline();
+  }
+
+  function smooth(values) {
+    if (win === 1) return values;
+    const out = []; let s = 0;
+    for (let t = 0; t < values.length; t++) { s += values[t]; if (t >= win) s -= values[t - win]; out.push(s / Math.min(t + 1, win)); }
+    return out;
+  }
+  function drawTimeline() {
+    const dpr = window.devicePixelRatio || 1, r = timeline.getBoundingClientRect();
+    timeline.width = Math.round(r.width * dpr); timeline.height = Math.round(r.height * dpr);
+    const ctx = timeline.getContext("2d"); ctx.scale(dpr, dpr);
+    const W = r.width, Hh = r.height, L = 44, R = 10, T = 8, B = 26;
+    const t0 = U.time[0], t1 = U.time[n - 1];
+    const curves = U.courses.filter((c) => seriesOn[c.key]).map((c) => ({ ...c, v: smooth(c.values) }));
+    let lo = -0.05, hi = 0.05;
+    for (const c of curves) for (const v of c.v) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const X = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R), Y = (v) => T + ((hi - v) / (hi - lo)) * (Hh - T - B);
+    ctx.fillStyle = cssVar("--chip");
+    for (const [a, b] of U.blocks) ctx.fillRect(X(a), T, X(b) - X(a), Hh - T - B);
+    ctx.strokeStyle = cssVar("--line"); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(W - R, Y(0)); ctx.stroke();
+    ctx.fillStyle = cssVar("--muted"); ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (const v of [lo, 0, hi]) ctx.fillText(`${(100 * v).toFixed(0)} %`, L - 6, Y(v));
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    const step = (t1 - t0) > 60 ? 20 : 10;
+    for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) ctx.fillText(`${t} s`, X(t), Hh - B + 6);
+    for (const c of curves) {
+      ctx.strokeStyle = c.key === "truth" ? cssVar("--ink") : c.color;
+      ctx.lineWidth = c.key === "truth" ? 2.25 : 1.5; ctx.beginPath();
+      c.v.forEach((v, t) => (t ? ctx.lineTo(X(U.time[t]), Y(v)) : ctx.moveTo(X(U.time[t]), Y(v))));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = cssVar("--accent"); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(U.time[frame]), T); ctx.lineTo(X(U.time[frame]), Hh - B); ctx.stroke();
+    timeline._x = (px) => Math.round(((px - L) / (W - L - R)) * (n - 1));
+  }
+
+  function rescale() { panels.forEach((p) => { p.scale = scaleFor(p); }); }
+  $("frame").max = n - 1;
+  $("frame").oninput = (e) => { frame = +e.target.value; drawFrame(); };
+  $("window").oninput = (e) => { win = +e.target.value; $("window-label").textContent = `${win} image${win > 1 ? "s" : ""}`; rescale(); drawFrame(); };
+  $("outline").onchange = (e) => { outline = e.target.checked; drawFrame(); };
+  timeline.onclick = (e) => { const r = timeline.getBoundingClientRect(); frame = Math.min(n - 1, Math.max(0, timeline._x(e.clientX - r.left))); drawFrame(); };
+  const stop = () => { playing = false; clearInterval(timer); $("play").textContent = "Play"; };
+  const start = () => {
+    playing = true; $("play").textContent = "Pause";
+    timer = setInterval(() => { frame = (frame + 1) % n; drawFrame(); }, 1000 / +$("speed").value);
+  };
+  $("play").onclick = () => (playing ? stop() : start());
+  $("speed").onchange = () => { if (playing) { stop(); start(); } };
+  drawBar($("fus-bar"));
+  $("window-label").textContent = "1 image";
+  window.addEventListener("resize", drawFrame);
+  $("s-fus").hidden = false;
+  rescale(); drawFrame();
+}
+
+(async () => {
+  const p = P.provenance;
+  $("prov").textContent = `seed ${p.seed} · ${p.backend} backend · ${P.fus.fidelity} fidelity · config ${p.config_hash.slice(0, 10)} · run made at ${p.run_commit.slice(0, 7)}, viewer at ${p.viewer_commit.slice(0, 7)} · 3D head regenerated and checked exact against the run · ${p.run}`;
+  try {
+    if (typeof DecompressionStream === "undefined") throw new Error("this browser cannot decompress the data (DecompressionStream is missing); use a current Chrome, Safari, Firefox or Edge");
+    await setupHead(); await setupPlane(); await setupFus();
+    $("status").hidden = true;
+  } catch (err) {
+    $("status").className = "err"; $("status").textContent = `Could not show the run: ${err.message}`;
+    throw err;
+  }
+})();
+</script>
+</body>
+</html>

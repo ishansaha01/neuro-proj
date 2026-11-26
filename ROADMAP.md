@@ -172,6 +172,23 @@ The skull model is a family of media built from the scene's CT image: HU-mapping
 
 ## 3. Change log
 
+### 2026-11-25 — Add the interactive viewer; share palette, time-course helpers and beamformer titles
+- **What:** `scripts/export_viewer.py` packs one saved run (`run_pipeline.py --save-media`) into a self-contained HTML page (`src/neurosim/viewer/export.py` builds the payload, `src/neurosim/viewer/viewer.html` draws it; no external libraries). The page has three sections:
+  - the 3D head in three slices with sliders and click-to-move, every head map with units and a hover readout, and the imaging plane and fUS patch drawn as projected outlines;
+  - the imaging plane: true and CT-derived sound speed, simulated CT, tissue;
+  - the four beamformers' power Doppler next to the true CBV over time, with play, a trailing average over 1 to 40 images, per-panel 99th-percentile scales, the correlation with the true CBV inside the brain, and the activated region's time course.
+- **Head check:** the 3D head is not stored in a run, so the export regenerates it from the run's config and seed, cuts it with the pipeline's own `sample_plane`, and requires the stored plane medium's labels, porosity and baseline CBV to match exactly (`plane_mismatches`). These three fields are the ones the skull-effect switches never change. On the demo run the match is exact; a wrong seed differs on 36 480 of 234 840 pixels. An earlier label-agreement threshold was dropped because it depended on resolution: 0.981 for the right head at 0.5 mm, but 0.877 at 2 mm.
+- **Encoding:** arrays are gzip + base64 with a fixed gzip header time, so the output is byte-identical for identical input. Head and plane maps are stored at 8 bits, so the display error is at most (max − min)/510; the page states the bound. Power Doppler stays float32.
+- **Duplication removed:**
+  - `common/palette.py` now holds the colours that `plot_head.py`, `plot_run.py` and `plot_experiment.py` each defined.
+  - `data/timecourse.py` holds `regional_change`, `task_blocks` and `rest_images`, moved out of `plot_run.py`.
+  - `data/types.BEAMFORMER_TITLES` holds the beamformer titles.
+  - `common/config.parse_yaml` parses YAML text, and `load_yaml` now uses it.
+  - Both re-rendered demo figures are pixel-identical to before the refactor.
+- **Local run notes:** on this Mac (Apple M5 Pro, numpy 2.2.6 with Accelerate) numpy prints "divide by zero / overflow / invalid value encountered in matmul" warnings. They are spurious: a plain matmul of random normals triggers them, its result equals `einsum` exactly, and every array of a generated head is finite. The demo run reproduces the committed `results/figures/demo_run_seed0.png` except the CT-corrected column, whose single brightest pixel (the column's scale) differs. Not yet explained; open item.
+- **Evals:** none added or affected (display only). Unit tests: `tests/unit/viewer/test_export.py` (encoding round trip and determinism, quantisation bound, plane outline corners, payload escaping) and an `export_viewer` smoke test, including refusal of a wrong head, in `tests/unit/data/test_pipeline_scripts.py`. 816 unit tests pass.
+- **Files:** `scripts/export_viewer.py`, `src/neurosim/viewer/{__init__.py,export.py,viewer.html}`, `src/neurosim/common/{palette.py,config.py}`, `src/neurosim/data/{timecourse.py,types.py}`, `scripts/plot_{head,run,experiment}.py`, `pyproject.toml` (package data), `tests/unit/viewer/test_export.py`, `tests/unit/data/test_pipeline_scripts.py`, `README.md`, `ROADMAP.md`.
+
 ### 2026-11-18 — Add `results/`: figures, result tables, trained prior and a summary for the write-up
 - **What:** Added a tracked `results/` folder, since everything the scripts produce goes to the git-ignored `outputs/`. It holds five figures (a generated head, one end-to-end demo run, the second-design experiment, the first-design experiment, prior samples against held-out images), the result tables and per-scene data of both experiments (`results.md`, `results.json`, `examples.npz`, `run.log`), the trained diffusion prior (`prior.pt`, 15.7 MB, with its training log), and `results/README.md`: a summary of what was built, the main results with numbers, findings about the physics, limits and caveats, the nine failing evals, provenance of every item and how to reproduce it. The head figure and the demo-run figure were regenerated with the current code (commit `adea41d`, seed 0). README: the demo command now includes `--save-media`, which `plot_run.py` needs, and points to `results/`.
 - **Why:** The write-up will be done by someone who was not part of the build and needs the plots and the analysis in the repository.

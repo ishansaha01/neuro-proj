@@ -23,6 +23,13 @@ SKULL_CT = "skull_ct"  # real skull, beamformed with the CT-derived skull model 
 SKULL_TRUE = "skull_true"  # real skull, beamformed with the true skull model (baseline)
 CLEAN_DAS = "clean_das"  # skull removed, conventional DAS (the paired clean target)
 BEAMFORMERS: tuple[str, ...] = (SKULL_DAS, SKULL_CT, SKULL_TRUE, CLEAN_DAS)
+# Display title of each beamformer, shared by every figure and the interactive viewer.
+BEAMFORMER_TITLES: dict[str, str] = {
+    CLEAN_DAS: "no skull (clean)",
+    SKULL_DAS: "skull, uncorrected",
+    SKULL_CT: "skull, CT-corrected",
+    SKULL_TRUE: "skull, true-model corrected",
+}
 
 
 @dataclass(frozen=True)

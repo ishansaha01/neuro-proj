@@ -91,6 +91,12 @@ python scripts/run_pipeline.py --config configs/run_demo.yaml --seed 0 --out out
 python scripts/plot_run.py --run outputs/demo/run.h5 --out outputs/demo/run.png
 ```
 
+To explore the same run interactively, export it as one self-contained HTML page and open it in a browser (no server, no network). It shows the 3D head in three slices you can move, the imaging plane under the probe, and the fUS images of every beamformer playing over time, with averaging and the activated region's time course. The 3D head is regenerated from the run's own config and seed, and the export refuses to write anything unless that head reproduces the run's stored plane medium exactly.
+
+```
+python scripts/export_viewer.py --run outputs/demo/run.h5 --out outputs/demo/viewer.html
+```
+
 A paired dataset, the prior and the reconstruction experiment:
 
 ```

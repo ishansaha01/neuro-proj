@@ -26,6 +26,10 @@ dev = ["pytest==9.2.0"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# The interactive viewer's page template (read by neurosim.viewer.export).
+"neurosim.viewer" = ["viewer.html"]
+
 [tool.setuptools.dynamic]
 # Single source of truth for the version: src/neurosim/__init__.py (0.1.0).
 version = { attr = "neurosim.__version__" }

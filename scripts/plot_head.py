@@ -18,25 +18,11 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap  # noqa: E402
 
+from neurosim.common.palette import MAGNITUDE_COLORS, TISSUE_COLORS  # noqa: E402
 from neurosim.head.io import load_head  # noqa: E402
 from neurosim.head.types import Tissue  # noqa: E402
 
 _MM_PER_M = 1.0e3
-# One colour per `Tissue` value: a neutral for the coupling medium, then seven
-# categorical hues in a fixed order (checked for colour-vision-deficiency
-# separation; the colour bar names every tissue, so colour is never the only cue).
-_TISSUE_COLORS = (
-    "#e1e0d9",
-    "#2a78d6",
-    "#eb6834",
-    "#1baf7a",
-    "#eda100",
-    "#e87ba4",
-    "#008300",
-    "#6250d6",
-)
-# Single-hue ramp, light to dark, for every magnitude map.
-_MAGNITUDE_COLORS = ("#f4f8fe", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b")
 # (title, colour-bar label) per plotted magnitude field of `HeadVolume`.
 _MAGNITUDES = {
     "sound_speed": ("sound speed", "m/s"),
@@ -59,9 +45,9 @@ def main(argv: list[str]) -> int:
     axes_mm = [axis * _MM_PER_M for axis in head.grid.axes()]
     center = np.unravel_index(np.argmax(head.activation), head.activation.shape)
 
-    tissue_map = ListedColormap(_TISSUE_COLORS)
+    tissue_map = ListedColormap(TISSUE_COLORS)
     tissue_norm = BoundaryNorm(np.arange(len(Tissue) + 1) - 0.5, len(Tissue))
-    magnitude_map = LinearSegmentedColormap.from_list("magnitude", _MAGNITUDE_COLORS)
+    magnitude_map = LinearSegmentedColormap.from_list("magnitude", MAGNITUDE_COLORS)
     rows = [("labels", "tissue", "")] + [(name, *text) for name, text in _MAGNITUDES.items()]
 
     figure, panels = plt.subplots(

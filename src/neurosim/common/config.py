@@ -95,9 +95,15 @@ _Loader.add_implicit_resolver(
 def load_yaml(path: str | os.PathLike[str]) -> dict:
     """Load a YAML config file whose top level is a mapping."""
     with open(path, encoding="utf-8") as stream:
-        data = yaml.load(stream, Loader=_Loader)
+        return parse_yaml(stream.read(), str(path))
+
+
+def parse_yaml(text: str, source: str = "<string>") -> dict:
+    """Parse YAML config text whose top level is a mapping (for example a bundle's stored
+    ``config_yaml``); `source` names it in error messages."""
+    data = yaml.load(text, Loader=_Loader)
     if not isinstance(data, dict):
-        raise ConfigError(f"{path}: top level must be a mapping, got {type(data).__name__}")
+        raise ConfigError(f"{source}: top level must be a mapping, got {type(data).__name__}")
     return data
 
 
