@@ -11,7 +11,7 @@ from enum import IntEnum
 
 import numpy as np
 
-from neurosim.common.grid import Grid2D, Grid3D, PlaneSpec
+from neurosim.common.grid import Grid2D, Grid3D, PlaneSpec, ProbeFrame
 
 
 class Tissue(IntEnum):
@@ -109,15 +109,16 @@ class HeadVolume:
 
 
 @dataclass(frozen=True)
-class PlaneMedium:
-    """Head properties on a fine 2D grid in one imaging plane. Arrays are [iz, ix].
+class MediumMaps:
+    """Head properties sampled on a fine imaging grid: the maps shared by `PlaneMedium`
+    and `VolumeMedium`.
 
-    Fields have the same meaning and units as in `HeadVolume`. `blood_velocity`
-    is the in-plane projection, float32, shape (2, nz, nx), components (vx, vz).
+    Fields have the same meaning and units as in `HeadVolume`, on the grid of the
+    subclass. `blood_velocity` holds the velocity components along the grid's axes
+    (in-plane for a plane, all three for a volume), float32, shape (d, *grid.shape).
+    `head/ablations.py` transforms either subclass, since it only touches these maps.
     """
 
-    grid: Grid2D
-    plane: PlaneSpec
     labels: np.ndarray
     porosity: np.ndarray
     hidden_c: np.ndarray
@@ -128,3 +129,27 @@ class PlaneMedium:
     activation: np.ndarray
     blood_velocity: np.ndarray
     alpha_power: float
+
+
+@dataclass(frozen=True)
+class PlaneMedium(MediumMaps):
+    """Head properties on a fine 2D grid in one imaging plane. Arrays are [iz, ix].
+
+    `blood_velocity` is the in-plane projection, shape (2, nz, nx), components (vx, vz).
+    """
+
+    grid: Grid2D
+    plane: PlaneSpec
+
+
+@dataclass(frozen=True)
+class VolumeMedium(MediumMaps):
+    """Head properties on a fine 3D grid in a probe frame (ROADMAP D-024). Arrays are
+    [ix, iy, iz] in the probe frame (lateral, elevation, depth).
+
+    `blood_velocity` has shape (3, nx, ny, nz), components (vx, vy, vz) along the
+    probe axes.
+    """
+
+    grid: Grid3D
+    frame: ProbeFrame

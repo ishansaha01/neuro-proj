@@ -83,8 +83,8 @@ Output: simulated CT volume in HU from the same head, plus the scan settings use
 
 ### Phase 6 — 3D ultrasound physics *(from 25 Nov; plan approved 25 Nov, decision D-024)*
 Simulator only; 3D reconstruction is the next phase. The 2D pipeline and reconstruction keep working unchanged.
-- [ ] Docs: D-024, `docs/ARCHITECTURE.md` contracts for 3D.
-- [ ] Core geometry: `ProbeFrame`, `sample_frame`, `VolumeMedium`, `MatrixTransducer` (32 x 32), 2-tilt plane waves, 3D reference Green's function.
+- [x] Docs: D-024, `docs/ARCHITECTURE.md` contracts for 3D.
+- [x] Core geometry: `ProbeFrame`, `sample_frame`, `VolumeMedium`, `MatrixTransducer` (32 x 32), 2-tilt plane waves, 3D reference Green's function.
 - [ ] 3D eikonal solver; timing gate (measured s per node per element on the M5 Pro, projected demo cost, user confirms the size if over target).
 - [ ] 3D ray integrals (travel time, absorption, 3D interface transmission, transport-equation spreading) and the ray-parameter bank.
 - [ ] 3D imaging chain: synthesis, beamforming with a 2D aperture, sparse PSF operator, 3D speckle and resolution, both fidelities.
@@ -191,6 +191,25 @@ Provisional demo size, to be fixed after the timing gate: 2 MHz, 9 transmits (3 
 ---
 
 ## 3. Change log
+
+### 2026-11-25 — 3D core geometry: probe frame, volume medium, matrix array, two-tilt transmits, 3D reference Green's function (D-024, step 2)
+- **What:**
+  - `common.grid.ProbeFrame` (lateral, elevation = depth x lateral, depth; right-handed, validated), with `frame_to_world` and `frame_points`. `ProbeFrame.from_plane` and `frame.plane()` tie a frame to the 2D plane of the same pose.
+  - `head.types.MediumMaps`, the maps now shared by `PlaneMedium` and the new `VolumeMedium` (a `Grid3D` in a probe frame, velocity `(3, nx, ny, nz)`). `PlaneMedium`'s fields are unchanged; only their declaration moved to the base.
+  - `head.plane._sample_maps`, one sampler for any head-frame points. `sample_plane` (unchanged behaviour) and the new `sample_frame` are thin wrappers. `default_frame` is the frame of the `default_plane` pose.
+  - `fus.types.MatrixTransducer` (square elements, numbered x fastest) and `element_positions()` on both transducers.
+  - `PlaneWaveSequence.elevation_angles_deg` (default none, so every 2D sequence is unchanged) and `directions()`.
+  - `fus.reference3d.reference_greens_3d`: `exp(ikr)/(4 pi r)` (Morse & Ingard 1968, eq. 7.1.10) averaged over n_sub^2 points per element, with the phase advanced by multiplication across uniform frequencies.
+- **Checks** (unit tests, not evals: they test code against itself or closed forms):
+  - the central elevation slice of `sample_frame` equals `sample_plane` bit for bit on every map, and its x and z velocity components equal the plane's;
+  - `frame_points` at y = 0 equal `plane_points`;
+  - a left-handed frame is rejected;
+  - a one-point element gives the spherical wave to 1e-12;
+  - the frequency recurrence matches direct exponentials to 1e-10;
+  - transmit directions are unit vectors and reduce to the 2D angles without elevation tilts.
+  - 828 unit tests pass (2D suite unchanged).
+- **Evals:** none yet; E-FUS-026 onwards start with the eikonal solver.
+- **Files:** `src/neurosim/common/grid.py`, `src/neurosim/head/{types.py,plane.py}`, `src/neurosim/fus/{types.py,reference3d.py}`, `tests/unit/common/test_grid.py`, `tests/unit/head/test_plane.py`, `tests/unit/fus/test_reference3d.py`, `ROADMAP.md`
 
 ### 2026-11-25 — Plan the move to 3D ultrasound (D-024, Phase 6); update the architecture contracts
 - **What:** Recorded decision D-024 (ultrasound in 3D with a 32 x 32 matrix probe; the user chose the probe and a simulator-first scope) and the Phase 6 milestones. Updated `docs/ARCHITECTURE.md` before any code, as it requires:

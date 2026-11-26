@@ -7,6 +7,8 @@ from neurosim.common.grid import (
     Grid2D,
     Grid3D,
     PlaneSpec,
+    ProbeFrame,
+    frame_points,
     plane_points,
     plane_to_world,
     sample_plane_map,
@@ -220,3 +222,34 @@ def test_sample_plane_map_takes_points_as_x_then_z():
     assert sample_plane_map(values, PLANE_GRID, [x[1], z[4]]) == 1.0
     assert sample_plane_map(values, PLANE_GRID, [x[1], z[4]], order=0) == 1.0
     assert sample_plane_map(values, PLANE_GRID, [x[1], z[4] + 2e-3], fill=-5.0) == -5.0
+
+
+# --- probe frames (ROADMAP D-024) -------------------------------------------------------
+
+def _tilted_plane():
+    u_depth = np.array([0.0, 0.6, -0.8])
+    u_lateral = np.array([1.0, 0.0, 0.0])
+    return PlaneSpec(origin=(0.01, 0.02, 0.09), u_lateral=tuple(u_lateral), u_depth=tuple(u_depth))
+
+
+def test_probe_frame_from_plane_is_right_handed_and_returns_the_plane():
+    plane = _tilted_plane()
+    frame = ProbeFrame.from_plane(plane)
+    assert frame.plane() == plane
+    axes = frame.axes()
+    np.testing.assert_allclose(np.cross(axes[0], axes[1]), axes[2], atol=1e-12)
+
+
+def test_probe_frame_rejects_a_left_handed_elevation_axis():
+    frame = ProbeFrame.from_plane(_tilted_plane())
+    with pytest.raises(ValueError, match="u_depth x u_lateral"):
+        ProbeFrame(frame.origin, frame.u_lateral, tuple(-np.asarray(frame.u_elevation)), frame.u_depth)
+
+
+def test_frame_points_at_y0_are_the_plane_points():
+    plane = _tilted_plane()
+    plane_grid = Grid2D(shape=(4, 5), spacing=1.0e-3, origin=(2.0e-3, -2.0e-3))
+    volume_grid = Grid3D(shape=(5, 1, 4), spacing=1.0e-3, origin=(-2.0e-3, 0.0, 2.0e-3))
+    on_plane = frame_points(ProbeFrame.from_plane(plane), volume_grid)[:, 0, :, :]
+    np.testing.assert_allclose(on_plane.transpose(1, 0, 2), plane_points(plane, plane_grid),
+                               atol=1e-15)

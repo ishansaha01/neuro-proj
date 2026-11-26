@@ -34,7 +34,13 @@ class Transducer:
 
     def element_x(self) -> np.ndarray:
         """Lateral positions of the element centres [m], shape (n_elements,)."""
-        return (np.arange(self.n_elements) - (self.n_elements - 1) / 2.0) * self.pitch
+        return _centred_positions(self.n_elements, self.pitch)
+
+    def element_positions(self) -> np.ndarray:
+        """Element centres (x, y, z) [m], float64, shape (n_elements, 3); y = z = 0."""
+        positions = np.zeros((self.n_elements, 3))
+        positions[:, 0] = self.element_x()
+        return positions
 
     @property
     def aperture(self) -> float:
@@ -42,19 +48,107 @@ class Transducer:
         return self.n_elements * self.pitch
 
 
+def _centred_positions(n: int, pitch: float) -> np.ndarray:
+    """Centres of `n` elements at `pitch` [m], symmetric about 0, float64, shape (n,)."""
+    return (np.arange(n) - (n - 1) / 2.0) * pitch
+
+
+@dataclass(frozen=True)
+class MatrixTransducer:
+    """Square-element matrix array in the plane z = 0, centred on the origin (ROADMAP D-024).
+
+    Elements are numbered with x fastest: element ``e = iy * n_x + ix``.
+
+    Attributes:
+        n_x: elements along x (lateral).
+        n_y: elements along y (elevation).
+        pitch: centre-to-centre element spacing along both axes [m].
+        element_size: active side length of one square element [m].
+        center_frequency: pulse centre frequency [Hz].
+        fractional_bandwidth: -6 dB two-way bandwidth as a fraction of the centre frequency.
+    """
+
+    n_x: int
+    n_y: int
+    pitch: float
+    element_size: float
+    center_frequency: float
+    fractional_bandwidth: float
+
+    def __post_init__(self) -> None:
+        if self.n_x < 1 or self.n_y < 1:
+            raise ValueError(f"need at least one element per axis, got {self.n_x} x {self.n_y}")
+        if not 0.0 < self.element_size <= self.pitch:
+            raise ValueError(
+                f"element_size must be in (0, pitch = {self.pitch}], got {self.element_size}"
+            )
+
+    @property
+    def n_elements(self) -> int:
+        """Total number of elements."""
+        return self.n_x * self.n_y
+
+    @property
+    def aperture(self) -> float:
+        """Aperture width along x [m]."""
+        return self.n_x * self.pitch
+
+    @property
+    def aperture_elevation(self) -> float:
+        """Aperture width along y [m]."""
+        return self.n_y * self.pitch
+
+    def element_positions(self) -> np.ndarray:
+        """Element centres (x, y, z) [m], float64, shape (n_elements, 3); z = 0."""
+        y, x = np.meshgrid(
+            _centred_positions(self.n_y, self.pitch),
+            _centred_positions(self.n_x, self.pitch),
+            indexing="ij",
+        )
+        return np.stack((x.ravel(), y.ravel(), np.zeros(self.n_elements)), axis=-1)
+
+
 @dataclass(frozen=True)
 class PlaneWaveSequence:
     """Plane-wave compounding sequence for one Doppler ensemble.
 
+    A transmit is steered by a lateral tilt and, for a matrix array, an elevation tilt
+    (ROADMAP D-024). Its unit direction is `(sin ax, sin ay, sqrt(1 - sin^2 ax - sin^2 ay))`;
+    with no elevation tilts this is the 2D sequence.
+
     Attributes:
-        angles_deg: steering angles [degrees], one transmit per angle per frame.
+        angles_deg: lateral steering angles [degrees], one transmit per entry per frame.
         frame_rate: compounded frame rate [Hz].
         n_frames: compounded frames per power Doppler image (ensemble length).
+        elevation_angles_deg: elevation steering angles [degrees], one per transmit, or
+            empty for none (all 0).
     """
 
     angles_deg: tuple[float, ...]
     frame_rate: float
     n_frames: int
+    elevation_angles_deg: tuple[float, ...] = ()
+
+    def __post_init__(self) -> None:
+        n_elevation = len(self.elevation_angles_deg)
+        if n_elevation not in (0, len(self.angles_deg)):
+            raise ValueError(
+                f"elevation_angles_deg has {n_elevation} entries; give none or one per "
+                f"transmit ({len(self.angles_deg)})"
+            )
+
+    def directions(self) -> np.ndarray:
+        """Unit propagation direction of every transmit, float64, shape (n_transmits, 3)."""
+        lateral = np.sin(np.radians(np.asarray(self.angles_deg, dtype=np.float64)))
+        elevation = (
+            np.sin(np.radians(np.asarray(self.elevation_angles_deg, dtype=np.float64)))
+            if self.elevation_angles_deg
+            else np.zeros_like(lateral)
+        )
+        axial_squared = 1.0 - lateral**2 - elevation**2
+        if np.any(axial_squared <= 0.0):
+            raise ValueError("a transmit is steered to or beyond grazing")
+        return np.stack((lateral, elevation, np.sqrt(axial_squared)), axis=-1)
 
 
 @dataclass(frozen=True)
