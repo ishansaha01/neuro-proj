@@ -1,7 +1,8 @@
 """Contract types for the fUS model (see docs/ARCHITECTURE.md, section 5).
 
-`GreensBank` is the only interface between the solver backends and the imaging
-chain. Change these types only together with docs/ARCHITECTURE.md.
+`GreensBank` (2D) and `RayBank` (3D, ROADMAP D-024) are the only interfaces between
+the solver backends and the imaging chain. Change these types only together with
+docs/ARCHITECTURE.md.
 """
 
 from __future__ import annotations
@@ -11,7 +12,8 @@ from typing import Any, Optional
 
 import numpy as np
 
-from neurosim.common.grid import Grid2D, sample_plane_map
+from neurosim.common.grid import Grid2D, Grid3D, sample_plane_map
+from neurosim.common.units import db_cm_mhz_to_np_m
 
 
 @dataclass(frozen=True)
@@ -246,3 +248,91 @@ class GreensBank:
         flat = self.B.reshape(nf * ne, *self.roi.shape)
         out = sample_plane_map(flat, self.roi, xz, order=1, fill=0.0)
         return out.reshape(nf, ne, *np.shape(xz)[:-1]).astype(np.complex64)
+
+
+@dataclass(frozen=True)
+class RayBank:
+    """A 3D medium relative to the homogeneous reference, as ray parameters (ROADMAP D-024).
+
+    Per element and ROI node it holds three frequency-independent values, from which the
+    bank of transfer functions relative to the 3D reference Green's function
+    (`fus.reference3d`) is rebuilt exactly at any frequency (`spectra`):
+
+        B(f) = amplitude * exp(-a(f) * alpha0_path) * exp(+i 2 pi f delay_residual),
+
+    with `a(f)` the absorption in Np/m per unit power-law prefactor at f (`common.units`).
+    By reciprocity the same B serves transmit and receive.
+
+    Attributes:
+        roi: grid the parameters are stored on (probe frame), z > 0.
+        delay_residual: travel time minus straight-line distance over `c_ref` [s], float32,
+            shape (n_elements, nx, ny, nz).
+        amplitude: frequency-independent amplitude [dimensionless], float32, same shape.
+        alpha0_path: path integral of the absorption prefactor [dB/(cm MHz^y) * m], float32,
+            same shape.
+        alpha_power: power-law exponent y of the absorption [dimensionless].
+        c_ref: sound speed of the reference medium [m/s].
+        transducer: the matrix array the bank was computed for.
+        backend: name of the backend that produced it ("analytic", "bent_ray").
+        meta: free-form provenance (backend settings, grid size, diagnostics).
+    """
+
+    roi: Grid3D
+    delay_residual: np.ndarray
+    amplitude: np.ndarray
+    alpha0_path: np.ndarray
+    alpha_power: float
+    c_ref: float
+    transducer: MatrixTransducer
+    backend: str
+    meta: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        expected = (self.transducer.n_elements, *self.roi.shape)
+        for name in ("delay_residual", "amplitude", "alpha0_path"):
+            values = getattr(self, name)
+            if values.shape != expected or values.dtype != np.float32:
+                raise ValueError(
+                    f"{name} must be float32 of shape {expected}, got {values.dtype} "
+                    f"{values.shape}"
+                )
+
+    @classmethod
+    def homogeneous(cls, transducer: MatrixTransducer, roi: Grid3D, c_ref: float) -> "RayBank":
+        """Bank of the reference medium itself: zero residual, unit amplitude, no
+        absorption, so B = 1 at every frequency (the analytic backend)."""
+        shape = (transducer.n_elements, *roi.shape)
+        zeros = np.zeros(shape, dtype=np.float32)
+        return cls(
+            roi=roi,
+            delay_residual=zeros,
+            amplitude=np.ones(shape, dtype=np.float32),
+            alpha0_path=zeros.copy(),
+            alpha_power=1.0,
+            c_ref=c_ref,
+            transducer=transducer,
+            backend="analytic",
+        )
+
+    def spectra(self, freqs: np.ndarray, elements: np.ndarray | None = None) -> np.ndarray:
+        """Rebuild B at the given frequencies (class docstring).
+
+        Args:
+            freqs: frequencies [Hz], shape (nf,).
+            elements: indices of the elements to rebuild, shape (n,); None for all. The
+                full bank of a 3D run does not fit in memory at once, so callers work in
+                chunks of elements and frequencies.
+
+        Returns:
+            complex64 array of shape (nf, n, nx, ny, nz).
+        """
+        freqs = np.asarray(freqs, dtype=np.float64)
+        chosen = slice(None) if elements is None else np.asarray(elements)
+        residual = self.delay_residual[chosen].astype(np.float64)
+        amplitude = self.amplitude[chosen].astype(np.float64)
+        alpha0_path = self.alpha0_path[chosen].astype(np.float64)
+        nepers_per_alpha0 = db_cm_mhz_to_np_m(1.0, freqs, self.alpha_power)
+        out = np.empty((freqs.size, *residual.shape), dtype=np.complex64)
+        for j, (frequency, nepers) in enumerate(zip(freqs, np.atleast_1d(nepers_per_alpha0))):
+            out[j] = amplitude * np.exp(2j * np.pi * frequency * residual - nepers * alpha0_path)
+        return out

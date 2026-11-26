@@ -73,7 +73,9 @@ class BentRayConfig:
         doc="Upper bound on the eikonal line sweeps of one batch of elements; reaching it "
         "raises an error. A plane through the default head needs 21 (measured, seed 0) and a "
         "flat slab 13; each sweep settles the rays within 45 degrees of its direction, so "
-        "media with strongly winding first-arrival paths need more. Numerical setting.",
+        "media with strongly winding first-arrival paths need more. The 3D solver "
+        "(`eikonal3d.py`) counts plane sweeps per element against the same bound; a flat slab "
+        "takes 19 (E-FUS-028). Numerical setting.",
     )
     layer_normal_scale: float = field(
         1.0e-3,
@@ -113,7 +115,9 @@ class BentRayConfig:
         256 * _MEBIBYTE,
         gt=0,
         doc="Memory budget for the fields and rays of the elements solved together [bytes]. "
-        "Numerical setting, no effect on the result.",
+        "In 3D (`bent_ray3d.py`) it covers the eikonal fields of a batch, 16 bytes per grid "
+        "node and element, and the 3D eikonal runs one element per thread, so a batch smaller "
+        "than the thread count leaves cores idle. Numerical setting, no effect on the result.",
     )
     seconds_per_node_solve: float = field(
         6.5e-7,

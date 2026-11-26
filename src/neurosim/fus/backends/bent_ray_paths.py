@@ -98,6 +98,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from numba import njit, vectorize
 from scipy import ndimage
 
 from neurosim.common.grid import Grid2D
@@ -182,27 +183,38 @@ class MediumMaps:
 
 
 def layer_normals(slowness: np.ndarray, spacing: float, scale: float) -> np.ndarray:
-    """Orientation of the layering of a slowness map (module docstring).
+    """Orientation of the layering of a slowness map in 2D or 3D (module docstring).
+
+    The normal is the eigenvector of the largest eigenvalue of the structure tensor.
 
     Args:
-        slowness: [s/m], shape (nz, nx).
+        slowness: [s/m], shape (n_0, ..., n_{d-1}) with d = 2 or 3.
         spacing: grid spacing [m].
         scale: integration scale of the structure tensor [m].
 
     Returns:
-        (x, z) components of a unit vector normal to the layers (defined up to
-        its sign), zero where no slowness gradient is near; shape (nz, nx, 2).
+        components of a unit vector normal to the layers along the array axes (axis 0
+        first; defined up to its sign), zero where no slowness gradient is near; shape
+        (*slowness.shape, d).
     """
     smooth = ndimage.gaussian_filter(slowness, _GRADIENT_SMOOTHING_CELLS, mode="nearest")
-    gradient_z, gradient_x = np.gradient(smooth, spacing)
+    gradient = np.gradient(smooth, spacing)
     sigma = scale / spacing
-    tensor_xx = ndimage.gaussian_filter(gradient_x * gradient_x, sigma, mode="nearest")
-    tensor_xz = ndimage.gaussian_filter(gradient_x * gradient_z, sigma, mode="nearest")
-    tensor_zz = ndimage.gaussian_filter(gradient_z * gradient_z, sigma, mode="nearest")
-    angle = 0.5 * np.arctan2(2.0 * tensor_xz, tensor_xx - tensor_zz)  # principal axis, from +x
-    energy = tensor_xx + tensor_zz
+    n_dims = slowness.ndim
+    tensor = np.empty((*slowness.shape, n_dims, n_dims))
+    for a in range(n_dims):
+        for b in range(a, n_dims):
+            tensor[..., a, b] = ndimage.gaussian_filter(
+                gradient[a] * gradient[b], sigma, mode="nearest"
+            )
+            tensor[..., b, a] = tensor[..., a, b]
+    del gradient
+    energy = np.trace(tensor, axis1=-2, axis2=-1)
     defined = energy > _NORMAL_ENERGY_FRACTION * energy.max()
-    return np.stack((np.cos(angle), np.sin(angle)), axis=-1) * defined[:, :, None]
+    normals = np.zeros((*slowness.shape, n_dims))
+    # eigh sorts the eigenvalues in ascending order: the last eigenvector is the principal axis.
+    normals[defined] = np.linalg.eigh(tensor[defined])[1][..., -1]
+    return normals
 
 
 def medium_maps(
@@ -231,7 +243,7 @@ def medium_maps(
         )
     speed = sound_speed.astype(np.float64)
     slowness = 1.0 / speed
-    normals = layer_normals(slowness, grid.spacing, layer_normal_scale)
+    normals = layer_normals(slowness, grid.spacing, layer_normal_scale)[..., ::-1]  # (x, z)
     pixels = np.concatenate(
         (np.stack((speed, density.astype(np.float64)), axis=-1), normals), axis=-1
     ).reshape(-1, 4)
@@ -290,10 +302,41 @@ def _median(first: np.ndarray, second: np.ndarray, third: np.ndarray) -> np.ndar
     return np.maximum(np.minimum(first, second), np.minimum(np.maximum(first, second), third))
 
 
-def _smoothstep(fraction: np.ndarray) -> np.ndarray:
-    """`3 x^2 - 2 x^3` of the argument clipped to [0, 1]."""
-    clipped = np.clip(fraction, 0.0, 1.0)
-    return clipped * clipped * (3.0 - 2.0 * clipped)
+@njit(cache=True)
+def flux_transmission_squared(
+    speed_1: float,
+    speed_2: float,
+    density_1: float,
+    density_2: float,
+    tangential_slowness: float,
+    interface_contrast: float,
+) -> float:  # pragma: no cover - compiled
+    """`t^2` of the interface from sample 1 to sample 2 with the angle of incidence (module
+    docstring); scalar arguments as in `interface_transmission_squared`. Compiled, so the 3D
+    ray kernels call the same formula as the 2D tracer."""
+    slow = min(speed_1, speed_2)
+    fast = max(speed_1, speed_2)
+    cosine_slow = math.sqrt(max(1.0 - (tangential_slowness * slow) ** 2, 0.0))
+    refracted = math.sqrt(max(1.0 - (tangential_slowness * fast) ** 2, 0.0))
+    fraction = min(max((fast - slow) / (slow * interface_contrast), 0.0), 1.0)
+    weight = fraction * fraction * (3.0 - 2.0 * fraction)  # smoothstep
+    cosine_fast = cosine_slow + weight * (refracted - cosine_slow)
+    if speed_1 <= speed_2:
+        cosine_1, cosine_2 = cosine_slow, cosine_fast
+    else:
+        cosine_1, cosine_2 = cosine_fast, cosine_slow
+    crossed_1 = speed_2 * density_2 * cosine_1
+    crossed_2 = speed_1 * density_1 * cosine_2
+    denominator = (crossed_1 + crossed_2) ** 2
+    if denominator > 0.0:
+        return 4.0 * crossed_1 * crossed_2 / max(denominator, _TINY)
+    return 1.0
+
+
+# The same formula as a NumPy ufunc, for the 2D tracer's arrays.
+_flux_transmission_squared = vectorize(["float64(" + ", ".join(["float64"] * 6) + ")"])(
+    flux_transmission_squared.py_func
+)
 
 
 def interface_transmission_squared(
@@ -315,22 +358,10 @@ def interface_transmission_squared(
         (`t^2` with the angle of incidence, `t^2` at normal incidence), each of
         shape (n,) and equal to 1 where the two samples have the same properties.
     """
-    slow, fast = np.minimum(*speed), np.maximum(*speed)
-    cosine_slow = np.sqrt(np.maximum(1.0 - (tangential_slowness * slow) ** 2, 0.0))
-    refracted = np.sqrt(np.maximum(1.0 - (tangential_slowness * fast) ** 2, 0.0))
-    weight = _smoothstep((fast - slow) / (slow * interface_contrast))
-    cosine_fast = cosine_slow + weight * (refracted - cosine_slow)
-    first_is_slow = speed[0] <= speed[1]
-    cosine = (
-        np.where(first_is_slow, cosine_slow, cosine_fast),
-        np.where(first_is_slow, cosine_fast, cosine_slow),
+    oblique = _flux_transmission_squared(
+        speed[0], speed[1], density[0], density[1], tangential_slowness, interface_contrast
     )
     impedance = [c * rho for c, rho in zip(speed, density)]
-    crossed = (impedance[1] * cosine[0], impedance[0] * cosine[1])
-    denominator = (crossed[0] + crossed[1]) ** 2
-    oblique = np.where(
-        denominator > 0.0, 4.0 * crossed[0] * crossed[1] / np.maximum(denominator, _TINY), 1.0
-    )
     at_normal = 4.0 * impedance[0] * impedance[1] / (impedance[0] + impedance[1]) ** 2
     return oblique, at_normal
 

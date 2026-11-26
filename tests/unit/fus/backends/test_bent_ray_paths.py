@@ -38,8 +38,9 @@ def test_layer_normals_of_a_flat_slab(grid, soft, bone, spacing):
     normals = layer_normals(1.0 / medium.sound_speed.astype(np.float64), spacing, SCALE)
     assert normals.shape == (*grid.shape, 2)
     near = normals[8:18]  # rows around and inside the slab
-    np.testing.assert_allclose(np.abs(near[..., 1]), 1.0, atol=1e-9)
-    np.testing.assert_allclose(near[..., 0], 0.0, atol=1e-9)
+    # Components along the array axes (z, x).
+    np.testing.assert_allclose(np.abs(near[..., 0]), 1.0, atol=1e-9)
+    np.testing.assert_allclose(near[..., 1], 0.0, atol=1e-9)
     # More than 3.7 scales (12.3 cells) from either face no gradient is near.
     assert not normals[-5:].any()
 
@@ -52,8 +53,8 @@ def test_layer_normals_follow_a_tilted_interface_despite_the_staircase():
     slowness = np.where(below, 1.0 / 2800.0, 1.0 / 1500.0)
     normals = layer_normals(slowness, grid.spacing, SCALE)
     # Normal of the plane z = z0 + tan(tilt) x, up to its sign: (-sin, cos).
-    centre = normals[60, 40:80]
-    angle = np.rad2deg(np.arctan2(-centre[:, 0] * np.sign(centre[:, 1]), np.abs(centre[:, 1])))
+    centre = normals[60, 40:80]  # components (z, x)
+    angle = np.rad2deg(np.arctan2(-centre[:, 1] * np.sign(centre[:, 0]), np.abs(centre[:, 0])))
     np.testing.assert_allclose(angle, 17.0, atol=1.5)
 
 

@@ -178,13 +178,18 @@ The same three tiers in the probe frame, with these contract changes:
 - **Ray-parameter bank.** The 3D `bent_ray` backend returns a `RayBank`, not a
   per-frequency `GreensBank`: per element and ROI node it stores the travel-time
   residual `tau - L / C_REF`, the frequency-independent amplitude `W S T` and the
-  absorption integral `integral alpha0 ds`, on a `Grid3D` ROI. `bank.spectra(freqs, ...)`
-  rebuilds `B = W S T exp(-A(f)) exp(i w (tau - L / C_REF))` exactly (E-FUS-032).
-  The `analytic` backend is the `RayBank` with zero residual, unit amplitude and no
-  absorption. Interpolation to arbitrary points is trilinear (8 corners).
-- **Spreading.** In 3D the ray amplitude comes from the transport equation along
-  the ray, `d ln A / ds = -1/2 c lap(T)`, with the point-source singularity
-  `lap(T0) = 2 s0 / r` taken analytically (exactly `1 / r` in a homogeneous medium).
+  absorption integral `integral alpha0 ds`, float32, on a `Grid3D` ROI
+  (`fus/backends/bent_ray3d.py`). `bank.spectra(freqs, elements)` rebuilds
+  `B = W S T exp(-A(f)) exp(i w (tau - L / C_REF))` exactly, for a chunk of elements
+  (E-FUS-029 in homogeneous media). `RayBank.homogeneous` is the `analytic` backend:
+  zero residual, unit amplitude and no absorption. Interpolation to arbitrary points is
+  trilinear (8 corners); it is added with the imaging chain (Phase 6 step 5).
+- **Spreading.** In 3D the ray amplitude is that of a point source in locally
+  plane-parallel layers (D-026): `S^2 = rho_r c_r c_e L^2 / (rho_e K M)`, with
+  `K = cos(theta_e) cos(theta_r) integral c ds / cos^2(theta)` (the in-plane factor of
+  2D) and `M = integral c ds` (the out-of-plane factor), accumulated along the traced
+  ray; exactly 1 in a homogeneous medium (E-FUS-029), and checked against layered ray
+  theory through a flat slab (E-FUS-030).
 - **Eikonal.** `fus/backends/eikonal3d.py`, the factored first-order sweeping
   solver of `eikonal.py` on a `Grid3D`.
 - **Operators.** `A` and `H = |A|^2` are sparse: an entry `(pixel, source)` exists
