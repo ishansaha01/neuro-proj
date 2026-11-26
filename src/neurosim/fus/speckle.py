@@ -59,11 +59,15 @@ Derivation.
    velocity twice the frames of one. The cross terms carry the beat of the cells'
    Doppler shifts, which is why the phase of `g_s` is kept.
 
+In 3D (`cell_flow_correlation_3d`) the resolution cell has three axes, lateral,
+elevation and axial (`fus.resolution`), and `|g|^2` carries one term per velocity
+component; the wavevector has an elevation component from the tilts and the aperture.
+
 Assumptions: the Gaussian shape of `|C|^2` (its integral, which sets `N` for long
 ensembles, is that of the diffraction model of `fus.resolution`); each cell's blood
 treated as a homogeneous patch filling the resolution cell, with the cell's own
 resolution (the point-spread function varies slowly over the cells one pixel
-sees); one velocity per cell (no velocity spread inside a cell, no flow out of
+sees); one velocity per cell (no velocity spread inside a cell; in 2D no flow out of
 the imaging plane); pure translation, without the re-entrant paths of
 `fus.scatterers`; the baseline CBV as weights; no clutter filter.
 
@@ -76,6 +80,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from scipy import sparse
 
 from neurosim.common.constants import C_REF
 from neurosim.common.grid import Grid2D
@@ -85,9 +90,11 @@ from neurosim.fus.resolution import (
     lateral_correlation_length,
     mean_wavenumber,
     receive_sine_aperture,
+    receive_sine_apertures_3d,
     transmit_sine_aperture,
+    transverse_correlation_lengths_3d,
 )
-from neurosim.fus.types import PlaneWaveSequence, Transducer
+from neurosim.fus.types import MatrixTransducer, PlaneWaveSequence, Transducer
 
 
 @dataclass(frozen=True)
@@ -107,21 +114,23 @@ class SpeckleFrames:
 
 def flow_correlation(
     velocity: np.ndarray,
-    lateral_length: np.ndarray | float,
-    axial_length: np.ndarray | float,
+    lengths: tuple[np.ndarray | float, ...],
     wavevector: np.ndarray,
     n_frames: int,
     frame_rate: float,
 ) -> np.ndarray:
     """Field correlation `g(k dt)`, k = 0 .. n_frames - 1, of blood in uniform flow (step 2).
 
+    `|g(tau)|^2 = exp(-pi tau^2 sum_c (v_c / l_c)^2)` over the velocity components `c`: in
+    2D (vx, vz) with the lateral and axial lengths, in 3D (vx, vy, vz) with the lateral,
+    elevation and axial lengths (a Gaussian resolution cell with axes along the probe axes).
+
     Args:
-        velocity: in-plane blood velocity [m/s], shape (..., 2), components (vx, vz).
-        lateral_length: correlation length of the resolution cell along the array [m],
-            scalar or shape (...).
-        axial_length: correlation length along depth [m], scalar or shape (...).
-        wavevector: mean wavevector of the echo [rad/m], shape (..., 2) or (2,),
-            components (Kx, Kz); it sets the Doppler phase only.
+        velocity: blood velocity [m/s], shape (..., d), components along the probe axes.
+        lengths: correlation length of the resolution cell along each component [m], d
+            entries in the order of the components, each scalar or of shape (...).
+        wavevector: mean wavevector of the echo [rad/m], shape (..., d) or (d,); it sets
+            the Doppler phase only.
         n_frames: frames per power Doppler image.
         frame_rate: compounded frame rate [Hz].
 
@@ -129,8 +138,12 @@ def flow_correlation(
         complex128 array, shape (..., n_frames); `g(0) = 1`.
     """
     velocity = np.asarray(velocity, dtype=np.float64)
+    if len(lengths) != velocity.shape[-1]:
+        raise ValueError(f"{len(lengths)} lengths for {velocity.shape[-1]} velocity components")
     lags = np.arange(n_frames) / frame_rate
-    rate_squared = (velocity[..., 0] / lateral_length) ** 2 + (velocity[..., 1] / axial_length) ** 2
+    rate_squared = (velocity[..., 0] / lengths[0]) ** 2
+    for component in range(1, velocity.shape[-1]):
+        rate_squared = rate_squared + (velocity[..., component] / lengths[component]) ** 2
     doppler = np.sum(np.asarray(wavevector, dtype=np.float64) * velocity, axis=-1)  # [rad/s]
     return np.exp(
         -0.5 * np.pi * rate_squared[..., None] * lags**2 + 1j * doppler[..., None] * lags
@@ -205,8 +218,67 @@ def cell_flow_correlation(
     )
     correlation = flow_correlation(
         velocity.reshape(2, -1).T,
-        lateral,
-        axial,
+        (lateral, axial),
+        wavevector,
+        sequence.n_frames,
+        sequence.frame_rate,
+    )
+    return correlation.astype(np.complex64)
+
+
+def cell_flow_correlation_3d(
+    velocity: np.ndarray,
+    points: np.ndarray,
+    transducer: MatrixTransducer,
+    sequence: PlaneWaveSequence,
+    beamforming: BeamformingConfig,
+    freqs: np.ndarray,
+    sound_speed: float,
+) -> np.ndarray:
+    """Field correlation of the blood at every source point of a volume (ROADMAP D-024).
+
+    `flow_correlation` with the three correlation lengths of `fus.resolution` at the point
+    (lateral and elevation from `transverse_correlation_lengths_3d`, axial with the 3D
+    frequency weighting) and the mean wavevector `k (sx_t + sx_r, sy_t + sy_r, cz_t + cz_r)`
+    of the transmit set and of the point's receive aperture (direction cosines along x and
+    y, and the depth cosine `sqrt(1 - sx^2 - sy^2)` of each).
+
+    Args:
+        velocity: blood velocity per point [m/s], shape (n_src, 3), (vx, vy, vz).
+        points: source points [m], shape (n_src, 3), z > 0.
+        transducer: the matrix array.
+        sequence: the transmits, frame rate and frames per image.
+        beamforming: receive aperture options.
+        freqs: frequency grid of the synthesis [Hz], shape (nf,).
+        sound_speed: sound speed the image is formed with [m/s].
+
+    Returns:
+        complex64 array, shape (n_src, n_frames).
+    """
+    velocity = np.asarray(velocity, dtype=np.float64)
+    points = np.asarray(points, dtype=np.float64)
+    if velocity.shape != points.shape or velocity.shape[-1] != 3:
+        raise ValueError(f"velocity {velocity.shape} and points {points.shape} must be (n, 3)")
+    lateral, elevation = transverse_correlation_lengths_3d(
+        transducer, sequence, beamforming, points, freqs, sound_speed
+    )
+    axial = axial_correlation_length(transducer, freqs, sound_speed, n_dims=3)
+    (receive_x, _), (receive_y, _) = receive_sine_apertures_3d(transducer, points, beamforming)
+    transmit_x = transmit_sine_aperture(sequence, 0)[0]
+    transmit_y = transmit_sine_aperture(sequence, 1)[0]
+    wavenumber = mean_wavenumber(transducer, freqs, sound_speed, n_dims=3)
+    wavevector = wavenumber * np.stack(
+        (
+            transmit_x + receive_x,
+            transmit_y + receive_y,
+            np.sqrt(1.0 - transmit_x**2 - transmit_y**2)
+            + np.sqrt(1.0 - receive_x**2 - receive_y**2),
+        ),
+        axis=-1,
+    )
+    correlation = flow_correlation(
+        velocity,
+        (lateral, elevation, axial),
         wavevector,
         sequence.n_frames,
         sequence.frame_rate,
@@ -220,7 +292,7 @@ def pixel_independent_frames(
     """Independent frames of the blood signal of every pixel (step 3).
 
     Args:
-        operator: power Doppler operator `H`, shape (n_pix, n_src).
+        operator: power Doppler operator `H`, shape (n_pix, n_src), dense or sparse (3D).
         cbv_cells: blood volume (or backscatter) of each source cell, shape (n_src,)
             or the shape of the source grid; only its distribution matters.
         correlation: field correlation of the blood of each cell
@@ -231,7 +303,10 @@ def pixel_independent_frames(
         no blood.
     """
     weights = np.asarray(cbv_cells, dtype=np.float32).reshape(-1, 1)
-    operator = np.asarray(operator, dtype=np.float32)
+    if sparse.issparse(operator):
+        operator = sparse.csr_matrix(operator, dtype=np.float32)
+    else:
+        operator = np.asarray(operator, dtype=np.float32)
     # Two real single-precision products on contiguous arrays (the fast BLAS route),
     # instead of one complex product with a complex copy of the operator.
     real = operator @ np.ascontiguousarray(weights * correlation.real, dtype=np.float32)

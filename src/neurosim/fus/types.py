@@ -167,6 +167,19 @@ class Scatterers:
 
 
 @dataclass(frozen=True)
+class VolumeScatterers:
+    """Point scatterers in a 3D probe frame (ROADMAP D-024).
+
+    Attributes:
+        xyz: positions [m], float64, shape (n, 3), columns (x, y, z).
+        amplitude: scattering amplitude (arbitrary linear units), shape (n,), real or complex.
+    """
+
+    xyz: np.ndarray
+    amplitude: np.ndarray
+
+
+@dataclass(frozen=True)
 class PhaseScreen:
     """Low-dimensional skull model: one delay and one amplitude per array element.
 

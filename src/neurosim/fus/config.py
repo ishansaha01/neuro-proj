@@ -136,6 +136,36 @@ class BeamformingConfig:
 
 
 @dataclass(frozen=True)
+class OperatorSupportConfig:
+    """Support of the sparse 3D point-spread operator (ROADMAP D-024, `fus.operators3d`).
+
+    The entry `(pixel p, source s)` is kept only where `s` lies within these half-widths of
+    `p` along each probe axis; the operator's other entries are dropped. E-FUS-034 checks
+    that the dropped energy stays below 1 %.
+    """
+
+    half_lateral: float = field(
+        4.0e-3,
+        gt=0.0,
+        doc="half-width of the support along x [m]. Numerical choice, from the diffraction "
+        "pattern of the default 32 x 32 matrix (25 mm aperture) at 2 MHz: the main lobe is "
+        "about 1 mm wide at 30 mm depth, and the sinc^2 sidelobes of a boxcar aperture hold "
+        "about 1 / (pi^2 x) of the energy beyond x main-lobe widths per side; 4 mm leaves "
+        "a few per mille per side in water. Assumed, to verify (E-FUS-034)",
+    )
+    half_elevation: float = field(
+        4.0e-3, gt=0.0, doc="half-width along y [m]; as half_lateral (square aperture)"
+    )
+    half_axial: float = field(
+        2.0e-3,
+        gt=0.0,
+        doc="half-width along z [m]. Numerical choice: the two-way pulse of 60 % bandwidth "
+        "at 2 MHz has an axial FWHM of about 0.6 mm and Gaussian tails. Assumed, to verify "
+        "(E-FUS-034)",
+    )
+
+
+@dataclass(frozen=True)
 class DopplerConfig:
     """SVD clutter filter (Demene et al. 2015, IEEE TMI 34:2271) and power Doppler."""
 

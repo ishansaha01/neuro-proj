@@ -23,7 +23,13 @@ import numpy as np
 
 from neurosim.fus.greens import medium_greens
 from neurosim.fus.pulse import pulse_spectrum
-from neurosim.fus.types import GreensBank, PlaneWaveSequence, Scatterers, Transducer
+from neurosim.fus.types import (
+    GreensBank,
+    MatrixTransducer,
+    PlaneWaveSequence,
+    Scatterers,
+    Transducer,
+)
 
 # Scatterers handled per pass of `channel_spectra`, as a count of complex Green's-function
 # values (nf * n_elements * scatterers); 2e6 values are 32 MB.
@@ -31,26 +37,39 @@ _CHUNK_VALUES = 2_000_000
 
 
 def transmit_delays(
-    transducer: Transducer, sequence: PlaneWaveSequence, c_ref: float
+    transducer: Transducer | MatrixTransducer, sequence: PlaneWaveSequence, c_ref: float
 ) -> np.ndarray:
-    """Element firing delays of every plane-wave transmit.
+    """Element firing delays of every plane-wave transmit, for a linear or a matrix array.
+
+    Element `e` at `r_e` (z = 0) fires at `r_e . u_a / c_ref` for the transmit direction
+    `u_a` (`PlaneWaveSequence.directions`): `x_e sin(a) / c_ref` for a linear array, and
+    `(x_e sin(ax) + y_e sin(ay)) / c_ref` for a matrix array.
 
     Returns:
         float64 array, shape (n_angles, n_elements) [s]; the smallest delay of each angle is 0.
     """
-    angles = np.deg2rad(np.asarray(sequence.angles_deg, dtype=np.float64))
-    delays = transducer.element_x()[None, :] * np.sin(angles)[:, None] / c_ref
+    delays = np.einsum("ac,ec->ae", sequence.directions(), transducer.element_positions()) / c_ref
     return delays - delays.min(axis=1, keepdims=True)
 
 
-def transmit_phasors(bank: GreensBank, sequence: PlaneWaveSequence) -> np.ndarray:
-    """Per-element transmit factors `exp(+i w d_e(a))` on the bank's frequency grid.
+def firing_phasors(
+    transducer: Transducer | MatrixTransducer,
+    sequence: PlaneWaveSequence,
+    freqs: np.ndarray,
+    c_ref: float,
+) -> np.ndarray:
+    """Per-element transmit factors `exp(+i w d_e(a))` at the given frequencies [Hz].
 
     Returns:
         complex128 array, shape (nf, n_angles, n_elements).
     """
-    delays = transmit_delays(bank.transducer, sequence, bank.c_ref)
-    return np.exp(2j * np.pi * bank.freqs[:, None, None] * delays[None, :, :])
+    delays = transmit_delays(transducer, sequence, c_ref)
+    return np.exp(2j * np.pi * np.asarray(freqs)[:, None, None] * delays[None, :, :])
+
+
+def transmit_phasors(bank: GreensBank, sequence: PlaneWaveSequence) -> np.ndarray:
+    """`firing_phasors` on the bank's frequency grid, shape (nf, n_angles, n_elements)."""
+    return firing_phasors(bank.transducer, sequence, bank.freqs, bank.c_ref)
 
 
 def unit_scatterer_factors(

@@ -182,8 +182,10 @@ The same three tiers in the probe frame, with these contract changes:
   (`fus/backends/bent_ray3d.py`). `bank.spectra(freqs, elements)` rebuilds
   `B = W S T exp(-A(f)) exp(i w (tau - L / C_REF))` exactly, for a chunk of elements
   (E-FUS-029 in homogeneous media). `RayBank.homogeneous` is the `analytic` backend:
-  zero residual, unit amplitude and no absorption. Interpolation to arbitrary points is
-  trilinear (8 corners); it is added with the imaging chain (Phase 6 step 5).
+  zero residual, unit amplitude and no absorption. At arbitrary points
+  (`fus/greens3d.py`, `medium_greens_3d`) the three ray parameters, not the complex `B`,
+  are interpolated trilinearly (8 corners), and `G = G_ref,3D * B`, with `G_ref,3D` from
+  `fus.reference3d` (3 x 3 point sources per element).
 - **Spreading.** In 3D the ray amplitude is that of a point source in locally
   plane-parallel layers (D-026): `S^2 = rho_r c_r c_e L^2 / (rho_e K M)`, with
   `K = cos(theta_e) cos(theta_r) integral c ds / cos^2(theta)` (the in-plane factor of
@@ -192,12 +194,30 @@ The same three tiers in the probe frame, with these contract changes:
   theory through a flat slab (E-FUS-030).
 - **Eikonal.** `fus/backends/eikonal3d.py`, the factored first-order sweeping
   solver of `eikonal.py` on a `Grid3D`.
-- **Operators.** `A` and `H = |A|^2` are sparse: an entry `(pixel, source)` exists
-  only inside a support box around the pixel (`OperatorSupport`), chosen so the
-  dropped energy stays below 1 % (E-FUS-034). Beamformer weights are built per
-  frequency chunk and never stored whole. `E[PD] = H @ (cbv * cell_volume)`.
-- **Speckle.** `fus.speckle` uses the 3-component blood velocity and a 3D
-  resolution cell (lateral, elevation, axial correlation lengths).
+- **Synthesis and beamforming.** `fus/synthesis3d.py` (`channel_spectra_3d(bank, freqs,
+  VolumeScatterers, sequence)`, `[f, transmit, element]`) and `fus/beamform3d.py`
+  (`make_beamformer_3d`, `beamform_3d`), the 2D formulas with a `RayBank` and an explicit
+  frequency grid (a `RayBank` holds no frequencies). Firing delays are
+  `r_e . u_a / C_REF` for both arrays (`synthesis.transmit_delays`). The receive aperture
+  is the whole matrix or a square of side `z / f_number`, with a separable window. A
+  `Beamformer3D` keeps only its normalisation (`inverse_response`, `noise_gain`) and
+  rebuilds the weights a few frequencies at a time (`weight_chunks`); many frames are
+  beamformed in one call. The time-window check (`fus.window`) takes plane and volume
+  grids and both arrays; `make_beamformer_3d` applies it to the bank's ROI.
+- **Operators.** `A` and `H = |A|^2` are sparse (`fus/operators3d.py`,
+  `psf_operator_3d -> scipy.sparse.csr_matrix`; `operators.pd_operator` keeps the
+  pattern): an entry `(pixel, source)` exists only inside a support box around the pixel
+  (`OperatorSupportConfig`), whose dropped energy E-FUS-034 measures against the 1 %
+  budget. Sources are arbitrary points (`(n_src, 3)`), so a scene can refine the CBV
+  cells as in 2D. Assembly is frequency by frequency, the medium's factors once per
+  source, then two matrix products per tile of 4 x 4 x 4 pixels. `E[PD] = H @ (cbv *
+  cell_volume)`.
+- **Speckle and resolution.** `fus.resolution` takes the number of dimensions: in 3D the
+  frequency weighting is `P(f) f^-1` (a point source's Green's function does not depend
+  on `k`) and the lateral and elevation lengths come from separable sine-space apertures
+  (`transverse_correlation_lengths_3d`). `fus.speckle.cell_flow_correlation_3d` uses the
+  3-component blood velocity and the three lengths; `pixel_independent_frames` and
+  `acquire.statistical_power_doppler` accept the sparse `H`.
 - **Full wave.** 3D k-Wave appears only in evals, on small low-frequency cases.
 
 ## 6. `ct`
