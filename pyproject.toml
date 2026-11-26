@@ -17,6 +17,8 @@ dependencies = [
     "k-wave-python==0.6.2",
     "spekpy==2.5.4",
     "xraydb==4.6.1",
+    # Compiled kernels of the 3D eikonal solver and ray integrals (ROADMAP D-024).
+    "numba==0.68.1",
 ]
 
 [project.optional-dependencies]

@@ -85,13 +85,25 @@ Output: simulated CT volume in HU from the same head, plus the scan settings use
 Simulator only; 3D reconstruction is the next phase. The 2D pipeline and reconstruction keep working unchanged.
 - [x] Docs: D-024, `docs/ARCHITECTURE.md` contracts for 3D.
 - [x] Core geometry: `ProbeFrame`, `sample_frame`, `VolumeMedium`, `MatrixTransducer` (32 x 32), 2-tilt plane waves, 3D reference Green's function.
-- [ ] 3D eikonal solver; timing gate (measured s per node per element on the M5 Pro, projected demo cost, user confirms the size if over target).
+- [x] 3D eikonal solver; timing gate (measured s per node per element on the M5 Pro, projected demo cost, user confirms the size if over target). *Done 25 Nov: numba kernel (D-025); E-FUS-026 and E-FUS-028 pass, E-FUS-027 fails (see the change log).*
 - [ ] 3D ray integrals (travel time, absorption, 3D interface transmission, transport-equation spreading) and the ray-parameter bank.
 - [ ] 3D imaging chain: synthesis, beamforming with a 2D aperture, sparse PSF operator, 3D speckle and resolution, both fidelities.
 - [ ] 3D scene, 3D CT prior, probe pose with two tilts, bundle I/O, `configs/run_demo3d.yaml` and `run_small3d.yaml`.
 - [ ] 3D viewer (volume slices, maximum-intensity projection over time, probe footprint on the head).
 - [ ] Demo run from seed 0 and comparison with the 2D run of the same pose.
 - Evals planned: E-FUS-026 to E-FUS-035, E-DATA-012, E-DATA-013 (claims in the change-log entry of 25 Nov).
+
+**Next steps (paused 25 Nov, in order):**
+1. **E-FUS-027 decision.** It fails (0.053 period between the 3D and 2D grid values on the 15-degree tilted slab, against a 1/100 budget) because the two first-order schemes discretise differently, not because one is wrong. Against the exact Fermat time below that tilted slab both are equally off: 2D max 0.081 / rms 0.037 period, 3D max 0.081 / rms 0.039 period (600 points, 5 sources). Keep it failing as the record. Add a separate eval, "3D grid value on the tilted slab against Fermat", and note that both grid values exceed lambda/14 there. The production travel time is the path integral along the traced ray (as in 2D, E-FUS-023), so that eval belongs with step 4.
+2. **Step 4: 3D ray integrals and the ray-parameter bank** (`fus/backends/bent_ray3d.py`, numba).
+   - Per element: solve, trace rays back along -grad T from every ROI node, and accumulate the travel time (slowness integral), the absorption integral and the interface transmission with 3D normals. Spreading comes from the transport equation (`d ln A / ds = -1/2 c lap T`, the source term analytic).
+   - Keep only three float32 values per (element, node), then discard the field. Full fields for 1024 elements would be about 43 GB.
+   - Evals: E-FUS-029 (1/r in water), E-FUS-030 (layered-medium spreading), E-FUS-031 (3D k-Wave on a small slab), E-FUS-032 (rebuild matches the dense bank), and the tilted-slab path-integral eval from item 1.
+3. **Step 5: 3D imaging chain** (synthesis with `PlaneWaveSequence.directions()`, 2D-aperture beamforming, sparse PSF operator, 3D speckle and resolution).
+4. **Step 6: 3D scene, 3D CT prior, pipeline and configs.**
+5. **Step 7: 3D viewer; step 8: demo run and write-up.**
+6. **Full eval run on one machine,** then `scripts/build_registry.py`. Regenerating the registry from a machine that has run only the new evals marks every other eval "not built", so `evals/REGISTRY.md` was left unchanged in this commit.
+7. **Open from the 2D viewer:** the CT-corrected column of the local demo run differs from `results/figures/demo_run_seed0.png` (its brightest pixel); not yet explained.
 
 ### Open items *(as of the evening of 17 Nov, after the fixes to speckle, refraction and the skull model)*
 
@@ -188,9 +200,31 @@ D-003 kept the ultrasound in 2D because a full-wave 3D grid at 2 MHz has about 1
 3. A 3D eikonal solver, the same factored sweeping method as the 2D one.
 4. Line-source physics is replaced by point-source physics: the spherical reference Green's function, transport-equation spreading, a 2D receive aperture, and a 3D resolution cell.
 Provisional demo size, to be fixed after the timing gate: 2 MHz, 9 transmits (3 x 3 tilts over ±10°), 24 x 24 x 30 mm of 1 mm voxels, a 0.25 mm acoustic grid, about 48 frequencies, 120 images, under 1 hour and 12 GB per scene on the M5 Pro. Known limits carried over from 2D: first arrival only, no reverberation, fluid skull.
+
+**D-025 — numba for the 3D eikonal and ray kernels.** *Decided by the user at the timing gate, 25 Nov.*
+The 3D eikonal update written as numpy array operations costs about 11 µs per grid node per element on the M5 Pro, which projects to about 17 h for 1024 elements on a 5.2e6-node grid (40 x 40 x 50 mm at 0.25 mm). The same update as a numba kernel, parallel over elements, gives the same fields (to 3e-12 ns) at about 0.2 µs per node per element on the slab case, which projects to about 30 min for the demo. numba 0.68.1 is pinned in `pyproject.toml`. There is one implementation: the numpy prototype was replaced, not kept beside it. The alternative was a numpy-only coarse grid with element subsampling. It was rejected because 0.5 mm leaves the cortical tables 2 to 3 nodes thick, and interpolating delays between elements needs its own accuracy budget.
 ---
 
 ## 3. Change log
+
+### 2026-11-25 — 3D eikonal solver (numba), timing gate, evals E-FUS-026 to E-FUS-028 (D-024 step 3, D-025)
+- **What:** `fus/backends/eikonal3d.py` solves `|grad T| = 1/c` on a `Grid3D` for a batch of point sources.
+  - Same factored method as the 2D solver: excess over `s0 r`, plane sweeps in six directions.
+  - Each node is updated from the 3 x 3 patch behind it as the minimum over the patch's edges and triangular faces, all in closed form.
+  - Neighbour values get the same `grad T0` correction as in 2D.
+  - It is a numba kernel, parallel over sources (D-025), and returns `EikonalField3D` with `excess_time` of shape `(n_sources, nx, ny, nz)`.
+- **Timing gate:** 11.3 µs per node per source in numpy against about 0.21 µs in numba (15 threads, slab case, 150 sources, 19 sweeps), identical to 3e-12 ns. Projected demo eikonal: about 30 min. The user chose numba.
+- **Evals:**
+  - **E-FUS-026, passing.** Linear gradient 1540 m/s + 20 1/s z against the closed-form curved-ray time (Cerveny 2001, eq. 3.8.23). Max error 5.9e-5 period, 0.03 ns, at 0.25 mm. Observed order 0.87.
+    - This replaces the planned "r/c in water", which the factored solver satisfies by construction.
+  - **E-FUS-027, failing.** 3D against 2D grid values on media uniform in y. Flat 2800 m/s slab: 4.3e-4 period. 15-degree tilted 2500 m/s slab: 0.053 period, against a 1/100 budget.
+    - The premise that the 3D scheme restricted to a plane equals the 2D scheme was wrong: sweeps along y add update stencils that 2D does not have, so the two first-order errors differ.
+    - Against the exact Fermat time below the tilted slab both are equally accurate (2D max 0.081 / rms 0.037 period, 3D max 0.081 / rms 0.039, 600 points, 5 sources). Both grid values exceed lambda/14 there.
+    - Left failing, threshold unchanged; next steps item 1.
+  - **E-FUS-028, passing.** Flat slab (2500 and 2800 m/s), 13 matrix element positions mostly offset in elevation, on-axis and off-axis targets at 30 mm, against the 3D Fermat path checked with vector Snell. Max 0.026 period at 0.25 mm (0.053 at 0.5 mm). Observed order 1.00.
+- **Not done in this commit:** `evals/REGISTRY.md` is not regenerated (next steps item 6).
+- **Unit tests:** 828 pass.
+- **Files:** `src/neurosim/fus/backends/eikonal3d.py`, `evals/fus/test_e_fus_02{6,7,8}_*.py`, `pyproject.toml` (numba), `ROADMAP.md`
 
 ### 2026-11-25 — 3D core geometry: probe frame, volume medium, matrix array, two-tilt transmits, 3D reference Green's function (D-024, step 2)
 - **What:**
