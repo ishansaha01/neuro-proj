@@ -1,0 +1,109 @@
+"""Diffusion-prior reconstruction on one subject, in the noise-free control (ROADMAP D-033, D-034).
+
+Usage: ``python scripts/recon3d_dps.py --dir outputs/recon3d/seed0 --prior
+outputs/prior3d/prior3d.pt --prior-data outputs/prior3d/dataset.npz --device mps``, on the files
+of `scripts/export_operators3d.py`, the prior of `scripts/train_prior3d.py` and its training
+volumes. Every estimate gets the panel of `recon.metrics.reconstruction_panel`. Images and
+operators are in units of each voxel's noise floor (`recon.control3d.Subject.problem`).
+
+Rows, for each through-the-skull series a scanner forms (`recon.volume_dps`, "projection"
+guidance; the gradient guidance of DPS did not fit the data even with the true operator):
+
+- prior only: no data update, the floor a prior alone gives;
+- oracle: the true operator, the Tikhonov pseudo-inverse (GCV strength) as the update, a bound;
+- CT-guided: the CT-predicted operator times one gain from the data
+  (`recon.volume_inverse.operator_gain`), the linear-Gaussian update of the Gaussian prior of the
+  training volumes (`gaussian_gain`) with the mismatch level of the D-033 rule (the misfit of
+  the Tikhonov solution with that operator).
+
+All with shared noise across the images of a sample (common random numbers). Results go to
+``dps_methods.json`` and the volumes to ``dps_<series>_<row>.npy`` next to the operators.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+
+import numpy as np
+
+from neurosim.common.seeding import SeedTree
+from neurosim.recon.checkpoint import load_prior
+from neurosim.recon.config import DpsConfig
+from neurosim.recon.control3d import load_subject
+from neurosim.recon.seeding import SAMPLING_STREAM, torch_generator
+from neurosim.recon.volume_dps import mismatch_sigma, posterior_reconstruct
+from neurosim.recon.volume_inverse import (
+    gaussian_gain,
+    gaussian_prior,
+    gcv_alpha,
+    operator_gain,
+    svd,
+    tikhonov,
+    tikhonov_gain,
+)
+
+ALPHAS = np.logspace(-12, 0, 49)  # as scripts/recon3d_control.py
+N_COMPONENTS = 100  # as scripts/recon3d_control.py
+PADDED = 20  # the prior's side, scripts/train_prior3d.py
+
+
+def main(argv: list[str]) -> int:
+    """Run every row and print the panels; return the exit code."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dir", required=True, help="output of export_operators3d.py")
+    parser.add_argument("--prior", required=True, help="output of train_prior3d.py")
+    parser.add_argument("--prior-data", required=True, help="output of make_prior3d_dataset.py")
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--steps", type=int, default=50)
+    parser.add_argument("--samples", type=int, default=4)
+    parser.add_argument("--series", nargs="+", default=["skull_das", "skull_ct"])
+    args = parser.parse_args(argv)
+    subject = load_subject(args.dir)
+    prior = load_prior(args.prior)
+    gaussian = gaussian_prior(np.load(args.prior_data)["train"], N_COMPONENTS)
+    cfg = DpsConfig(n_steps=args.steps, n_samples=args.samples)
+    cell = subject.cell_volume
+    results: dict[str, dict[str, dict[str, float]]] = {}
+
+    def run(series: str, row: str, operator: np.ndarray, y: np.ndarray, gain: np.ndarray):
+        start = time.time()
+        volumes = posterior_reconstruct(
+            prior, operator, y, cell, subject.shape, PADDED, cfg,
+            torch_generator(SeedTree(0), SAMPLING_STREAM), guidance="projection", gain=gain,
+            shared_noise=True, device=args.device,
+        )
+        np.save(subject.directory / f"dps_{series}_{row}.npy", volumes)
+        panel = subject.panel(volumes)
+        print(f"  {panel['r2']:+.3f} R2  {panel['map_correlation']:+.3f} map r  "
+              f"{panel['rank_correlation']:+.3f} rank r  {panel['half_max_dice']:.2f} Dice  "
+              f"{panel['peak_error_mm']:.1f} peak mm  {panel['centroid_error_mm']:.1f} centr mm"
+              f"  {row}  ({time.time() - start:.0f} s)", flush=True)
+        return panel
+
+    for series in args.series:
+        print(f"\n{series}", flush=True)
+        truth_op, y = subject.problem(series, f"op_{series}")
+        rows = {"prior only": run(series, "prior", truth_op, y, np.zeros(truth_op.shape[::-1]))}
+        decomposition = svd(truth_op)
+        alpha = gcv_alpha(decomposition, y, ALPHAS)
+        rows["oracle: true operator, Tikhonov update"] = run(
+            series, "oracle", truth_op, y, tikhonov_gain(decomposition, alpha)
+        )
+        b, _ = subject.problem(series, f"pred_{series}")
+        b = b * operator_gain(b * cell, y, gaussian.mean)
+        b_svd = svd(b)
+        sigma = mismatch_sigma(b, y, tikhonov(b_svd, y, gcv_alpha(b_svd, y, ALPHAS)))
+        rows["CT-guided: calibrated CT operator, Gaussian update"] = run(
+            series, "ct", b, y, gaussian_gain(b * cell, gaussian, sigma**2) * cell
+        )
+        results[series] = rows
+    out = subject.directory / "dps_methods.json"
+    out.write_text(json.dumps(results, indent=1), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -8,6 +8,7 @@ same code. Run time is measured by `recon.experiment`, not here.
 from __future__ import annotations
 
 import numpy as np
+from scipy.stats import rankdata
 from scipy.stats import t as student_t
 
 from neurosim.fus.pulse import pulse_spectrum
@@ -328,6 +329,94 @@ def map_correlation(estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray) -
     if first.std() == 0.0 or second.std() == 0.0:
         return 0.0
     return float(np.corrcoef(first, second)[0, 1])
+
+
+def rank_correlation(estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray) -> float:
+    """Spearman correlation of two maps over the voxels of a mask: is the order of bright and
+    dim voxels right, whatever their amplitudes. Any map shape; 0 if either map is constant."""
+    first = rankdata(np.asarray(estimate)[mask])
+    second = rankdata(np.asarray(truth)[mask])
+    return map_correlation(first, second, np.ones(first.shape, dtype=bool))
+
+
+def peak_distance(
+    estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray, spacing: float
+) -> float:
+    """Distance between the brightest voxels of two maps within a mask [m].
+
+    estimate, truth: maps of one shape (any number of axes); spacing: voxel side [m].
+    """
+    def peak(values: np.ndarray) -> np.ndarray:
+        masked = np.where(mask, values, -np.inf)
+        return np.array(np.unravel_index(np.argmax(masked), masked.shape), dtype=np.float64)
+
+    return float(spacing * np.linalg.norm(peak(np.asarray(estimate)) - peak(np.asarray(truth))))
+
+
+def centroid_distance(
+    estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray, spacing: float
+) -> float:
+    """Distance between the centroids of the positive parts of two maps within a mask [m];
+    infinite if a map has no positive voxel. spacing: voxel side [m]."""
+    def centroid(values: np.ndarray) -> np.ndarray:
+        weight = np.clip(np.where(mask, values, 0.0), 0.0, None)
+        if weight.sum() <= 0.0:
+            return np.full(weight.ndim, np.inf)
+        grids = np.indices(weight.shape, dtype=np.float64)
+        return np.array([(g * weight).sum() / weight.sum() for g in grids])
+
+    offset = centroid(np.asarray(estimate)) - centroid(np.asarray(truth))
+    return float(spacing * np.linalg.norm(offset))
+
+
+def task_change_map(images: np.ndarray, labels: np.ndarray) -> np.ndarray:
+    """Mean task image minus mean rest image: shape of one image."""
+    labels = np.asarray(labels)
+    return np.asarray(images, dtype=np.float64)[labels == 1].mean(axis=0) - np.asarray(
+        images, dtype=np.float64
+    )[labels == 0].mean(axis=0)
+
+
+# Fraction of the true change's maximum that delimits the response region of the rank
+# correlation. A choice made before looking at any method's rank score.
+RESPONSE_REGION = 0.1
+
+
+def reconstruction_panel(
+    images: np.ndarray,
+    truth: np.ndarray,
+    labels: np.ndarray,
+    mask: np.ndarray,
+    folds: np.ndarray,
+    spacing: float,
+) -> dict[str, float]:
+    """The reconstruction scores side by side (ROADMAP D-034): no single one is the headline.
+
+    - ``r2``: `reconstruction_r2`, amplitude and pattern of every image (squared error, so it
+      favours cautious, smooth estimates).
+    - ``map_correlation``: Pearson correlation of the task-minus-rest maps over the mask.
+    - ``rank_correlation``: Spearman correlation of the maps inside the true response region
+      (true change above `RESPONSE_REGION` of its maximum): is the order of strong and weak
+      response right, whatever the amplitudes. Not over the whole mask: most brain voxels
+      have exactly zero true change, and the order of an estimate's values among those ties
+      is noise, which caps a perfect estimate near 0.7 (seen on the 3D subject, D-034).
+    - ``half_max_dice``: overlap of the map above half its maximum with the truth's.
+    - ``peak_error_mm``, ``centroid_error_mm``: localisation of the response.
+
+    images, truth: (n, ...) of one shape; labels, folds: (n,); mask: bool, image shape;
+    spacing: voxel side [m].
+    """
+    estimate_map, true_map = task_change_map(images, labels), task_change_map(truth, labels)
+    true_region = (true_map > 0.5 * true_map[mask].max()) & mask
+    response_region = (true_map > RESPONSE_REGION * true_map[mask].max()) & mask
+    return {
+        "r2": reconstruction_r2(images, truth, labels, mask, folds),
+        "map_correlation": map_correlation(estimate_map, true_map, mask),
+        "rank_correlation": rank_correlation(estimate_map, true_map, response_region),
+        "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
+        "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
+        "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
+    }
 
 
 def half_maximum_dice(

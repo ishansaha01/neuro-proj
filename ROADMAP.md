@@ -91,6 +91,9 @@ Simulator only; 3D reconstruction is the next phase. The 2D pipeline and reconst
 - [ ] 3D scene, 3D CT prior, probe pose with two tilts, bundle I/O, `configs/run_demo3d.yaml` and `run_small3d.yaml`.
 - [ ] 3D viewer (volume slices, maximum-intensity projection over time, probe footprint on the head).
 - [ ] Demo run from seed 0 and comparison with the 2D run of the same pose.
+- [x] **CT-predicted 3D operator too dim (D-034):** explained 3 Dec (change log). The 20 dB is the CT prior's Aubry 2003 absorption law (D-014(c)), not a conversion bug; with the truth's law the mean level agrees to 0.4 dB (E-DATA-014). Left over: with the true absorption the CT skull is too transparent (+11.5 dB focusing, mostly the X-ray-invisible sound speed; +6.4 dB interfaces), and the operator's shape is wrong whatever the absorption (relative error 0.96).
+- [ ] **Absorption law of the CT prior (user's choice):** keep Aubry 2003 (deliberately mismatched, calibrated by `operator_gain`), switch to the truth-consistent law, or sample the law across a range. Undecided; D-014(c) stands until a new D-entry.
+- [ ] **CT-guided reconstruction on all 8 subjects (D-033, D-034):** export the operators of seeds 1 to 7 (Adroit) and report the panel per method across subjects.
 - Evals planned: E-FUS-026 to E-FUS-035, E-DATA-012, E-DATA-013 (claims in the change-log entry of 25 Nov). E-FUS-032 was merged into E-FUS-029 and E-FUS-036 added (change log, 26 Nov).
 
 **Next steps (paused 26 Nov, after step 5, in order):**
@@ -238,10 +241,75 @@ Every factor that only changes the measurement is tunable in the page without a 
 **D-032 — A positive control: every series without measurement noise.** *Decided 3 Dec, on the user's request to validate the decoding "in an imaginary world".*
 With speckle and electronic noise switched off (`LabParams.measurement_noise = False`), every image is its expected value, an exact linear function of the brain's response. Two predictions were written down before the first control run: (1) the continuous decoding R^2 of the no-skull reference is above 0.99 (else the pipeline or the scoring is broken); (2) its reconstruction R^2 is below 1, by the imaging system's blur, which one gain and offset cannot undo. Through the skull, the control also separates the skull's two effects: with no noise its dimming costs nothing, so what is left in the reconstruction score is blur and displacement. Run with `scripts/decode_sim3d.py --control` and in the page (the "measurement noise" switch of the noise lab).
 
+**D-033 — CT-guided reconstruction in the noise-free control.** *Decided 3 Dec, on the user's request to find the highest reconstruction score the CT can give, before going back to noise.*
+In the control (D-032) a series' images are `Y = A X`, with `A` its true power Doppler operator. A method may use `Y`, the CT and the operator the CT predicts (`pred_<series>`: rays through the CT-derived medium, beamformed with the series' own speed model); it never uses `A` or the truth. Oracle rows use `A` and are bounds, not methods; anything tuned on the truth is labelled `[tuned on truth]`. Methods, in order of how much they assume:
+1. Tikhonov inverse of the CT-predicted operator, strength by generalised cross-validation; the same with blood volume >= 0 (projected FISTA). (`recon.volume_inverse`)
+2. Gaussian-prior MAP: mean and 100 principal components of blood volume in 1200 other heads (`scripts/make_prior3d_dataset.py`, seeds from 10000), solved exactly; the linear counterpart of 3.
+3. Diffusion posterior sampling (`recon.volume_dps`): a 3D U-Net prior trained on the same heads (`scripts/train_prior3d.py`, 17^3 voxels padded to 20^3), the project's DPS with the CT-predicted operator as the measurement model. The mismatch between the CT-predicted and true operators acts as noise; its level is the per-pixel rms misfit of the method-1 solution (data only).
+Scored by reconstruction R^2 (D-030) on one subject first (seed 0), then all 8 if a method helps. **Predictions, written before the first run:** (a) the oracle Tikhonov is above 0.95 on every series (no noise, so only the operator's null space limits it); (b) CT-guided Tikhonov beats the CT series as beamformed (0.447), but by less than the oracle does, because operator mismatch is amplified by the inverse; (c) the learned priors (2, 3) beat CT-guided Tikhonov, since they cannot put blood outside the brain's usual pattern; DPS is not expected to beat the Gaussian MAP by much on a 17^3 cube whose variation is mostly smooth.
+
+**D-034 — A panel of reconstruction scores, and diffusion by projection.** *Decided 3 Dec, after the user saw a CT-corrected image that looked closer to the truth than a better-scoring one.*
+(1) Reconstruction R^2 (D-030) stays, but no longer alone. It is a squared error, so it favours cautious, smooth estimates: the Gaussian MAP is a posterior mean, the estimate that minimises expected squared error, and wins R^2 with a nearly flat map. On subject 0 the CT-corrected image loses R^2 mostly in 5 % of voxels (87 % of its error), where it shows 14 % of the true change in the core of the response. Every method now reports `recon.metrics.reconstruction_panel`:
+- R^2;
+- Pearson correlation of the task-minus-rest maps;
+- rank correlation inside the true response region (above 10 % of the peak). Not over the whole brain: 2875 of 3663 brain voxels have exactly zero true change, and ordering noise among those ties capped a perfect estimate at 0.72;
+- half-maximum Dice;
+- peak error and centroid error in mm.
+
+A method improves on another only if no column gets clearly worse.
+
+(2) DPS's likelihood-gradient guidance (D-033 method 3) does not fit the data even with the true operator. Its relative misfit was 1.3 to 1.5, worse than an empty image, and it diverged without its trust region: on the noise-floor scale the rows of `B` span seven decades. It is replaced by range-null-space sampling (DDNM, Wang et al. 2023). At every step the denoised estimate gets the update `x <- x + K (y - B x)`, and blood volume is kept >= 0. The update `K` is:
+- the Tikhonov pseudo-inverse with a GCV strength, for the oracle;
+- the linear-Gaussian update of the Gaussian prior with the D-033 mismatch level, for the CT-predicted operator.
+
+All images of one sample share their noise draws (common random numbers): on the oracle this cut the error of the task change from 23 % to 2 %.
+
+(3) The CT-predicted operator is 135 to 218 times too dim. A single factor of the operator is estimated from the data (`operator_gain`: the mean image over the operator's prediction for the prior's mean volume, within 10 % of the best factor), and CT-guided methods may use the calibrated operator. Why the CT-derived skull attenuates about 22 dB more than the true one is a simulator question in its own right, opened as a ROADMAP item.
 
 ---
 
 ## 3. Change log
+
+### 2026-12-03 — Metric panel and diffusion by projection (D-034); why the CT-predicted operator is too dim
+- **What:**
+  - `recon.metrics.reconstruction_panel` and its parts: `rank_correlation`, `peak_distance`, `centroid_distance`, `task_change_map`. `recon.control3d.Subject` gains `panel`, `score`, `volumes` and `noise_floor`; `scripts/export_operators3d.py` saves each series' noise floor.
+  - `recon.volume_dps` is rewritten: "projection" guidance (DDNM range-null-space update) next to the old "gradient" one, and shared noise across the images of a sample (`GaussianDiffusion.sample(..., project=, shared_noise=)`). `recon.volume_inverse` gains `tikhonov_gain`, `gaussian_gain`, `operator_gain` and an eigendecomposition-based `log_evidences` (the Cholesky failed at the oracle's tiny noise level).
+  - `scripts/recon3d_control.py` and `scripts/recon3d_dps.py` print the panel for every row; `scripts/adroit/recon3d_dps.slurm` runs the diffusion rows on a GPU.
+- **Results, subject 0, R^2 (uncorrected / CT-corrected data):** diffusion with the oracle update 0.994 / 0.888, with a perfect panel; CT-guided diffusion with the calibrated operator 0.026 / 0.044 (map correlation 0.37 / 0.57); the Gaussian MAP with the calibrated operator 0.155 / 0.421. The 0.668 of the previous entry was partly an artefact of the miscalibrated operator under a scale-free score.
+- **Diagnosis of the dim operator** (scratch scripts, subject 0; the operator rebuilt through the CT-derived medium with three absorption maps and compared with the true `op_skull_das`, true over predicted gain):
+  - exported (the CT prior's Aubry 2003 law, 1.3 to 51 dB/(cm MHz^1.1)): +19.8 dB, the predicted operator dimmer;
+  - the true skull's law (Aubry 2022 fit, 3.0 to 24 dB/(cm MHz^1.1)) on the CT's HU: -5.7 dB, the predicted operator now brighter;
+  - the true absorption map on the CT's geometry: -13.9 dB;
+  - the true medium: 0.0 dB and an exact match (a check of the rebuild).
+  The shape error (relative error 0.96 after one gain, row correlation 0.39 to 0.42) does not change with absorption. Split of the remaining gap at 2 MHz, two-way power, CT geometry with the true absorption against the truth: focusing coherence of the homogeneous beamformer +11.5 dB (the CT skull aberrates less), interface transmission +6.4 dB (the CT's blurred edges reflect less), spreading +3.1 dB, grazing window -3.9 dB. Removing the X-ray-invisible sound speed (`hidden_c`, rms 260 m/s in the skull) from the true medium recovers 10.1 dB of the coherence. So: the 20 dB is the choice of absorption law in the CT prior (a documented choice, not a bug in the conversion); with the right law the CT skull is too kind, because CT cannot see `hidden_c` (by design, D-002), the main source of the aberration it misses, and blurs the interfaces; and the truth's law on the CT's HU over-absorbs (by about 17 dB at 2 MHz, thicker CT bone and porosity error), which partly cancels the two.
+- **Evals:** E-DATA-014 (new), **passing**: with the truth's absorption law the CT-derived medium's mean blood signal is +0.40 dB from the truth's (threshold 5 dB, fixed before the run); with the CT prior's nominal law it is -24.2 dB (diagnostic). Caveat: the pass is partly a cancellation. The truth's law on the CT's HU over-absorbs and the CT skull aberrates and reflects too little (above); the mean level agrees while the operator's shape does not. The mean over brain voxels weights all voxels equally, unlike the least-squares gain of the rebuild (-5.7 dB), which the brightest pixels dominate. The registry gains the rows of E-DATA-014 and of E-FUS-026 to E-FUS-036 (from their recorded results); the other rows keep the statuses of the last clean verification run, whose result files this checkout does not hold.
+- **Files:** `src/neurosim/recon/{metrics.py,control3d.py,volume_inverse.py,volume_dps.py,diffusion.py,unet.py}`, `scripts/{recon3d_control.py,recon3d_dps.py,plot_recon3d.py,export_operators3d.py}`, `scripts/adroit/{recon3d_dps.slurm,prior3d.slurm,README.md}`, `evals/data/test_e_data_014_ct_transmission_3d.py`, `tests/unit/recon/{test_metrics.py,test_volume_inverse.py,test_diffusion.py}`, `evals/REGISTRY.md`, `ROADMAP.md`.
+
+### 2026-12-03 — CT-guided reconstruction in the noise-free control (D-033)
+- **What:**
+  - `scripts/export_operators3d.py` exports one subject's true operators, noise floors, CT-predicted operators and truth.
+  - `recon.control3d` loads that export. It also puts images and operators in units of each voxel's noise floor (`Subject.problem`, the runs' blood-to-noise scale).
+  - `recon.volume_inverse` holds the linear methods: Tikhonov with a GCV strength, non-negative FISTA, the Gaussian prior from training volumes, its exact MAP, and the evidence choice of the noise level.
+  - `recon.volume_dps` is 3D diffusion posterior sampling.
+  - New scripts: `make_prior3d_dataset.py` and `train_prior3d.py` (`dims=3` in `recon.unet`, with device support in `recon.diffusion`/`recon.train`), `recon3d_control.py`, `recon3d_dps.py`, `plot_recon3d.py`, and `adroit/prior3d.slurm`.
+- **Fixes found on the way:**
+  - The U-Net's timestep embedding was always built on the CPU, so it failed on any GPU. It is now built on the input's device.
+  - The 3D nearest-upsample backward has no deterministic GPU kernel, and training runs deterministic (D-004). `recon.unet.upsample2` is a broadcast with the same values (checked equal in 2D and 3D) and a deterministic backward, so existing 2D checkpoints are unchanged.
+  - The first linear runs used raw power. In those units the CT-corrected series' noise floor spans 7 decades (4e-10 to 1e-2), so its raw-power baseline scored 0.018 against 0.447 in blood-to-noise units. All methods now work in noise-floor units, and their "as beamformed" rows reproduce D-032's control exactly (0.317 / 0.447 / 0.840 / 0.985).
+- **Prior:**
+  - Training data: 1200 training and 100 held-out heads (seeds from 10000), 4 response strengths each, 17^3 voxels.
+  - Run: 12000 steps on an Adroit A100 in 12.5 min.
+  - Held-out x0 error at the low-noise level was 0.0044 at step 9000 and 0.0052 at step 12000: mild overfitting, and the averaged weights are used.
+  - Unguided samples have mean blood volume 0.0187, against 0.0193 in the held-out heads (`outputs/recon3d/prior_samples.png`).
+- **Results, subject 0, reconstruction R^2 (uncorrected data / CT-corrected data):**
+  - As beamformed: 0.317 / 0.447.
+  - Oracle with the true operator, Tikhonov or Gaussian MAP: 0.999-1.000 / 1.000 (prediction (a): met).
+  - CT-guided Tikhonov (GCV): 0.009 / 0.350; the same non-negative: 0.109 / 0.402. Even the strength tuned on the truth peaks at 0.342 / 0.419. Prediction (b) **failed**: the CT-predicted operator differs from the true one by 100 % in Frobenius norm (relative error 0.999), and inverting it does not beat the images as beamformed.
+  - Gaussian-prior MAP with the CT-predicted operator: **0.668 / 0.591** with the noise level of the D-033 rule. With the evidence rule (chosen after the first results) it is 0.546 / 0.555. Sensitivity to the noise level, for information: 0.602-0.685 / 0.555-0.665 over 0.1-10 times the D-033 level. Nearly insensitive to the number of components (20 to 400: 0.656-0.667).
+  - Ablations: the prior mean alone scores 0.000. Without the CT (the no-skull operator with one gain fitted to the data) it scores 0.319, the same as the images. The gain therefore needs both the prior and the CT's operator. Prediction (c), learned prior > CT-guided Tikhonov: met.
+  - Figure: `outputs/recon3d/seed0/methods.png`. The Gaussian MAP puts the change at the right depth but spreads it along the whole cortical band and adds a negative band below it.
+- **Evals:** none yet; these are methods on one subject, not physics claims. Unit tests: `tests/unit/recon/test_volume_inverse.py` (Tikhonov against the normal equations, scale invariance, GCV ordering, non-negativity, Gaussian prior fit, MAP against the closed form, evidence against the Gaussian density and recovery of the noise level).
+- **Files:** `src/neurosim/recon/{control3d.py,volume_inverse.py,volume_dps.py,unet.py,diffusion.py,train.py}`, `scripts/{export_operators3d.py,make_prior3d_dataset.py,train_prior3d.py,recon3d_control.py,recon3d_dps.py,plot_recon3d.py}`, `scripts/adroit/prior3d.slurm`, `tests/unit/recon/test_volume_inverse.py`, `ROADMAP.md`.
 
 ### 2026-12-03 — Positive control (D-032): no measurement noise
 - **What:** `LabParams.measurement_noise` (off: each image its expected value), `recon.volume_metrics.control_series` and `volume_run_metrics(..., series=)`, `scripts/decode_sim3d.py --control`, and a "measurement noise" switch in the page's noise lab.

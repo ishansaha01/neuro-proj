@@ -1,0 +1,193 @@
+"""Linear inverses of 3D power Doppler images (ROADMAP D-033): undo the imaging operator.
+
+In the noise-free control (D-032) a series' images are `Y = A X`, with `X` the blood volume of
+each image (one column per image) and `A` the series' power Doppler operator. A
+reconstruction estimates `X` from `Y` and a model `B` of `A`: the CT-predicted operator for
+CT-guided methods (`scripts/export_operators3d.py`), the true one for the oracle.
+
+- `tikhonov`: `X = (B^T B + alpha I)^-1 B^T Y`, through one SVD of `B`, for any number of
+  regularisation strengths at once. `alpha` is a fraction of the largest squared singular
+  value, so it does not depend on the units of `B`.
+- `gcv_alpha`: the strength chosen by generalised cross-validation (Golub, Heath and Wahba
+  1979), from `B` and `Y` alone: the reconstruction never sees the truth.
+- `nonnegative_tikhonov`: the same objective with `X >= 0` (blood volume cannot be
+  negative), by FISTA with projection (Beck and Teboulle 2009).
+- `gaussian_prior`, `gaussian_map`: a Gaussian prior learned from training volumes (mean and
+  leading principal components, plus a small isotropic floor) and the exact posterior mean
+  under it (the linear-Gaussian MAP, e.g. Kaipio and Somersalo 2005, ch. 3): the linear
+  counterpart of diffusion posterior sampling (`recon.volume_dps`).
+- `evidence_variance`: the noise variance (from a grid) that maximises the marginal likelihood
+  of the images under that model (type-II maximum likelihood, MacKay 1992): data only.
+- `operator_gain`: one overall factor of a model operator, from the data: the mean image over
+  the mean image the operator predicts for the prior's mean volume. The CT-predicted operator
+  of the 3D subject is 135 to 218 times too dim (its skull attenuates too much, ROADMAP
+  D-034); this estimate is within 10 % of the best factor.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class Svd:
+    """Thin SVD of an operator: `B = U diag(s) Vt`."""
+
+    u: np.ndarray
+    s: np.ndarray
+    vt: np.ndarray
+
+
+def svd(operator: np.ndarray) -> Svd:
+    """The SVD of a square or tall operator (float64)."""
+    u, s, vt = np.linalg.svd(np.asarray(operator, dtype=np.float64), full_matrices=False)
+    return Svd(u, s, vt)
+
+
+def tikhonov(decomposition: Svd, images: np.ndarray, alpha: float) -> np.ndarray:
+    """Tikhonov solution for every column of `images` (n_pix, n_images); `alpha` relative
+    to the largest squared singular value. Returns (n_src, n_images)."""
+    s = decomposition.s
+    filters = s / (s**2 + alpha * s[0] ** 2)
+    return decomposition.vt.T @ (filters[:, None] * (decomposition.u.T @ images))
+
+
+def gcv_alpha(decomposition: Svd, images: np.ndarray, alphas: np.ndarray) -> float:
+    """The strength (from `alphas`) minimising the generalised cross-validation function
+    ||(I - B B_alpha^+) Y||^2 / trace(I - B B_alpha^+)^2, pooled over the images."""
+    s, n = decomposition.s, decomposition.u.shape[0]
+    coefficients = decomposition.u.T @ images
+    outside = float(np.sum(images**2) - np.sum(coefficients**2))  # beyond the range of U
+    best, best_value = float(alphas[0]), np.inf
+    for alpha in alphas:
+        shrink = alpha * s[0] ** 2 / (s**2 + alpha * s[0] ** 2)
+        residual = float(np.sum((shrink[:, None] * coefficients) ** 2)) + max(outside, 0.0)
+        trace = (n - s.size) + float(np.sum(shrink))
+        value = residual / trace**2
+        if value < best_value:
+            best, best_value = float(alpha), value
+    return best
+
+
+def nonnegative_tikhonov(
+    operator: np.ndarray, images: np.ndarray, alpha: float, n_iterations: int = 300
+) -> np.ndarray:
+    """argmin_X>=0 ||B X - Y||^2 + alpha s_max^2 ||X||^2 for every column, by projected FISTA.
+    Returns (n_src, n_images)."""
+    b = np.asarray(operator, dtype=np.float64)
+    gram = b.T @ b
+    lipschitz = 2.0 * (np.linalg.norm(gram, 2) * (1.0 + alpha))
+    weight = alpha * np.linalg.norm(gram, 2)
+    target = b.T @ images
+    x = np.zeros((b.shape[1], images.shape[1]))
+    z, t = x.copy(), 1.0
+    for _ in range(n_iterations):
+        gradient = 2.0 * (gram @ z - target + weight * z)
+        x_next = np.maximum(z - gradient / lipschitz, 0.0)
+        t_next = 0.5 * (1.0 + np.sqrt(1.0 + 4.0 * t * t))
+        z = x_next + ((t - 1.0) / t_next) * (x_next - x)
+        x, t = x_next, t_next
+    return x
+
+
+@dataclass(frozen=True)
+class GaussianPrior:
+    """`x ~ N(mean, components components^T + floor I)` over voxels.
+
+    mean: (n_voxels,); components: principal directions scaled by their standard deviations,
+    (n_voxels, k); floor: variance of the isotropic remainder. Units: those of the volumes.
+    """
+
+    mean: np.ndarray
+    components: np.ndarray
+    floor: float
+
+
+def gaussian_prior(volumes: np.ndarray, n_components: int) -> GaussianPrior:
+    """Fit a `GaussianPrior` to training volumes (n_samples, ...): the sample mean, the
+    `n_components` leading principal components, and as floor the mean variance of the rest."""
+    x = np.asarray(volumes, dtype=np.float64).reshape(len(volumes), -1)
+    mean = x.mean(axis=0)
+    _, s, vt = np.linalg.svd(x - mean, full_matrices=False)
+    variances = s**2 / (len(x) - 1)
+    floor = float(variances[n_components:].sum() / x.shape[1])
+    return GaussianPrior(mean, vt[:n_components].T * np.sqrt(variances[:n_components]), floor)
+
+
+def _image_covariance(
+    operator: np.ndarray, prior: GaussianPrior, noise_variance: float
+) -> np.ndarray:
+    """Covariance of the images `B x + e` under the prior: (n_pix, n_pix)."""
+    bc = operator @ prior.components
+    return bc @ bc.T + prior.floor * (operator @ operator.T) + noise_variance * np.eye(
+        operator.shape[0]
+    )
+
+
+def log_evidences(
+    operator: np.ndarray, images: np.ndarray, prior: GaussianPrior, variances: np.ndarray
+) -> np.ndarray:
+    """Log marginal likelihood of the images per image, `log N(y; B mean, C0 + v I)` averaged
+    over the columns of `images` (n_pix, n_images), for every noise variance `v` of
+    `variances`. One eigendecomposition of `C0` serves the whole grid; eigenvalues that
+    rounding makes negative are set to zero (C0 is positive semidefinite)."""
+    b = np.asarray(operator, dtype=np.float64)
+    eigenvalues, vectors = np.linalg.eigh(_image_covariance(b, prior, 0.0))
+    eigenvalues = np.maximum(eigenvalues, 0.0)
+    power = np.mean((vectors.T @ (images - (b @ prior.mean)[:, None])) ** 2, axis=1)
+    n = b.shape[0]
+    return np.array([
+        -0.5 * (np.sum(power / (eigenvalues + v)) + np.sum(np.log(eigenvalues + v))
+                + n * np.log(2 * np.pi))
+        for v in np.asarray(variances, dtype=np.float64)
+    ])
+
+
+def evidence_variance(
+    operator: np.ndarray, images: np.ndarray, prior: GaussianPrior, variances: np.ndarray
+) -> float:
+    """The noise variance from `variances` with the largest marginal likelihood."""
+    return float(variances[int(np.argmax(log_evidences(operator, images, prior, variances)))])
+
+
+def operator_gain(operator: np.ndarray, images: np.ndarray, mean_volume: np.ndarray) -> float:
+    """The factor that matches a model operator's prediction for `mean_volume` (n_src,) to the
+    mean of the images (n_pix, n_images), on average over pixels and images."""
+    return float(np.mean(images) / np.mean(np.asarray(operator) @ mean_volume))
+
+
+def gaussian_gain(
+    operator: np.ndarray, prior: GaussianPrior, noise_variance: float
+) -> np.ndarray:
+    """The linear-Gaussian update `K = S B^T (B S B^T + v I)^-1` (S the prior covariance, v the
+    noise variance): `mean + K (y - B mean)` is the posterior mean. Returns (n_voxels, n_pix)."""
+    b = np.asarray(operator, dtype=np.float64)
+    weighted = (prior.components @ (b @ prior.components).T + prior.floor * b.T).T  # B S
+    return np.linalg.solve(_image_covariance(b, prior, noise_variance), weighted).T
+
+
+def tikhonov_gain(decomposition: Svd, alpha: float) -> np.ndarray:
+    """The Tikhonov pseudo-inverse `(B^T B + alpha s_max^2 I)^-1 B^T` as a matrix,
+    (n_src, n_pix): `tikhonov(decomposition, y, alpha) == tikhonov_gain(...) @ y`."""
+    s = decomposition.s
+    denominator = s**2 + alpha * s[0] ** 2
+    filters = np.divide(s, denominator, out=np.zeros_like(s), where=denominator > 0)
+    return (decomposition.vt.T * filters) @ decomposition.u.T
+
+
+def gaussian_map(
+    operator: np.ndarray, images: np.ndarray, prior: GaussianPrior, noise_variance: float
+) -> np.ndarray:
+    """Posterior mean of `x` for `y = operator x + e`, `e ~ N(0, noise_variance I)`, for
+    every column of `images` (n_pix, n_images). Returns (n_voxels, n_images)."""
+    gain = gaussian_gain(operator, prior, noise_variance)
+    return prior.mean[:, None] + gain @ (images - (np.asarray(operator) @ prior.mean)[:, None])
+
+
+__all__ = [
+    "GaussianPrior", "Svd", "evidence_variance", "gaussian_gain", "gaussian_map",
+    "gaussian_prior", "gcv_alpha", "log_evidences", "nonnegative_tikhonov", "operator_gain", "svd",
+    "tikhonov", "tikhonov_gain",
+]

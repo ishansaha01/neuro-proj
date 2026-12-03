@@ -11,11 +11,17 @@ from neurosim.recon.metrics import (
     activation_cnr,
     activation_dice,
     cbv_correlation,
+    centroid_distance,
     decoding_accuracy,
     delay_error,
     dice_overlap,
     interval_coverage,
+    map_correlation,
+    peak_distance,
+    rank_correlation,
+    reconstruction_panel,
     stratified_folds,
+    task_change_map,
     task_t_map,
 )
 
@@ -156,3 +162,55 @@ def test_gauge_free_basis_is_orthonormal_and_orthogonal_to_the_gauge(gauge, n_ga
         assert abs(changes - (k + n_gauge)) <= 1
     with pytest.raises(ValueError):
         gauge_free_basis(element_x, "none")
+
+
+def test_rank_correlation_ignores_monotone_amplitude_changes():
+    rng = np.random.default_rng(0)
+    truth = rng.uniform(0.0, 1.0, (6, 7, 5))
+    mask = np.ones(truth.shape, dtype=bool)
+    distorted = truth**4  # same order, very different amplitudes
+    assert rank_correlation(distorted, truth, mask) == pytest.approx(1.0)
+    assert map_correlation(distorted, truth, mask) < 0.95
+
+
+def test_peak_and_centroid_distance_measure_a_shift_in_metres():
+    truth = np.zeros((9, 9, 9))
+    truth[4, 4, 4] = 1.0
+    shifted = np.roll(truth, (3, 0, 4), axis=(0, 1, 2))
+    mask = np.ones(truth.shape, dtype=bool)
+    assert peak_distance(shifted, truth, mask, 1e-3) == pytest.approx(5e-3)
+    assert centroid_distance(shifted, truth, mask, 1e-3) == pytest.approx(5e-3)
+    assert centroid_distance(-truth, truth, mask, 1e-3) == np.inf
+
+
+def test_reconstruction_panel_is_perfect_for_the_truth_and_drops_for_a_shift():
+    rng = np.random.default_rng(1)
+    labels = np.tile([0, 1], 20)
+    pattern = np.zeros((8, 8, 8))
+    pattern[3:5, 3:5, 3:5] = np.arange(1, 9).reshape(2, 2, 2) / 8.0  # graded: an order to get
+    strength = rng.uniform(0.5, 1.0, (40, 1, 1, 1))
+    truth = 0.03 + 0.01 * labels[:, None, None, None] * strength * pattern
+    mask = np.ones(pattern.shape, dtype=bool)
+    folds = np.arange(40) % 5
+    perfect = reconstruction_panel(truth, truth, labels, mask, folds, 1e-3)
+    assert perfect["r2"] == pytest.approx(1.0)
+    assert perfect["rank_correlation"] == pytest.approx(1.0)
+    assert perfect["peak_error_mm"] == 0.0 and perfect["half_max_dice"] == 1.0
+    moved = reconstruction_panel(np.roll(truth, 2, axis=3), truth, labels, mask, folds, 1e-3)
+    assert moved["centroid_error_mm"] == pytest.approx(2.0)
+    assert moved["r2"] < 0.5
+
+
+def test_panel_rank_correlation_is_not_capped_by_ties_outside_the_response():
+    rng = np.random.default_rng(2)
+    labels = np.tile([0, 1], 20)
+    pattern = np.zeros((8, 8, 8))
+    pattern[2:6, 2:6, 2:6] = rng.uniform(0.2, 1.0, (4, 4, 4))
+    truth = 0.03 + 0.01 * labels[:, None, None, None] * pattern
+    noisy = truth + 1e-9 * rng.standard_normal(truth.shape)  # breaks the ties outside
+    mask = np.ones(pattern.shape, dtype=bool)
+    panel = reconstruction_panel(noisy, truth, labels, mask, np.arange(40) % 5, 1e-3)
+    assert panel["rank_correlation"] > 0.99
+    assert rank_correlation(
+        task_change_map(noisy, labels), task_change_map(truth, labels), mask
+    ) < 0.9

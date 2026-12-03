@@ -168,7 +168,7 @@ def heldout_losses(
     with torch.no_grad():
         for alpha_bar in alpha_bars:
             timestep = diffusion.timestep_for_alpha_bar(alpha_bar)
-            t = torch.full((x0.shape[0],), timestep)
+            t = torch.full((x0.shape[0],), timestep, device=x0.device)
             v_loss = float(diffusion.v_loss(model, x0, t, noise).mean())
             losses[f"{alpha_bar:g}"] = {
                 "timestep": timestep,
@@ -206,6 +206,7 @@ def train_prior(
     heldout_images: np.ndarray,
     tree: SeedTree,
     on_eval: Callable[[dict[str, Any]], None] | None = None,
+    device: str = "cpu",
 ) -> TrainResult:
     """Train the denoiser.
 
@@ -216,6 +217,9 @@ def train_prior(
     tree: seed tree; stream `diffusion_training` with the sub-indices of
         `recon.seeding.TrainingDraw`.
     on_eval: optional callback given every history record as it is produced.
+    device: where the network trains ("cpu" or "cuda"); the random draws come from CPU
+        generators either way, so a seed gives the same draws on any device (the arithmetic
+        of a GPU still differs in round-off).
 
     A history record is ``{"step", "train_loss", "heldout"}``: the number of steps
     done, the mean training loss since the previous record, and
@@ -224,14 +228,17 @@ def train_prior(
     train_cfg = cfg.training
     configure_torch(train_cfg.num_threads)
     diffusion = GaussianDiffusion(cfg.diffusion)
-    x_train = to_model_tensor(train_images, cfg.transform)
+    x_train = to_model_tensor(train_images, cfg.transform).to(device)
     x_heldout = to_model_tensor(heldout_images[: train_cfg.eval_images], cfg.transform)
     heldout_noise = torch.randn(
         x_heldout.shape,
         generator=torch_generator(tree, TRAINING_STREAM, TrainingDraw.HELDOUT_NOISE),
-    )
+    ).to(device)
+    x_heldout = x_heldout.to(device)
 
-    model = build_unet(cfg.unet, torch_generator(tree, TRAINING_STREAM, TrainingDraw.WEIGHT_INIT))
+    model = build_unet(
+        cfg.unet, torch_generator(tree, TRAINING_STREAM, TrainingDraw.WEIGHT_INIT)
+    ).to(device)
     ema_model = copy.deepcopy(model).requires_grad_(False)
     optimiser = torch.optim.AdamW(
         model.parameters(), lr=train_cfg.learning_rate, weight_decay=train_cfg.weight_decay
@@ -253,8 +260,9 @@ def train_prior(
             group["lr"] = train_cfg.learning_rate * min(1.0, step / (train_cfg.warmup_steps + 1))
         index = torch.randint(0, x_train.shape[0], (train_cfg.batch_size,), generator=batches)
         t = torch.randint(0, diffusion.n_timesteps, (train_cfg.batch_size,), generator=batches)
-        x0 = x_train[index]
-        noise = torch.randn(x0.shape, generator=batches)
+        x0 = x_train[index.to(device)]
+        noise = torch.randn(x0.shape, generator=batches).to(device)
+        t = t.to(device)
         recent_losses.append(_optimiser_step(model, optimiser, diffusion, train_cfg, x0, t, noise))
         _update_ema(ema_model, model, train_cfg.ema_decay, step)
         steps_completed = step
