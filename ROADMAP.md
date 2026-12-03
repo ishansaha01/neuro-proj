@@ -270,6 +270,12 @@ All images of one sample share their noise draws (common random numbers): on the
 
 ## 3. Change log
 
+### 2026-12-03 — Plan: a better skull sound-speed map (docs/PLAN-skull-speed.md)
+- **What:** a written plan, no code. Operator rebuilds on subject 0 (scratch scripts; Mac and Adroit job 3504887) swapped the CT-derived medium's maps for the true ones one at a time. True sound speed alone takes the CT-predicted operator's PSF correlation from 0.42 to 0.98; true density or absorption alone leaves it at about 0.4. So the sound-speed map, not absorption or density, causes the operator's shape error. The CT's bone is too slow (2333 vs 2474 m/s mean in true bone) and too thick (13 vs 11 voxels through the probe centre). The plan's first step measures how much of that gap a CT-only map could close at best, `hidden_c` aside. Hand-written correction, a learned CT-to-speed map, and estimation from the ultrasound data follow, each behind a gate fixed in the plan.
+- **Why:** CT-guided reconstruction fails (R^2 0.03) while the same method with the true operator reaches 0.99 (D-034).
+- **Evals:** none added. E-DATA-015 and E-DATA-016 are proposed in the plan, with thresholds.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-03 — Metric panel and diffusion by projection (D-034); why the CT-predicted operator is too dim
 - **What:**
   - `recon.metrics.reconstruction_panel` and its parts: `rank_correlation`, `peak_distance`, `centroid_distance`, `task_change_map`. `recon.control3d.Subject` gains `panel`, `score`, `volumes` and `noise_floor`; `scripts/export_operators3d.py` saves each series' noise floor.
