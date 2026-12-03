@@ -31,21 +31,18 @@ from neurosim.common.io import git_commit  # noqa: E402
 from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank  # noqa: E402
 from neurosim.fus.backends.config import BentRayConfig  # noqa: E402
 from neurosim.fus.backends.phantoms import Material, slab_volume  # noqa: E402
+from neurosim.fus.config import default_matrix_transducer  # noqa: E402
 from neurosim.fus.beamform3d import beamform_3d, make_beamformer_3d  # noqa: E402
 from neurosim.fus.pulse import band_frequencies  # noqa: E402
 from neurosim.fus.synthesis3d import channel_spectra_3d  # noqa: E402
 from neurosim.fus.types import (  # noqa: E402
-    MatrixTransducer,
     PlaneWaveSequence,
     RayBank,
     VolumeScatterers,
 )
 from neurosim.head.materials import MaterialParams  # noqa: E402
 
-TRANSDUCER = MatrixTransducer(
-    n_x=32, n_y=32, pitch=0.77e-3, element_size=0.9 * 0.77e-3, center_frequency=2.0e6,
-    fractional_bandwidth=0.6,
-)
+TRANSDUCER = default_matrix_transducer()
 TILTS = (-10.0, 0.0, 10.0)  # [degrees]
 SEQUENCE = PlaneWaveSequence(
     angles_deg=tuple(a for a in TILTS for _ in TILTS),

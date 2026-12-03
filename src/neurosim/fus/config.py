@@ -27,7 +27,7 @@ from neurosim.common.constants import C_REF
 from neurosim.common.grid import Grid2D
 from neurosim.common.units import wavelength
 from neurosim.fus.pulse import band_frequencies
-from neurosim.fus.types import PlaneWaveSequence, Transducer
+from neurosim.fus.types import MatrixTransducer, PlaneWaveSequence, Transducer
 from neurosim.fus.window import check_time_window
 
 
@@ -328,6 +328,33 @@ def imaging_setup(cfg: ImagingConfig) -> ImagingSetup:
         freqs=frequencies_from_config(cfg),
         roi=roi_grid_from_config(cfg),
         pixel_grid=pixel_grid_from_config(cfg),
+    )
+
+
+# Design frequency of the default matrix probe: its pitch is one wavelength at `C_REF` here.
+MATRIX_DESIGN_FREQUENCY = 2.0e6
+
+
+def default_matrix_transducer(
+    center_frequency: float = MATRIX_DESIGN_FREQUENCY,
+) -> MatrixTransducer:
+    """The default 3D probe (ROADMAP D-024): 32 x 32 elements at a pitch of one wavelength at
+    2 MHz and `C_REF` (0.77 mm, about 25 mm square; the layout of the 1024-element probe of
+    Rabut et al., Nature Methods 16:994, 2019), element size 0.9 pitch and 60 % bandwidth as
+    the linear array's defaults (`TransducerConfig`).
+
+    center_frequency: operating frequency [Hz]. The geometry is the probe's and does not
+    change with it; above the design frequency the pitch exceeds a wavelength and steered
+    transmits get grating lobes, as on a real probe driven off its design frequency.
+    """
+    pitch = float(wavelength(C_REF, MATRIX_DESIGN_FREQUENCY))
+    return MatrixTransducer(
+        n_x=32,
+        n_y=32,
+        pitch=pitch,
+        element_size=0.9 * pitch,
+        center_frequency=center_frequency,
+        fractional_bandwidth=0.6,
     )
 
 

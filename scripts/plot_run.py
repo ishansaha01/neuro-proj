@@ -42,6 +42,8 @@ from neurosim.data.io import load_run, media_paths  # noqa: E402
 from neurosim.data.timecourse import regional_change, rest_images, task_blocks  # noqa: E402
 from neurosim.data.types import (  # noqa: E402
     BEAMFORMER_TITLES,
+    TRUTH,
+    TRUTH_TITLE,
     CLEAN_DAS,
     SKULL_CT,
     SKULL_DAS,
@@ -52,9 +54,9 @@ from neurosim.head.io import load_plane_medium  # noqa: E402
 _MM_PER_M = 1.0e3
 # Line colours of the time courses: neutral ink for the truth, then two categorical hues.
 _SERIES = {
-    "truth": ("CBV ground truth", INK),
-    CLEAN_DAS: ("no skull", BLUE),
-    SKULL_DAS: ("skull, uncorrected", ORANGE),
+    TRUTH: (TRUTH_TITLE, INK),
+    CLEAN_DAS: (BEAMFORMER_TITLES[CLEAN_DAS], BLUE),
+    SKULL_DAS: (BEAMFORMER_TITLES[SKULL_DAS], ORANGE),
 }
 _COLUMNS = tuple(
     (key, BEAMFORMER_TITLES[key]) for key in (CLEAN_DAS, SKULL_DAS, SKULL_CT, SKULL_TRUE)
@@ -149,7 +151,7 @@ def main(argv: list[str]) -> int:
     for start, stop in task_blocks(trials.time, trials.label):
         course_axis.axvspan(start, stop, color=TASK_BAND, linewidth=0)
     courses = {
-        "truth": regional_change(trials.cbv, scene.activation, rest),
+        TRUTH: regional_change(trials.cbv, scene.activation, rest),
         CLEAN_DAS: regional_change(blood[CLEAN_DAS], scene.activation, rest),
         SKULL_DAS: regional_change(blood[SKULL_DAS], scene.activation, rest),
     }

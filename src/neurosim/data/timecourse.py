@@ -23,13 +23,15 @@ def rest_images(amplitude: np.ndarray) -> np.ndarray:
 def regional_change(series: np.ndarray, weights: np.ndarray, rest: np.ndarray) -> np.ndarray:
     """Fractional change of the weighted regional sum of an image series.
 
-    series: images, shape (n, nz, nx).
-    weights: regional weights, shape (nz, nx).
+    series: images, shape (n, *weights.shape) (a plane or a volume).
+    weights: regional weights, shape (nz, nx) or (nx, ny, nz).
     rest: True for the images that define the baseline, shape (n,).
 
     Returns the weighted sum per image divided by its mean over the rest images, minus 1.
     """
-    regional = np.tensordot(series.astype(np.float64), weights.astype(np.float64), axes=2)
+    regional = np.tensordot(
+        series.astype(np.float64), weights.astype(np.float64), axes=weights.ndim
+    )
     return regional / regional[rest].mean() - 1.0
 
 

@@ -12,12 +12,14 @@ agree).
 Sparsity. Only the entries with `s` inside a box around `p` (`OperatorSupportConfig`) are
 computed and stored; E-FUS-034 checks how much energy the box keeps.
 
-Assembly. Frequency by frequency, the medium's factors are evaluated once at every source
-(complex64, `n_elements * n_src` values per frequency) and the weights at every pixel. The
-pixels are split into tiles (cubes of `_TILE` per side); each tile's entries come from two
-dense matrix products over the elements against the sources of the union of its pixels'
-boxes, of which the entries inside each pixel's own box are kept. The pattern of kept
-entries does not depend on the frequency.
+Assembly. Chunk by chunk of the beamformer's frequencies, the medium's factors are evaluated
+once at every source (complex64, `n_elements * n_src` values per frequency) and the weights
+at every pixel. The pixels are split into tiles (cubes of `_TILE` per side); each tile's
+entries come from two dense matrix products over the elements against the sources of the
+union of its pixels' boxes, of which the entries inside each pixel's own box are kept. The
+pattern of kept entries does not depend on the frequency. When the support box reaches every
+source from every pixel, the operator is dense and the whole grid is one tile, so each
+frequency costs two large matrix products.
 
 Cost: about `nf * n_pix * n_elements * n_box * (1 + 1/n_tile)` complex multiply-adds, with
 `n_box` the sources in a tile's box; the products are matrix products, so they run at BLAS
@@ -57,6 +59,11 @@ class _Tile:
     mask: np.ndarray
     offset: int
 
+    @property
+    def all_kept(self) -> bool:
+        """True when every (pixel, source) pair of the block is kept."""
+        return bool(self.mask.all())
+
 
 def _within(points: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
     """Indices of the points inside the box [lower, upper] (closed)."""
@@ -67,17 +74,20 @@ def _tiles(
     pixel_grid: Grid3D, sources: np.ndarray, support: OperatorSupportConfig
 ) -> list[_Tile]:
     """The tiles of the pixel grid with the sources their pixels' boxes reach; the offsets
-    number the kept entries consecutively."""
+    number the kept entries consecutively. One tile when the operator is dense."""
     half = np.array([support.half_lateral, support.half_elevation, support.half_axial])
     flat = np.arange(pixel_grid.n_voxels).reshape(pixel_grid.shape)
     points = pixel_grid.coords().reshape(-1, 3)
+    both = np.concatenate((points, sources))
+    dense = bool(np.all(both.max(axis=0) - both.min(axis=0) <= half))
+    side = max(pixel_grid.shape) if dense else _TILE
     nx, ny, nz = pixel_grid.shape
     tiles = []
     offset = 0
-    for i in range(0, nx, _TILE):
-        for j in range(0, ny, _TILE):
-            for k in range(0, nz, _TILE):
-                pixels = flat[i : i + _TILE, j : j + _TILE, k : k + _TILE].reshape(-1)
+    for i in range(0, nx, side):
+        for j in range(0, ny, side):
+            for k in range(0, nz, side):
+                pixels = flat[i : i + side, j : j + side, k : k + side].reshape(-1)
                 tile_points = points[pixels]
                 reach = _within(
                     sources, tile_points.min(axis=0) - half, tile_points.max(axis=0) + half
@@ -90,20 +100,21 @@ def _tiles(
 
 
 def _medium_factors(
-    bank: RayBank, frequency: float, sequence: PlaneWaveSequence, sources: np.ndarray
+    bank: RayBank, freqs: np.ndarray, sequence: PlaneWaveSequence, sources: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    """`unit_scatterer_factors_3d` at one frequency for every source, as complex64:
-    transmit (n_transmits, n_src) and receive (n_elements, n_src)."""
+    """`unit_scatterer_factors_3d` at a chunk of (uniformly spaced) frequencies for every
+    source, as complex64: transmit (nf, n_transmits, n_src) and receive
+    (nf, n_elements, n_src)."""
     n_transmits = sequence.directions().shape[0]
-    transmit = np.empty((n_transmits, sources.shape[0]), dtype=np.complex64)
-    receive = np.empty((bank.transducer.n_elements, sources.shape[0]), dtype=np.complex64)
+    transmit = np.empty((freqs.size, n_transmits, sources.shape[0]), dtype=np.complex64)
+    receive = np.empty(
+        (freqs.size, bank.transducer.n_elements, sources.shape[0]), dtype=np.complex64
+    )
     for start in range(0, sources.shape[0], _SOURCE_CHUNK):
         stop = start + _SOURCE_CHUNK
-        chunk_transmit, chunk_receive = unit_scatterer_factors_3d(
-            bank, np.array([frequency]), sequence, sources[start:stop]
+        transmit[:, :, start:stop], receive[:, :, start:stop] = unit_scatterer_factors_3d(
+            bank, freqs, sequence, sources[start:stop]
         )
-        transmit[:, start:stop] = chunk_transmit[0]
-        receive[:, start:stop] = chunk_receive[0]
     return transmit, receive
 
 
@@ -151,8 +162,9 @@ def psf_operator_3d(
         rows[tile.offset : tile.offset + pixel.size] = tile.pixels[pixel]
         columns[tile.offset : tile.offset + pixel.size] = tile.sources[source]
     for freq_slice, tx_weights, rx_weights in beamformer.weight_chunks():
+        transmits, receives = _medium_factors(bank, freqs[freq_slice], sequence, sources)
         for offset, f in enumerate(range(freq_slice.start, freq_slice.stop)):
-            transmit, receive = _medium_factors(bank, freqs[f], sequence, sources)
+            transmit, receive = transmits[offset], receives[offset]
             tx_w, rx_w = tx_weights[offset], rx_weights[offset]
             for tile in tiles:
                 if not tile.sources.size:
@@ -160,8 +172,7 @@ def psf_operator_3d(
                 tx_part = tx_w[:, tile.pixels].T @ transmit[:, tile.sources]
                 rx_part = rx_w[:, tile.pixels].T @ receive[:, tile.sources]
                 tx_part *= rx_part
-                data[tile.offset : tile.offset + int(tile.mask.sum())] += (
-                    pulse[f] * tx_part[tile.mask]
-                )
+                kept = tx_part.reshape(-1) if tile.all_kept else tx_part[tile.mask]
+                data[tile.offset : tile.offset + kept.size] += pulse[f] * kept
     n_pix = beamformer.apodization.shape[1]
     return sparse.csr_matrix((data, (rows, columns)), shape=(n_pix, sources.shape[0]))

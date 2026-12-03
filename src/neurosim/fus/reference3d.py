@@ -11,13 +11,16 @@ which gives the element directivity.
 
 For uniformly spaced frequencies the phase is advanced from one frequency to the next by a
 multiplication (`exp(i k_j r) = exp(i k_0 r) exp(i dk r)^j`), so each (source, point) pair
-costs two complex exponentials however many frequencies there are. The two routes agree to
+costs two complex exponentials however many frequencies there are. This route is a numba
+kernel, parallel over field points, that sums the sub-sources of an element before writing
+(it is the inner loop of every 3D bank, beamformer and operator). The two routes agree to
 round-off (`tests/unit/fus/test_reference3d.py`).
 """
 
 from __future__ import annotations
 
 import numpy as np
+from numba import njit, prange
 
 from neurosim.fus.types import MatrixTransducer
 
@@ -41,6 +44,33 @@ def _is_uniform(k: np.ndarray) -> bool:
         return False
     steps = np.diff(k)
     return bool(steps[0] > 0.0 and np.all(np.abs(steps - steps[0]) <= _UNIFORM_TOLERANCE * steps[0]))
+
+
+@njit(parallel=True, cache=True)
+def _uniform_kernel(
+    sources: np.ndarray, points: np.ndarray, k0: float, dk: float, out: np.ndarray
+) -> None:  # pragma: no cover - compiled
+    """Sum over sub-sources of exp(i k_j r) / r for uniform k_j = k0 + j dk, into `out`
+    of shape (nf, n_el, n_points); `sources` is (n_sub^2, n_el, 3). Parallel over
+    elements, so that successive points write neighbouring memory."""
+    n_freq = out.shape[0]
+    n_sub, n_el = sources.shape[0], sources.shape[1]
+    for e in prange(n_el):
+        total = np.empty(n_freq, dtype=np.complex128)
+        for p in range(points.shape[0]):
+            total[:] = 0.0
+            for s in range(n_sub):
+                dx = points[p, 0] - sources[s, e, 0]
+                dy = points[p, 1] - sources[s, e, 1]
+                dz = points[p, 2] - sources[s, e, 2]
+                r = np.sqrt(dx * dx + dy * dy + dz * dz)
+                phase = np.exp(1j * k0 * r) / r
+                step = np.exp(1j * dk * r)
+                for j in range(n_freq):
+                    total[j] += phase
+                    phase *= step
+            for j in range(n_freq):
+                out[j, e, p] = total[j]
 
 
 def reference_greens_3d(
@@ -73,19 +103,16 @@ def reference_greens_3d(
     sources = _sub_sources(transducer, n_sub)  # (n_sub^2, n_el, 3)
     n_el = transducer.n_elements
     out = np.zeros((k.shape[0], n_el, points.shape[0]), dtype=np.complex128)
-    uniform = _is_uniform(k)
-    block = max(1, _BLOCK_VALUES // max(1, k.shape[0] * n_el))
-    for start in range(0, points.shape[0], block):
-        chunk = points[start : start + block]
-        for source in sources:  # one sub-source position per element at a time
-            r = np.linalg.norm(chunk[None, :, :] - source[:, None, :], axis=-1)  # (n_el, n)
-            if uniform:
-                phase = np.exp(1j * k[0] * r)
-                step = np.exp(1j * (k[1] - k[0]) * r)
-                for j in range(k.shape[0]):
-                    out[j, :, start : start + chunk.shape[0]] += phase / r
-                    phase *= step
-            else:
-                out[:, :, start : start + chunk.shape[0]] += np.exp(1j * k[:, None, None] * r) / r
+    if _is_uniform(k):
+        _uniform_kernel(np.ascontiguousarray(sources), points, k[0], k[1] - k[0], out)
+    else:
+        block = max(1, _BLOCK_VALUES // max(1, k.shape[0] * n_el))
+        for start in range(0, points.shape[0], block):
+            chunk = points[start : start + block]
+            for source in sources:  # one sub-source position per element at a time
+                r = np.linalg.norm(chunk[None, :, :] - source[:, None, :], axis=-1)  # (n_el, n)
+                out[:, :, start : start + chunk.shape[0]] += (
+                    np.exp(1j * k[:, None, None] * r) / r
+                )
     out /= 4.0 * np.pi * sources.shape[0]
     return out.reshape(k.shape[0], n_el, *field_shape)

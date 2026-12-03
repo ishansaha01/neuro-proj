@@ -1,0 +1,73 @@
+# 3D demo: the whole head at 1 mm, the 32 x 32 matrix at its default pose, a 17 mm cube of
+# 1 mm voxels over the activated cortex, statistical fidelity (ROADMAP D-027).
+#   python scripts/run_sim3d.py --config configs/sim3d_demo.yaml --seed 0 --out outputs/sim3d
+# On Adroit, one subject per seed:
+#   sbatch --array=0-7 scripts/adroit/sim3d_seeds.slurm configs/sim3d_demo.yaml outputs/<name>
+#
+# The settings below are active. Every other noise and environment setting is listed after
+# them, commented out at its default: uncomment and change one to simulate it. Settings that
+# only change the measurement (noise level, speckle, physiology, motion, averaging, the task
+# response) can also be tuned live, without a new simulation, in the page's noise lab
+# (neurosim.data.noise_lab; ROADMAP D-031). Keys left out keep the defaults of
+# neurosim.data.volume.VolumeRunConfig.
+head:
+  grid:
+    spacing: 1.0e-3
+    region: full
+trials:
+  n_images: 120
+  image_interval: 1.0
+
+# ---- Environment: needs a new simulation ------------------------------------------------
+# Subject: the seed (--seed) draws the head, skull, porosity and blood vessels.
+# Coupling gel between the probe face and the scalp [m]:
+# head:
+#   probe:
+#     standoff: 2.0e-3
+# Probe position and tilt on the scalp, from the default pose over the target [m, degrees]:
+# probe:
+#   lateral_shift: 0.0
+#   elevation_shift: 0.0
+#   tilt_lateral_deg: 0.0
+#   tilt_elevation_deg: 0.0
+# Ultrasound frequency [Hz]; the probe's 0.77 mm pitch is fixed (its 2 MHz design):
+# center_frequency: 2.0e6
+# Plane-wave tilts, along x and y [degrees], and the acquisition:
+# tilts_deg: [-10.0, 0.0, 10.0]
+# frame_rate: 500.0
+# n_frames: 200
+# Skull effects (all on = the real skull; ROADMAP D-005):
+# effects:
+#   aberration: true      # false: skull sound speed and density set to their means
+#   attenuation: true     # false: no absorption in bone
+#   reverberation: true   # false: bone impedance matched to soft tissue (no reflection loss)
+# CT scan: tube voltage [kV], dose [mAs], reconstruction kernel, photon noise:
+# ct:
+#   kvp: 120.0
+#   mas: 200.0
+#   kernel: ramp
+#   photon_noise: true
+# HU -> acoustics map of the CT-derived skull: published values, or drawn within their
+# published uncertainty (Webb et al. 2018):
+# ct_prior:
+#   hu_mapping: nominal   # or sampled
+# Activated region and task design:
+# head:
+#   cbv:
+#     activation_radius: 5.0e-3
+#     target_direction: [0.5, 0.0, 0.866]
+#   task:
+#     onsets: [10.0, 50.0, 90.0]
+#     block_duration: 20.0
+#     peak_fractional_change: 0.2
+
+# ---- Measurement: also tunable live in the noise lab --------------------------------------
+# Electronic noise, relative to the nominal blood echo [dB] (lab: "electronic SNR change"):
+# noise:
+#   electronic_snr_db: 20.0
+# Speckle looks: derived from blood motion; a number forces it (lab: "frames per image"):
+# doppler:
+#   effective_frames: null
+# Block-to-block variability of the response, log standard deviation (lab: same name):
+# trials:
+#   amplitude_jitter: 0.0

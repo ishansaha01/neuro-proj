@@ -242,3 +242,22 @@ def test_independent_frames_from_a_sparse_operator_equal_the_dense_result():
         pixel_independent_frames(dense, cbv, correlation),
         rtol=1e-6,
     )
+
+
+def test_a_support_covering_every_source_gives_the_full_beamformed_operator():
+    # One tile (the dense fast path) must hold exactly what synthesis plus beamforming give.
+    bank, model = _smooth_bank(1), RayBank.homogeneous(ARRAY, ROI, C_REF)
+    rng = np.random.default_rng(6)
+    sources = rng.uniform((-1.5e-3, -1.5e-3, 13.5e-3), (1.5e-3, 1.5e-3, 16.5e-3), size=(9, 3))
+    support = OperatorSupportConfig(half_lateral=1.0e-2, half_elevation=1.0e-2, half_axial=1.0e-2)
+    operator = psf_operator_3d(bank, model, FREQS, PIXELS, sources, SEQUENCE, support=support)
+    assert operator.nnz == PIXELS.n_voxels * sources.shape[0]
+    beamformer = make_beamformer_3d(PIXELS, model, FREQS, SEQUENCE)
+    spectra = np.stack(
+        [channel_spectra_3d(bank, FREQS, VolumeScatterers(s[None], np.ones(1)), SEQUENCE)
+         for s in sources]
+    )
+    dense = beamform_3d(beamformer, spectra).reshape(sources.shape[0], -1).T
+    np.testing.assert_allclose(
+        operator.toarray(), dense, atol=1e-5 * np.abs(dense).max()
+    )

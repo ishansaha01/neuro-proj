@@ -20,7 +20,7 @@ from neurosim.viewer.export import (
 )
 
 
-@pytest.mark.parametrize("dtype", [np.uint8, np.float32])
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint32, np.float32])
 def test_encode_round_trips_and_is_byte_identical_for_identical_input(dtype):
     values = (np.arange(60).reshape(3, 4, 5) * 7 % 251).astype(dtype)
     encoded = encode_array(values)
@@ -32,7 +32,7 @@ def test_encode_round_trips_and_is_byte_identical_for_identical_input(dtype):
 
 
 def test_encode_rejects_other_dtypes():
-    with pytest.raises(TypeError, match="uint8 and float32"):
+    with pytest.raises(TypeError, match="uint8, uint32 and float32"):
         encode_array(np.zeros(3, dtype=np.float64))
 
 

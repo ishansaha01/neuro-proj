@@ -202,9 +202,26 @@ def statistical_power_doppler(
     Returns:
         float64 array, shape (n_pix,).
     """
-    n_pix = H.shape[0]
-    floor = np.broadcast_to(np.asarray(noise_floor, dtype=np.float64).reshape(-1), (n_pix,))
     blood = H @ np.asarray(cbv_cells, dtype=np.float64).reshape(-1)
+    return draw_power_doppler(blood, noise_floor, blood_frames, noise_frames, rng)
+
+
+def draw_power_doppler(
+    blood: np.ndarray,
+    noise_floor: np.ndarray | float,
+    blood_frames: np.ndarray | float,
+    noise_frames: float,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """The draw of `statistical_power_doppler` from the expected blood image `blood = H @
+    cbv_cells` (its model; shared by the 3D noise lab, `data.noise_lab`).
+
+    blood: expected blood power per pixel, shape (n_pix,); the other arguments as in
+    `statistical_power_doppler`. Returns float64, shape (n_pix,).
+    """
+    blood = np.asarray(blood, dtype=np.float64).reshape(-1)
+    n_pix = blood.shape[0]
+    floor = np.broadcast_to(np.asarray(noise_floor, dtype=np.float64).reshape(-1), (n_pix,))
     shape = np.broadcast_to(np.asarray(blood_frames, dtype=np.float64).reshape(-1), (n_pix,))
     blood_power = blood * rng.gamma(shape, 1.0 / shape)
     # Where there is no noise the image is the blood power itself; a unit floor keeps

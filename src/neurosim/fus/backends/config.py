@@ -180,6 +180,12 @@ class KWaveConfig:
         gt=0.0,
         doc="Absorption of the perfectly matched layer [Np per grid point]. k-Wave's default.",
     )
+    device: Literal["cpu", "gpu"] = field(
+        "cpu",
+        doc="Where the k-Wave solver runs: 'cpu' (numpy) or 'gpu' (CuPy, which must be "
+        "installed; e.g. on the Adroit GPU nodes). Numerical setting: the two agree to the "
+        "round-off of `dtype`.",
+    )
     dtype: Literal["float32", "float64"] = field(
         "float64",
         doc="Precision of the solver fields. float32 halves the memory; float64 is the "

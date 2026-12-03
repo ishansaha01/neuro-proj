@@ -39,6 +39,8 @@ from neurosim.data.types import (
     SKULL_CT,
     SKULL_DAS,
     SKULL_TRUE,
+    TRUTH,
+    TRUTH_TITLE,
     Scene,
     TrialSet,
 )
@@ -49,7 +51,7 @@ TEMPLATE_PATH = Path(__file__).with_name("viewer.html")
 PAYLOAD_MARKER = "__NEUROSIM_PAYLOAD__"
 # Beamformers in display order, each with its time-course colour.
 _BEAMFORMER_ORDER = (CLEAN_DAS, SKULL_DAS, SKULL_CT, SKULL_TRUE)
-_SERIES_COLORS = {CLEAN_DAS: BLUE, SKULL_DAS: ORANGE, SKULL_CT: GREEN, SKULL_TRUE: VIOLET}
+SERIES_COLORS = {CLEAN_DAS: BLUE, SKULL_DAS: ORANGE, SKULL_CT: GREEN, SKULL_TRUE: VIOLET}
 # Head magnitude maps: (field of HeadVolume, title, unit).
 _HEAD_FIELDS = (
     ("sound_speed", "sound speed", "m/s"),
@@ -62,10 +64,10 @@ _M_TO_MM = 1.0e3
 
 
 def encode_array(values: np.ndarray) -> dict[str, Any]:
-    """Encode a uint8 or float32 array as {shape, dtype, data}; `data` is base64 of gzip of
-    the C-order little-endian bytes."""
-    if values.dtype not in (np.uint8, np.float32):
-        raise TypeError(f"only uint8 and float32 arrays are encoded, got {values.dtype}")
+    """Encode a uint8, uint32 or float32 array as {shape, dtype, data}; `data` is base64 of
+    gzip of the C-order little-endian bytes. uint32 holds mesh vertex indices (`scene3d`)."""
+    if values.dtype not in (np.uint8, np.uint32, np.float32):
+        raise TypeError(f"only uint8, uint32 and float32 arrays are encoded, got {values.dtype}")
     raw = np.ascontiguousarray(values, dtype=values.dtype.newbyteorder("<")).tobytes()
     packed = gzip.compress(raw, compresslevel=9, mtime=0)
     return {
@@ -208,10 +210,10 @@ def _fus_payload(scene: Scene, trials: TrialSet) -> dict[str, Any]:
         )
         for key in _BEAMFORMER_ORDER
     }
-    courses = [{"key": "truth", "title": "CBV ground truth", "color": INK,
+    courses = [{"key": TRUTH, "title": TRUTH_TITLE, "color": INK,
                 "values": regional_change(trials.cbv, scene.activation, rest).tolist()}]
     courses += [
-        {"key": key, "title": BEAMFORMER_TITLES[key], "color": _SERIES_COLORS[key],
+        {"key": key, "title": BEAMFORMER_TITLES[key], "color": SERIES_COLORS[key],
          "values": regional_change(blood[key], scene.activation, rest).tolist()}
         for key in _BEAMFORMER_ORDER
     ]
@@ -226,7 +228,7 @@ def _fus_payload(scene: Scene, trials: TrialSet) -> dict[str, Any]:
         "activation": encode_array(scene.activation.astype(np.float32)),
         "brain_mask": encode_array(scene.brain_mask.astype(np.uint8)),
         "beamformers": [
-            {"key": key, "title": BEAMFORMER_TITLES[key], "color": _SERIES_COLORS[key],
+            {"key": key, "title": BEAMFORMER_TITLES[key], "color": SERIES_COLORS[key],
              "blood": encode_array(blood[key])}
             for key in _BEAMFORMER_ORDER
         ],
@@ -270,14 +272,14 @@ def build_payload(
     }
 
 
-def render_html(payload: dict[str, Any]) -> str:
-    """The viewer page with `payload` embedded.
+def render_html(payload: dict[str, Any], template_path: Path = TEMPLATE_PATH) -> str:
+    """A page template (default: the run viewer) with `payload` embedded.
 
     The payload sits in a JSON script element; "</" is escaped so no string in it can end
     that element early.
     """
-    template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    template = template_path.read_text(encoding="utf-8")
     if template.count(PAYLOAD_MARKER) != 1:
-        raise ValueError(f"{TEMPLATE_PATH} must contain {PAYLOAD_MARKER} exactly once")
+        raise ValueError(f"{template_path} must contain {PAYLOAD_MARKER} exactly once")
     text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     return template.replace(PAYLOAD_MARKER, text)

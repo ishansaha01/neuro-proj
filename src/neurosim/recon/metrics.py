@@ -42,14 +42,22 @@ def stratified_folds(labels: np.ndarray, n_folds: int, order: np.ndarray) -> np.
     return folds
 
 
+def _pca_scores(
+    train: np.ndarray, test: np.ndarray, n_components: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Scores of the training and test trials on the leading principal components of the
+    training trials (centred on the training mean); at most ``n_train - 2`` components."""
+    mean = train.mean(axis=0)
+    _, _, components = np.linalg.svd(train - mean, full_matrices=False)
+    components = components[: min(n_components, train.shape[0] - 2)]
+    return (train - mean) @ components.T, (test - mean) @ components.T
+
+
 def _pca_lda_predict(
     train: np.ndarray, train_labels: np.ndarray, test: np.ndarray, n_components: int
 ) -> np.ndarray:
     """Fit PCA + two-class LDA on the training trials and classify the test trials."""
-    mean = train.mean(axis=0)
-    _, _, components = np.linalg.svd(train - mean, full_matrices=False)
-    components = components[: min(n_components, train.shape[0] - 2)]
-    scores, test_scores = (train - mean) @ components.T, (test - mean) @ components.T
+    scores, test_scores = _pca_scores(train, test, n_components)
     classes = np.unique(train_labels)
     centroids = np.stack([scores[train_labels == value].mean(axis=0) for value in classes])
     residuals = scores - centroids[np.searchsorted(classes, train_labels)]
@@ -91,6 +99,96 @@ def decoding_accuracy(
         )
         correct += int(np.sum(predicted == labels[held_out]))
     return correct / labels.shape[0]
+
+
+def _r_squared(truth: np.ndarray, prediction: np.ndarray) -> float:
+    """1 - (sum of squared errors) / (sum of squares of truth about its mean)."""
+    residual = float(np.sum((truth - prediction) ** 2))
+    total = float(np.sum((truth - truth.mean()) ** 2))
+    return 1.0 - residual / total if total > 0.0 else float("nan")
+
+
+def response_predictions(
+    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int
+) -> np.ndarray:
+    """Held-out predictions of the response decoder of `response_r2`, shape (n,)."""
+    features = np.asarray(images, dtype=np.float64).reshape(len(images), -1)
+    response = np.asarray(response, dtype=np.float64)
+    predicted = np.empty_like(response)
+    for fold in np.unique(folds):
+        held_out = folds == fold
+        scores, test_scores = _pca_scores(features[~held_out], features[held_out], n_components)
+        design = np.column_stack((scores, np.ones(scores.shape[0])))
+        coefficients, *_ = np.linalg.lstsq(design, response[~held_out], rcond=None)
+        test_design = np.column_stack((test_scores, np.ones(test_scores.shape[0])))
+        predicted[held_out] = test_design @ coefficients
+    return predicted
+
+
+def response_r2(
+    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int
+) -> float:
+    """Cross-validated R^2 of decoding the brain's response strength from single images.
+
+    The continuous counterpart of `decoding_accuracy` (ROADMAP D-030): instead of the task
+    label, a linear model predicts the true response at each image's time, so the delay of
+    the hemodynamic response does not count against the decoder. On each fold the training
+    images are projected on their leading principal components (as in `decoding_accuracy`)
+    and a least-squares line from the component scores to the response is fitted; the
+    held-out images are predicted. The score is R^2 of all held-out predictions pooled:
+    1 is perfect, 0 is no better than predicting the mean response, and it can be negative.
+
+    images: one image per trial, shape (n, ...); response: the true response strength of
+    each trial (e.g. the fractional CBV change a(t)), shape (n,); folds: fold index per trial.
+    """
+    predicted = response_predictions(images, response, folds, n_components)
+    return _r_squared(np.asarray(response, dtype=np.float64), predicted)
+
+
+def reconstruction_outputs(
+    images: np.ndarray, truth: np.ndarray, labels: np.ndarray, mask: np.ndarray, folds: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The held-out outputs of `reconstruction_r2`, each shape (n, n_mask_voxels): the true
+    change from rest and the sensor's change mapped onto it (gain and offset of the
+    training images)."""
+    images = np.asarray(images, dtype=np.float64)[:, mask]
+    truth = np.asarray(truth, dtype=np.float64)[:, mask]
+    labels = np.asarray(labels)
+    observed, expected = np.empty_like(truth), np.empty_like(truth)
+    for fold in np.unique(folds):
+        held_out = folds == fold
+        rest = (~held_out) & (labels == 0)
+        change = images - images[rest].mean(axis=0)
+        true_change = truth - truth[rest].mean(axis=0)
+        x, y = change[~held_out].ravel(), true_change[~held_out].ravel()
+        gain, offset = np.polyfit(x, y, 1) if np.ptp(x) > 0 else (0.0, float(y.mean()))
+        observed[held_out] = true_change[held_out]
+        expected[held_out] = gain * change[held_out] + offset
+    return observed, expected
+
+
+def reconstruction_r2(
+    images: np.ndarray,
+    truth: np.ndarray,
+    labels: np.ndarray,
+    mask: np.ndarray,
+    folds: np.ndarray,
+) -> float:
+    """Cross-validated R^2 of each image's change from rest against the true change.
+
+    How much of the true activity pattern the images explain (ROADMAP D-030). Both series
+    are turned into changes from rest by subtracting their mean rest image (label 0); the
+    sensor's change maps onto the truth's with one gain and one offset, fitted by least
+    squares over the voxels inside `mask` of the training images, so the score rewards the
+    pattern and not the units. The held-out images are predicted; R^2 is pooled over every
+    held-out image and voxel in the mask: 1 for a perfect pattern, 0 for none.
+
+    images, truth: shape (n, ...), the same shape; labels: 1 = task, 0 = rest, shape (n,);
+    mask: bool, the image shape; folds: fold index per trial. The rest means are taken
+    over the training images of each fold.
+    """
+    observed, expected = reconstruction_outputs(images, truth, labels, mask, folds)
+    return _r_squared(observed.ravel(), expected.ravel())
 
 
 def task_t_map(images: np.ndarray, labels: np.ndarray) -> np.ndarray:

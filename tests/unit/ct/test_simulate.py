@@ -177,3 +177,13 @@ def test_off_centre_grid_reconstructs_objects_in_place(small_cfg):
     assert abs(hu[(distance > 0.012) & (distance < 0.018)].mean()) < 40.0
     ix, iy = np.unravel_index(np.argmax(hu), hu.shape)
     assert distance[ix, iy] < 0.004
+
+
+def test_slices_scanned_in_parallel_equal_the_serial_scan(water_phantom, small_grid, small_cfg):
+    cfg = dataclasses.replace(small_cfg, slab_z_from_center=(-0.0015, 0.0015))
+    serial = simulate_ct_fractions(water_phantom, small_grid, cfg, SeedTree(3))
+    parallel = simulate_ct_fractions(water_phantom, small_grid, cfg, SeedTree(3), n_workers=2)
+    assert serial.hu.shape[-1] > 1
+    np.testing.assert_array_equal(parallel.hu, serial.hu)
+    with pytest.raises(ValueError, match="n_workers"):
+        simulate_ct_fractions(water_phantom, small_grid, cfg, SeedTree(3), n_workers=0)

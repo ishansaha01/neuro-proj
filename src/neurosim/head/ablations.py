@@ -1,7 +1,8 @@
-"""Skull-effect switches: pure transforms of a `PlaneMedium` (ROADMAP D-005).
+"""Skull-effect switches: pure transforms of a `PlaneMedium` or `VolumeMedium` (ROADMAP
+D-005, D-024).
 
 Each transform changes only the acoustic maps (`sound_speed`, `density`,
-`attenuation`) inside the skull labels and returns a new `PlaneMedium`. Labels
+`attenuation`) inside the skull labels and returns a new medium of the same type. Labels
 and the latent fields (`porosity`, `hidden_c`) are kept, so the true geometry
 and microstructure stay known.
 
@@ -13,29 +14,32 @@ per label, so any pixel of that label gives it.
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TypeVar
 
 import numpy as np
 
 from neurosim.head.materials import skull_mask
-from neurosim.head.types import PlaneMedium, SkullEffects, Tissue
+from neurosim.head.types import MediumMaps, SkullEffects, Tissue
+
+Medium = TypeVar("Medium", bound=MediumMaps)
 
 
-def _skull_pixels(pm: PlaneMedium) -> np.ndarray:
+def _skull_pixels(pm: MediumMaps) -> np.ndarray:
     in_skull = skull_mask(pm.labels)
     if not in_skull.any():
-        raise ValueError("the plane medium contains no skull pixel")
+        raise ValueError("the medium contains no skull pixel")
     return in_skull
 
 
-def _tissue_value(pm: PlaneMedium, values: np.ndarray, tissue: Tissue) -> np.float32:
+def _tissue_value(pm: MediumMaps, values: np.ndarray, tissue: Tissue) -> np.float32:
     """Value of a per-label constant map in one soft tissue."""
     pixels = values[pm.labels == tissue]
     if pixels.size == 0:
-        raise ValueError(f"the plane medium contains no {tissue.name} pixel")
+        raise ValueError(f"the medium contains no {tissue.name} pixel")
     return pixels[0]
 
 
-def homogenize_skull(pm: PlaneMedium) -> PlaneMedium:
+def homogenize_skull(pm: Medium) -> Medium:
     """Replace skull sound speed and density by their means over the skull pixels.
 
     Removes the aberration caused by skull heterogeneity (layers, porosity
@@ -50,14 +54,14 @@ def homogenize_skull(pm: PlaneMedium) -> PlaneMedium:
     return replace(pm, sound_speed=sound_speed, density=density)
 
 
-def zero_skull_absorption(pm: PlaneMedium) -> PlaneMedium:
+def zero_skull_absorption(pm: Medium) -> Medium:
     """Set the absorption prefactor to zero in the skull."""
     attenuation = pm.attenuation.copy()
     attenuation[_skull_pixels(pm)] = 0.0
     return replace(pm, attenuation=attenuation)
 
 
-def match_skull_impedance(pm: PlaneMedium) -> PlaneMedium:
+def match_skull_impedance(pm: Medium) -> Medium:
     """Set skull density so that its impedance equals that of the scalp.
 
     ``density = Z_scalp / sound_speed`` pixel by pixel, with ``Z_scalp`` the
@@ -76,7 +80,7 @@ def match_skull_impedance(pm: PlaneMedium) -> PlaneMedium:
     return replace(pm, density=density)
 
 
-def remove_skull(pm: PlaneMedium) -> PlaneMedium:
+def remove_skull(pm: Medium) -> Medium:
     """Give the skull pixels the acoustic properties of grey matter.
 
     This is the medium of the paired clean run. Labels are kept, so the skull
@@ -91,7 +95,7 @@ def remove_skull(pm: PlaneMedium) -> PlaneMedium:
     return replace(pm, **maps)
 
 
-def apply_skull_effects(pm: PlaneMedium, effects: SkullEffects) -> PlaneMedium:
+def apply_skull_effects(pm: Medium, effects: SkullEffects) -> Medium:
     """Switch skull effects off as requested by `effects`.
 
     Order: homogenise (aberration off), zero the absorption (attenuation off),

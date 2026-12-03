@@ -12,6 +12,9 @@ The isocentre is on the head-frame z axis (x = y = 0).
 
 from __future__ import annotations
 
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+
 import numpy as np
 
 from neurosim.common.config import to_dict
@@ -157,8 +160,60 @@ def _measure_slice(
     return signal
 
 
+def _scan_slice(
+    iz: int,
+    fractions: np.ndarray,
+    spacing: float,
+    offset: tuple[float, float],
+    in_fov: np.ndarray,
+    cfg: CtConfig,
+    tree: SeedTree,
+) -> np.ndarray:
+    """CT numbers [HU] of one slice (index `iz` of the grid), float32, shape (nx, ny).
+
+    fractions: basis-material volume fractions of the slice, shape (4, nx, ny).
+    """
+    geom = cfg.geometry
+    energies_kev, _ = flat_field_counts(cfg)
+    attenuation = basis_attenuation(energies_kev)
+    calibration = hu_calibration(cfg)
+    fractions = np.asarray(fractions, dtype=np.float64)
+    non_air = np.delete(fractions, _AIR, axis=0)
+    if np.any(non_air[:, ~in_fov] > 0.0):
+        raise ValueError(
+            f"slice {iz}: material other than air lies outside the scan field of view "
+            f"(radius {geom.fov_radius:.4f} m)"
+        )
+    present = np.flatnonzero(fractions.reshape(len(BASIS_MATERIALS), -1).any(axis=1))
+    path_lengths = fan_beam_project(
+        fractions[present],
+        spacing,
+        geom,
+        center_offset=offset,
+        ray_step_fraction=cfg.ray_step_fraction,
+        max_chunk_samples=cfg.max_chunk_samples,
+    )
+    rng = tree.rng("ct_photon_noise", iz) if cfg.photon_noise else None
+    signal = _measure_slice(path_lengths, attenuation[present], cfg, rng)
+    mu = fbp_fan_beam(
+        process_signal(signal, cfg),
+        geom,
+        cfg.kernel,
+        fractions.shape[1:],
+        spacing,
+        center_offset=offset,
+        max_chunk_samples=cfg.max_chunk_samples,
+    )
+    mu[~in_fov] = calibration.mu_air
+    return hu_from_mu(mu, calibration.mu_water, calibration.mu_air).astype(np.float32)
+
+
 def simulate_ct_fractions(
-    material_fractions: np.ndarray, grid: Grid3D, cfg: CtConfig, tree: SeedTree
+    material_fractions: np.ndarray,
+    grid: Grid3D,
+    cfg: CtConfig,
+    tree: SeedTree,
+    n_workers: int = 1,
 ) -> CtVolume:
     """Simulate a CT scan of a volume given as basis-material volume fractions.
 
@@ -172,6 +227,10 @@ def simulate_ct_fractions(
             isocentre at head-frame x = y = 0.
         cfg: scan settings.
         tree: seed tree of the run.
+        n_workers: processes the slices are scanned in. Slices are independent and draw
+            their noise from their own streams, so the result does not depend on it. With
+            more than one, the workers re-import the calling script, so a script must start
+            its work under ``if __name__ == "__main__":``.
 
     Returns:
         `CtVolume` with ``hu`` float32 of shape (nx, ny, n_slices) on the slab
@@ -189,48 +248,28 @@ def simulate_ct_fractions(
         raise ValueError(
             f"material_fractions has shape {material_fractions.shape}, expected {expected_shape}"
         )
+    if n_workers < 1:
+        raise ValueError(f"n_workers must be at least 1, got {n_workers}")
     geom = cfg.geometry
     slices = slice_indices(grid, cfg)
     nx, ny = grid.shape[:2]
     offset = _center_offset(grid)
     x, y = pixel_coordinates((nx, ny), grid.spacing, offset)
     in_fov = np.hypot(x, y) <= geom.fov_radius
-
-    energies_kev, _ = flat_field_counts(cfg)
-    attenuation = basis_attenuation(energies_kev)
     calibration = hu_calibration(cfg)
 
-    hu = np.empty((nx, ny, len(slices)), dtype=np.float32)
-    for k, iz in enumerate(slices):
-        fractions = np.asarray(material_fractions[..., iz], dtype=np.float64)
-        non_air = np.delete(fractions, _AIR, axis=0)
-        if np.any(non_air[:, ~in_fov] > 0.0):
-            raise ValueError(
-                f"slice {iz}: material other than air lies outside the scan field of view "
-                f"(radius {geom.fov_radius:.4f} m)"
-            )
-        present = np.flatnonzero(fractions.reshape(len(BASIS_MATERIALS), -1).any(axis=1))
-        path_lengths = fan_beam_project(
-            fractions[present],
-            grid.spacing,
-            geom,
-            center_offset=offset,
-            ray_step_fraction=cfg.ray_step_fraction,
-            max_chunk_samples=cfg.max_chunk_samples,
-        )
-        rng = tree.rng("ct_photon_noise", iz) if cfg.photon_noise else None
-        signal = _measure_slice(path_lengths, attenuation[present], cfg, rng)
-        mu = fbp_fan_beam(
-            process_signal(signal, cfg),
-            geom,
-            cfg.kernel,
-            (nx, ny),
-            grid.spacing,
-            center_offset=offset,
-            max_chunk_samples=cfg.max_chunk_samples,
-        )
-        mu[~in_fov] = calibration.mu_air
-        hu[..., k] = hu_from_mu(mu, calibration.mu_water, calibration.mu_air)
+    scan = partial(
+        _scan_slice, spacing=grid.spacing, offset=offset, in_fov=in_fov, cfg=cfg, tree=tree
+    )
+    slice_fractions = (material_fractions[..., iz] for iz in slices)
+    if not len(slices):
+        hu = np.empty((nx, ny, 0), dtype=np.float32)
+    elif n_workers == 1 or len(slices) == 1:
+        scanned = map(scan, slices, slice_fractions)
+        hu = np.stack(list(scanned), axis=-1)
+    else:
+        with ProcessPoolExecutor(max_workers=n_workers) as pool:
+            hu = np.stack(list(pool.map(scan, slices, slice_fractions)), axis=-1)
 
     slab_grid = Grid3D(
         shape=(nx, ny, len(slices)),
@@ -247,6 +286,10 @@ def simulate_ct_fractions(
     return CtVolume(hu=hu, grid=slab_grid, meta=meta)
 
 
-def simulate_ct(head: HeadVolume, cfg: CtConfig, tree: SeedTree) -> CtVolume:
+def simulate_ct(
+    head: HeadVolume, cfg: CtConfig, tree: SeedTree, n_workers: int = 1
+) -> CtVolume:
     """Simulate a CT scan of a ground-truth head (see `simulate_ct_fractions`)."""
-    return simulate_ct_fractions(head.material_fractions, grid=head.grid, cfg=cfg, tree=tree)
+    return simulate_ct_fractions(
+        head.material_fractions, grid=head.grid, cfg=cfg, tree=tree, n_workers=n_workers
+    )

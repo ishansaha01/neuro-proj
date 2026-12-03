@@ -383,7 +383,7 @@ async function setupPlane() {
 async function setupFus() {
   const U = P.fus, [nz, nx] = U.grid.shape, npx = nz * nx, n = U.time.length;
   const mask = await decode(U.brain_mask), act = await decode(U.activation);
-  const panels = [{ key: "truth", title: "true blood volume (CBV)", color: P.palette.ink, data: await decode(U.cbv) }];
+  const panels = [{ key: "truth", title: P.fus.courses[0].title, color: P.palette.ink, data: await decode(U.cbv) }];
   for (const b of U.beamformers) panels.push({ ...b, data: await decode(b.blood) });
   // Prefix sums over images, so any trailing average costs one pass over the pixels.
   for (const p of panels) {

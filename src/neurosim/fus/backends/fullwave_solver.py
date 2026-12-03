@@ -120,7 +120,7 @@ def simulate(
             n_samples <= n_steps; the source is silent afterwards.
         sensor_mask: bool; the recorded grid points.
         pml: absorbing-layer thickness along each axis [grid points], added outside the grid.
-        cfg: backend settings (layer absorption, precision, dispersion switch).
+        cfg: backend settings (layer absorption, precision, dispersion switch, device).
 
     Returns:
         pressure time series, shape (n_sensor_points, n_steps), rows in C order of
@@ -148,11 +148,13 @@ def simulate(
         source,
         sensor,
         backend="python",
-        device="cpu",
+        device=cfg.device,
         quiet=True,
         pml_inside=False,
         pml_size=pml,
         pml_alpha=cfg.pml_alpha,
         dtype=cfg.dtype,
     )
-    return result["p"]
+    pressure = result["p"]
+    # On the GPU the solver may return a CuPy array; bring it to host memory.
+    return np.asarray(pressure.get() if hasattr(pressure, "get") else pressure)
