@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from neurosim.common.grid import Grid2D
-from neurosim.fus.types import Transducer
-from neurosim.head.types import PlaneMedium
+from neurosim.common.grid import Grid2D, Grid3D
+from neurosim.fus.types import MatrixTransducer, Transducer
+from neurosim.head.types import PlaneMedium, VolumeMedium
 
 # Relative tolerance on the uniform spacing of the frequency list [dimensionless].
 _FREQUENCY_SPACING_TOLERANCE = 1e-6
@@ -44,8 +44,8 @@ def inside_grid(grid: Grid2D, xz: np.ndarray) -> np.ndarray:
     return (iz >= -0.5) & (iz <= grid.shape[0] - 0.5) & (ix >= -0.5) & (ix <= grid.shape[1] - 0.5)
 
 
-def check_medium(medium: PlaneMedium) -> None:
-    """Check that the acoustic maps of a plane medium are well formed.
+def check_medium(medium: PlaneMedium | VolumeMedium) -> None:
+    """Check that the acoustic maps of a plane or volume medium are well formed.
 
     sound_speed [m/s] and density [kg/m^3] must be positive, attenuation
     [dB/(cm MHz^y)] non-negative, all of shape `medium.grid.shape`.
@@ -76,4 +76,27 @@ def check_geometry(medium: PlaneMedium, transducer: Transducer, roi: Grid2D) -> 
     if not np.all(inside_grid(medium.grid, roi_points)):
         raise ValueError("the ROI grid must lie inside the medium grid")
     if not np.all(roi_points[..., 1] > 0.0):
+        raise ValueError("the ROI grid must lie in front of the array face (z > 0)")
+
+
+def inside_volume(grid: Grid3D, xyz: np.ndarray) -> np.ndarray:
+    """True where points (x, y, z) [m] lie within the outer faces of the outermost voxels."""
+    index = grid.world_to_index(xyz)
+    return np.all((index >= -0.5) & (index <= np.asarray(grid.shape) - 0.5), axis=-1)
+
+
+def check_volume_geometry(
+    medium: VolumeMedium, transducer: MatrixTransducer, roi: Grid3D
+) -> None:
+    """Check that the array face and the ROI lie inside the medium grid (3D).
+
+    Every element centre (z = 0) and every ROI node must be inside the medium grid, and
+    the ROI must lie strictly in front of the array (z > 0).
+    """
+    if not np.all(inside_volume(medium.grid, transducer.element_positions())):
+        raise ValueError("every array element (z = 0) must lie inside the medium grid")
+    roi_points = roi.coords()
+    if not np.all(inside_volume(medium.grid, roi_points)):
+        raise ValueError("the ROI grid must lie inside the medium grid")
+    if not np.all(roi_points[..., 2] > 0.0):
         raise ValueError("the ROI grid must lie in front of the array face (z > 0)")

@@ -14,6 +14,22 @@ Non-invasive brain–computer interfaces need a way to read brain activity witho
 
 CT is a good prior, but not a complete one. Across 80 CT scans of 91 skull fragments, Hounsfield units explained only **23–53% of the variation in sound speed**, and the relationship changed with X-ray energy and reconstruction method (Webb et al., 2018). So the skull must be treated as *uncertain*, never as exactly known.
 
+## Current framing: a simulated ultrasound BCI and its decoding dataset *(since 3 Dec 2026, ROADMAP D-029)*
+
+The target application is a **non-invasive brain–computer interface that reads brain activity with functional ultrasound through the intact skull**, the approach pursued by companies such as Bridge Neurotech. For such a device the question that matters is **decoding**: from the ultrasound images, can a computer tell what the brain is doing? The simulator is therefore used to **generate decoding datasets**: each seed is one simulated subject (its own head, skull and CT), with a task and rest design, the images a decoder would get, the labels, and references that no real study can have.
+
+Every subject comes with five image series of the same brain activity (names defined once in `neurosim.data.types`):
+
+| Series | Role in a decoding dataset | What it is |
+|---|---|---|
+| **ground truth (true blood volume)** | label source and ceiling | What a perfect sensor would read. Only a simulator has it. |
+| **through the skull, uncorrected** | decoder input: what a wearable sees | Echoes through the intact skull, focused as if the head were water. |
+| **through the skull, CT-corrected** | decoder input with a practical fix | The same echoes, focused with a skull model built from the subject's CT. |
+| **through the skull, ideal correction** | upper bound, simulation only | The same echoes, focused with the true skull: the most a ray-based correction can recover. |
+| **no-skull reference** | reference, like a cranioplasty window | The same brain with the skull made acoustically transparent. |
+
+The skull's cost to a BCI is the gap between a through-the-skull series and the no-skull reference; the value of a correction is how much of that gap it closes. The reconstruction methods below (CT prior, diffusion posterior sampling) are one family of corrections to evaluate on these datasets.
+
 ---
 
 ## Project structure: three stages
@@ -89,6 +105,12 @@ One reproducible run: head, both ultrasound runs (with and without skull), CT an
 ```
 python scripts/run_pipeline.py --config configs/run_demo.yaml --seed 0 --out outputs/demo/run.h5 --save-media
 python scripts/plot_run.py --run outputs/demo/run.h5 --out outputs/demo/run.png
+```
+
+To explore the same run interactively, export it as one self-contained HTML page and open it in a browser (no server, no network). It shows the 3D head in three slices you can move, the imaging plane under the probe, and the fUS images of every beamformer playing over time, with averaging and the activated region's time course. The 3D head is regenerated from the run's own config and seed, and the export refuses to write anything unless that head reproduces the run's stored plane medium exactly.
+
+```
+python scripts/export_viewer.py --run outputs/demo/run.h5 --out outputs/demo/viewer.html
 ```
 
 A paired dataset, the prior and the reconstruction experiment:

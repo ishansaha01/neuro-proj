@@ -44,6 +44,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
+from scipy import sparse
 
 from neurosim.common.grid import Grid2D
 from neurosim.fus.beamform import Beamformer, make_beamformer, receive_apodization
@@ -302,17 +303,24 @@ def psf_operator(
     return operator
 
 
-def pd_operator(A: np.ndarray) -> np.ndarray:
+def pd_operator(A: np.ndarray | sparse.spmatrix) -> np.ndarray | sparse.csr_matrix:
     """Power Doppler operator `H = |A|^2`.
 
     For scatterers with independent random phases the expected blood power
     Doppler image is linear in their backscatter: `E[PD] = H @ q`, with `q` the
-    backscatter of each source cell (for blood, `cbv * cell_area`; `fus.config`).
+    backscatter of each source cell (for blood, `cbv * cell_area` in 2D and
+    `cbv * cell_volume` in 3D; `fus.config`).
 
     Args:
-        A: point-spread operator, complex, shape (n_pix, n_src).
+        A: point-spread operator, complex, shape (n_pix, n_src): dense, or sparse
+            (the 3D operators of `fus.operators3d`).
 
     Returns:
-        float32 array, shape (n_pix, n_src).
+        float32, shape (n_pix, n_src): an array for a dense `A`, a CSR matrix with the
+        same pattern for a sparse one.
     """
+    if sparse.issparse(A):
+        A = sparse.csr_matrix(A)
+        power = A.data.real.astype(np.float32) ** 2 + A.data.imag.astype(np.float32) ** 2
+        return sparse.csr_matrix((power, A.indices, A.indptr), shape=A.shape)
     return (A.real.astype(np.float32) ** 2 + A.imag.astype(np.float32) ** 2).astype(np.float32)

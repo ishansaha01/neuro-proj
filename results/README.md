@@ -82,6 +82,7 @@ Two things to read from it. Single images are dominated by speckle, with or with
 
 - [`figures/head_seed0.png`](figures/head_seed0.png): orthogonal slices of one generated head (tissue labels, sound speed, skull porosity, CBV, activation).
 - [`figures/prior_real_vs_samples.png`](figures/prior_real_vs_samples.png): held-out CBV images against unconditional samples from the diffusion prior. Samples have the right boundary, intensity range and texture; vessels come out as blobs and short segments, not long continuous ones.
+- [`figures/preview_3d_point_targets.png`](figures/preview_3d_point_targets.png) (added 26 Nov, after this snapshot): a first look at the 3D ultrasound chain of Phase 6 (ROADMAP D-024). Seven point targets near 30 mm, imaged by the 32 x 32 matrix at 2 MHz with 3 x 3 plane waves, as projections along depth, elevation and lateral: in water, through a flat 6.5 mm bone-like slab without correction (about 20 dB dimmer, blurred, and displaced about 3 mm towards the array), and through the slab with the slab's own model (restored). Point targets only: no head, blood or noise yet.
 
 ## 4. Findings about the physics
 
@@ -136,6 +137,7 @@ These came out of building and checking the simulator, and may matter as much as
 | `prior/prior.pt` | `make_prior_dataset.py` and `train_prior.py` with `configs/prior_default.yaml`, seed 0 | `fbfc889` | 3 + 15 min |
 | `experiment_v2/` | `make_dataset.py --config configs/sweep_demo.yaml --seed 0` (dataset at `c046eed`), then `run_experiment.py --config configs/recon_default.yaml --seed 0`, then `plot_experiment.py` | `ef4eb6f` plus uncommitted changes, later committed as `30057ea` | 36 + 45 min |
 | `experiment_v1_first_design/` | The same scripts with `--design screen`, on the first dataset | `712741e` plus uncommitted changes | 22 + 20 min |
+| `figures/preview_3d_point_targets.png` | `plot_3d_preview.py --out results/figures/preview_3d_point_targets.png` (deterministic, no seed) | `4f9b6b9` | 12 min on the 15-thread M5 Pro |
 
 - Exact commands are in the top-level [`README.md`](../README.md). Each `results.json` stores its config, seed and code version.
 - The trained prior is committed because its training stopped on a wall-time limit, so its step count (3478) cannot be reproduced from the config alone. To use it, copy `results/prior/prior.pt` to `outputs/prior/prior.pt`.

@@ -1,0 +1,6 @@
+# Whole head at 1 mm, for looking at it (scripts/export_scene3d.py): the full region with
+# its default margin (about 8.8e6 voxels, about 1.2 GiB peak memory, about 11 s). Every
+# key not listed keeps the default documented in src/neurosim/head/config.py.
+grid:
+  spacing: 1.0e-3
+  region: full

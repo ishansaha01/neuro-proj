@@ -372,26 +372,43 @@ def ct_plane_medium(
     hu_plane = np.asarray(hu_plane)
     if hu_plane.shape != grid.shape:
         raise ValueError(f"hu_plane has shape {hu_plane.shape}, expected {grid.shape}")
-    sound_speed, density, attenuation = hu_to_acoustic(hu_plane, mapping, bone_threshold_hu)
-    is_bone = hu_plane >= bone_threshold_hu
-    labels = np.where(is_bone, Tissue.SKULL_OUTER, Tissue.BACKGROUND).astype(np.uint8)
-    porosity = (mapping.c_bone - sound_speed) / (mapping.c_bone - mapping.c_water)
-    porosity = np.where(is_bone, np.clip(porosity, 0.0, 1.0), 0.0).astype(np.float32)
-    zeros = np.zeros(grid.shape, dtype=np.float32)
     return PlaneMedium(
         grid=grid,
         plane=plane,
-        labels=labels,
-        porosity=porosity,
-        hidden_c=zeros.copy(),
-        sound_speed=sound_speed,
-        density=density,
-        attenuation=attenuation,
-        cbv_baseline=zeros.copy(),
-        activation=zeros.copy(),
-        blood_velocity=np.zeros((2, *grid.shape), dtype=np.float32),
-        alpha_power=float(alpha_power),
+        **ct_medium_maps(hu_plane, mapping, alpha_power, bone_threshold_hu, n_velocity=2),
     )
+
+
+def ct_medium_maps(
+    hu: np.ndarray,
+    mapping: HuMapping,
+    alpha_power: float,
+    bone_threshold_hu: float,
+    n_velocity: int,
+) -> dict:
+    """The maps of a CT-derived medium (plane or volume) from CT numbers [HU].
+
+    The fill rules are those of `ct_plane_medium`. `n_velocity` is the number of blood
+    velocity components (2 in a plane, 3 in a volume). Returns the `MediumMaps` fields.
+    """
+    sound_speed, density, attenuation = hu_to_acoustic(hu, mapping, bone_threshold_hu)
+    is_bone = hu >= bone_threshold_hu
+    labels = np.where(is_bone, Tissue.SKULL_OUTER, Tissue.BACKGROUND).astype(np.uint8)
+    porosity = (mapping.c_bone - sound_speed) / (mapping.c_bone - mapping.c_water)
+    porosity = np.where(is_bone, np.clip(porosity, 0.0, 1.0), 0.0).astype(np.float32)
+    zeros = np.zeros(hu.shape, dtype=np.float32)
+    return {
+        "labels": labels,
+        "porosity": porosity,
+        "hidden_c": zeros.copy(),
+        "sound_speed": sound_speed,
+        "density": density,
+        "attenuation": attenuation,
+        "cbv_baseline": zeros.copy(),
+        "activation": zeros.copy(),
+        "blood_velocity": np.zeros((n_velocity, *hu.shape), dtype=np.float32),
+        "alpha_power": float(alpha_power),
+    }
 
 
 def ct_prior_medium(

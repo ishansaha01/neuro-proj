@@ -30,6 +30,7 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Patch
 
+from neurosim.common.palette import BLUE, GREEN, INK, MUTED_INK, ORANGE
 from neurosim.recon import experiment as screen_design
 from neurosim.recon import medium_experiment as medium_design
 
@@ -37,11 +38,8 @@ from neurosim.recon import medium_experiment as medium_design
 # colour-vision deficiency on all pairs against the light surface), neutral grey for the
 # control, and a one-hue light-to-dark ramp for image magnitude.
 _SURFACE = "#fcfcfb"
-_TEXT = "#0b0b0b"
-_TEXT_SECONDARY = "#52514e"
 _MUTED = "#898781"
 _GRID = "#e4e3df"
-_BLUE, _ORANGE, _GREEN = "#2a78d6", "#eb6834", "#1baf7a"
 _MAGNITUDE = LinearSegmentedColormap.from_list(
     "magnitude", [_SURFACE, "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
 )
@@ -65,9 +63,9 @@ class _Layout:
 _SCREEN = _Layout(
     methods=screen_design.METHODS,
     families=(
-        ("raw power Doppler", _BLUE, screen_design.RAW_METHODS),
-        ("deconvolution (no learned prior)", _ORANGE, screen_design.DECONVOLUTION_METHODS),
-        ("diffusion posterior sampling", _GREEN, screen_design.DPS_METHODS),
+        ("raw power Doppler", BLUE, screen_design.RAW_METHODS),
+        ("deconvolution (no learned prior)", ORANGE, screen_design.DECONVOLUTION_METHODS),
+        ("diffusion posterior sampling", GREEN, screen_design.DPS_METHODS),
         ("prior only (control)", _MUTED, (screen_design.PRIOR_ONLY,)),
     ),
     metrics={
@@ -86,9 +84,9 @@ _SCREEN = _Layout(
 _MEDIUM = _Layout(
     methods=medium_design.METHODS,
     families=(
-        ("beamformed power Doppler", _BLUE, medium_design.BEAMFORMED_METHODS),
-        ("deconvolution (no learned prior)", _ORANGE, medium_design.DECONVOLUTION_METHODS),
-        ("diffusion posterior sampling", _GREEN, medium_design.DPS_METHODS),
+        ("beamformed power Doppler", BLUE, medium_design.BEAMFORMED_METHODS),
+        ("deconvolution (no learned prior)", ORANGE, medium_design.DECONVOLUTION_METHODS),
+        ("diffusion posterior sampling", GREEN, medium_design.DPS_METHODS),
         ("prior only (control)", _MUTED, (medium_design.PRIOR_ONLY,)),
     ),
     metrics={
@@ -121,9 +119,9 @@ def _plot_examples(
             for spine in axis.spines.values():
                 spine.set_color(_GRID)
             if row == 0:
-                axis.set_title(name.replace("_", "\n", 1), fontsize=6.5, color=_TEXT)
+                axis.set_title(name.replace("_", "\n", 1), fontsize=6.5, color=INK)
             if column == 0:
-                axis.set_ylabel(label, fontsize=9, color=_TEXT_SECONDARY)
+                axis.set_ylabel(label, fontsize=9, color=MUTED_INK)
             if name not in examples:  # the method failed on this scene: an empty grey image
                 blank = np.zeros(examples["truth"].shape[1:])
                 axis.imshow(blank, cmap=LinearSegmentedColormap.from_list("blank", [_GRID] * 2))
@@ -135,8 +133,8 @@ def _plot_examples(
 
 
 def _style_panel(axis: plt.Axes, title: str) -> None:
-    axis.set_title(title, fontsize=9.5, color=_TEXT, loc="left")
-    axis.tick_params(axis="x", labelsize=8, colors=_TEXT_SECONDARY, length=0)
+    axis.set_title(title, fontsize=9.5, color=INK, loc="left")
+    axis.tick_params(axis="x", labelsize=8, colors=MUTED_INK, length=0)
     axis.tick_params(axis="y", length=0)
     axis.set_axisbelow(True)
     for spine in axis.spines.values():
@@ -167,7 +165,7 @@ def _plot_metrics(figure: plt.Figure, grid, summary: dict, layout: _Layout) -> N
             positions[shown],
             xerr=spreads[shown],
             fmt="none",
-            ecolor=_TEXT_SECONDARY,
+            ecolor=MUTED_INK,
             elinewidth=1.0,
             capsize=2,
         )
@@ -186,10 +184,10 @@ def _plot_metrics(figure: plt.Figure, grid, summary: dict, layout: _Layout) -> N
                 va="center",
                 ha="left",
                 fontsize=7.5,
-                color=_TEXT if keep else _MUTED,
+                color=INK if keep else _MUTED,
             )
         axis.set_yticks(positions)
-        axis.set_yticklabels(layout.methods if panel == 0 else [], fontsize=8.5, color=_TEXT)
+        axis.set_yticklabels(layout.methods if panel == 0 else [], fontsize=8.5, color=INK)
         axis.grid(axis="x", color=_GRID, linewidth=0.8)
         _style_panel(axis, title)
 
@@ -205,14 +203,14 @@ def _plot_skull_errors(axis: plt.Axes, scenes: list[dict]) -> None:
     axis.hlines(rows, np.minimum(nominal, calibrated), np.maximum(nominal, calibrated),
                 color=_GRID, linewidth=2.0, zorder=1)
     axis.scatter(nominal, rows, s=42, color=_MUTED, zorder=3, label="nominal CT model")
-    axis.scatter(calibrated, rows, s=42, color=_BLUE, zorder=3, label="calibrated")
-    axis.scatter(limit, rows, s=70, marker="|", color=_TEXT, zorder=2,
+    axis.scatter(calibrated, rows, s=42, color=BLUE, zorder=3, label="calibrated")
+    axis.scatter(limit, rows, s=70, marker="|", color=INK, zorder=2,
                  label="best fit of the family")
     axis.set_yticks(rows)
-    axis.set_yticklabels([f"scene {scene['index']}" for scene in scenes], fontsize=8.5, color=_TEXT)
+    axis.set_yticklabels([f"scene {scene['index']}" for scene in scenes], fontsize=8.5, color=INK)
     axis.set_xlim(0.0, 1.12 * float(max(nominal.max(), calibrated.max())))
     axis.set_xlabel(
-        "ns (250 ns = half a period at 2 MHz)", fontsize=8, color=_TEXT_SECONDARY, loc="left"
+        "ns (250 ns = half a period at 2 MHz)", fontsize=8, color=MUTED_INK, loc="left"
     )
     axis.grid(axis="x", color=_GRID, linewidth=0.8)
     axis.legend(
@@ -221,7 +219,7 @@ def _plot_skull_errors(axis: plt.Axes, scenes: list[dict]) -> None:
         ncol=3,
         frameon=False,
         fontsize=7.5,
-        labelcolor=_TEXT,
+        labelcolor=INK,
         columnspacing=1.0,
         handletextpad=0.3,
     )
@@ -262,13 +260,13 @@ def plot_experiment(results: dict, examples: dict[str, np.ndarray]) -> plt.Figur
         f"Reconstruction experiment, {layout_name(medium)}, {label} "
         f"({n_scenes} scenes, seed {results['root_seed']})",
         fontsize=12.5,
-        color=_TEXT,
+        color=INK,
         x=0.085,
         y=0.985,
         ha="left",
     )
     figure.text(
-        0.085, 0.955, layout.caption, fontsize=8.5, color=_TEXT_SECONDARY, va="top", linespacing=1.4
+        0.085, 0.955, layout.caption, fontsize=8.5, color=MUTED_INK, va="top", linespacing=1.4
     )
     figure.legend(
         handles=[Patch(facecolor=colour, label=name) for name, colour, _ in layout.families],
@@ -277,7 +275,7 @@ def plot_experiment(results: dict, examples: dict[str, np.ndarray]) -> plt.Figur
         ncol=len(layout.families),
         frameon=False,
         fontsize=8.5,
-        labelcolor=_TEXT,
+        labelcolor=INK,
     )
     return figure
 

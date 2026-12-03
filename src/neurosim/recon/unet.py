@@ -44,6 +44,9 @@ class UNetConfig:
     attention: bool = field(
         True, doc="Self-attention between the two residual blocks at the lowest resolution."
     )
+    dims: int = field(
+        2, ge=2, le=3, doc="Spatial dimensions: 2 for CBV images, 3 for CBV volumes."
+    )
 
     def __post_init__(self) -> None:
         if not self.channel_multipliers:
@@ -73,50 +76,74 @@ def timestep_embedding(t: torch.Tensor, dim: int) -> torch.Tensor:
     frequencies ``f_k`` spaced geometrically from 1 down to 1 / 10000.
     """
     half = dim // 2
-    exponent = torch.arange(half, dtype=torch.float32) / half
+    exponent = torch.arange(half, dtype=torch.float32, device=t.device) / half
     angles = t.to(torch.float32)[:, None] * torch.exp(-math.log(_MAX_PERIOD) * exponent)[None]
     return torch.cat((torch.sin(angles), torch.cos(angles)), dim=1)
+
+
+def upsample2(x: torch.Tensor) -> torch.Tensor:
+    """Nearest-neighbour upsampling by 2 along every spatial axis of (batch, channels, ...).
+
+    The same values as ``interpolate(x, scale_factor=2)``, written as a broadcast so that its
+    backward is a plain sum: the 3D nearest-upsample backward of torch has no deterministic GPU
+    kernel, and training runs with deterministic algorithms (ROADMAP D-004).
+    """
+    spatial = x.shape[2:]
+    index = (slice(None), slice(None)) + (slice(None), None) * len(spatial)
+    target = x.shape[:2] + tuple(d for n in spatial for d in (n, 2))
+    return x[index].expand(target).reshape(*x.shape[:2], *(2 * n for n in spatial))
+
+
+def _conv(dims: int) -> type[nn.Module]:
+    """The convolution of a spatial dimension count."""
+    return nn.Conv2d if dims == 2 else nn.Conv3d
 
 
 class ResidualBlock(nn.Module):
     """GroupNorm-SiLU-conv twice, with the time embedding added in between."""
 
-    def __init__(self, in_channels: int, out_channels: int, time_width: int, groups: int):
+    def __init__(
+        self, in_channels: int, out_channels: int, time_width: int, groups: int, dims: int = 2
+    ):
         super().__init__()
+        conv = _conv(dims)
         self.norm1 = nn.GroupNorm(groups, in_channels)
-        self.conv1 = nn.Conv2d(in_channels, out_channels, 3, padding=1)
+        self.conv1 = conv(in_channels, out_channels, 3, padding=1)
         self.time = nn.Linear(time_width, out_channels)
         self.norm2 = nn.GroupNorm(groups, out_channels)
-        self.conv2 = nn.Conv2d(out_channels, out_channels, 3, padding=1)
+        self.conv2 = conv(out_channels, out_channels, 3, padding=1)
         self.skip = (
             nn.Identity()
             if in_channels == out_channels
-            else nn.Conv2d(in_channels, out_channels, 1)
+            else conv(in_channels, out_channels, 1)
         )
 
     def forward(self, x: torch.Tensor, time_embedding: torch.Tensor) -> torch.Tensor:
         h = self.conv1(nn.functional.silu(self.norm1(x)))
-        h = h + self.time(time_embedding)[:, :, None, None]
+        time = self.time(time_embedding)
+        h = h + time.reshape(*time.shape, *([1] * (x.ndim - 2)))
         h = self.conv2(nn.functional.silu(self.norm2(h)))
         return self.skip(x) + h
 
 
 class SelfAttention(nn.Module):
-    """Single-head self-attention over the pixels of a feature map, with a residual."""
+    """Single-head self-attention over the pixels (voxels) of a feature map, with a residual."""
 
-    def __init__(self, channels: int, groups: int):
+    def __init__(self, channels: int, groups: int, dims: int = 2):
         super().__init__()
+        conv = _conv(dims)
         self.norm = nn.GroupNorm(groups, channels)
-        self.query_key_value = nn.Conv2d(channels, 3 * channels, 1)
-        self.out = nn.Conv2d(channels, channels, 1)
+        self.query_key_value = conv(channels, 3 * channels, 1)
+        self.out = conv(channels, channels, 1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        batch, channels, height, width = x.shape
+        batch, channels, *space = x.shape
+        n = math.prod(space)
         query, key, value = (
-            self.query_key_value(self.norm(x)).reshape(batch, 3, channels, height * width).unbind(1)
+            self.query_key_value(self.norm(x)).reshape(batch, 3, channels, n).unbind(1)
         )
         weights = torch.softmax(query.transpose(1, 2) @ key / math.sqrt(channels), dim=-1)
-        attended = (value @ weights.transpose(1, 2)).reshape(batch, channels, height, width)
+        attended = (value @ weights.transpose(1, 2)).reshape(batch, channels, *space)
         return x + self.out(attended)
 
 
@@ -124,8 +151,8 @@ class UNet(nn.Module):
     """Denoiser network: ``(x_t, t) -> prediction`` with the shape of ``x_t``.
 
     forward(x, t):
-        x: noisy images in model space, float32, shape (batch, 1, n, n), with n
-            divisible by `UNetConfig.downsampling`.
+        x: noisy images in model space, float32, shape (batch, 1, n, n) (or (batch, 1, n, n,
+            n) with `dims` 3), with n divisible by `UNetConfig.downsampling`.
         t: timestep indices, integer, shape (batch,).
         Returns float32, shape (batch, 1, n, n). What the output means (here the
         v-prediction) is set by the training loss in `recon.diffusion`.
@@ -137,13 +164,14 @@ class UNet(nn.Module):
     def __init__(self, cfg: UNetConfig):
         super().__init__()
         self.config = cfg
-        base, groups = cfg.base_channels, cfg.norm_groups
+        base, groups, dims = cfg.base_channels, cfg.norm_groups, cfg.dims
+        conv = _conv(dims)
         widths = [base * multiplier for multiplier in cfg.channel_multipliers]
         time_width = _TIME_WIDTH_FACTOR * base
         self.time_mlp = nn.Sequential(
             nn.Linear(base, time_width), nn.SiLU(), nn.Linear(time_width, time_width)
         )
-        self.conv_in = nn.Conv2d(1, base, 3, padding=1)
+        self.conv_in = conv(1, base, 3, padding=1)
 
         self.down_blocks = nn.ModuleList()
         self.downsamples = nn.ModuleList()
@@ -151,35 +179,36 @@ class UNet(nn.Module):
         channels = base
         for level, width in enumerate(widths):
             for _ in range(cfg.blocks_per_level):
-                self.down_blocks.append(ResidualBlock(channels, width, time_width, groups))
+                self.down_blocks.append(ResidualBlock(channels, width, time_width, groups, dims))
                 channels = width
                 skip_widths.append(channels)
             if level < len(widths) - 1:
-                self.downsamples.append(nn.Conv2d(channels, channels, 3, stride=2, padding=1))
+                self.downsamples.append(conv(channels, channels, 3, stride=2, padding=1))
 
-        self.middle1 = ResidualBlock(channels, channels, time_width, groups)
-        self.attention = SelfAttention(channels, groups) if cfg.attention else nn.Identity()
-        self.middle2 = ResidualBlock(channels, channels, time_width, groups)
+        self.middle1 = ResidualBlock(channels, channels, time_width, groups, dims)
+        self.attention = SelfAttention(channels, groups, dims) if cfg.attention else nn.Identity()
+        self.middle2 = ResidualBlock(channels, channels, time_width, groups, dims)
 
         self.up_blocks = nn.ModuleList()
         self.upsamples = nn.ModuleList()
         for level, width in reversed(list(enumerate(widths))):
             for _ in range(cfg.blocks_per_level):
                 self.up_blocks.append(
-                    ResidualBlock(channels + skip_widths.pop(), width, time_width, groups)
+                    ResidualBlock(channels + skip_widths.pop(), width, time_width, groups, dims)
                 )
                 channels = width
             if level > 0:
-                self.upsamples.append(nn.Conv2d(channels, channels, 3, padding=1))
+                self.upsamples.append(conv(channels, channels, 3, padding=1))
 
         self.norm_out = nn.GroupNorm(groups, channels)
-        self.conv_out = nn.Conv2d(channels, 1, 3, padding=1)
+        self.conv_out = conv(channels, 1, 3, padding=1)
 
     def forward(self, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
         cfg = self.config
-        if x.shape[-1] % cfg.downsampling or x.shape[-2] % cfg.downsampling:
+        if x.ndim != cfg.dims + 2 or any(n % cfg.downsampling for n in x.shape[2:]):
             raise ValueError(
-                f"image size {tuple(x.shape[-2:])} is not divisible by {cfg.downsampling}"
+                f"input of shape {tuple(x.shape)}: a side is not divisible by "
+                f"{cfg.downsampling}, or the shape is not (batch, 1) plus {cfg.dims} sides"
             )
         time_embedding = self.time_mlp(timestep_embedding(t, cfg.base_channels))
         n_levels = len(cfg.channel_multipliers)
@@ -201,7 +230,7 @@ class UNet(nn.Module):
             for _ in range(cfg.blocks_per_level):
                 h = next(up_blocks)(torch.cat((h, skips.pop()), dim=1), time_embedding)
             if level < n_levels - 1:
-                h = self.upsamples[level](nn.functional.interpolate(h, scale_factor=2.0))
+                h = self.upsamples[level](upsample2(h))
         return self.conv_out(nn.functional.silu(self.norm_out(h)))
 
 
@@ -214,7 +243,7 @@ def _initialise(model: UNet, generator: torch.Generator) -> None:
     same zero initialisation).
     """
     for module in model.modules():
-        if isinstance(module, (nn.Conv2d, nn.Linear)):
+        if isinstance(module, (nn.Conv2d, nn.Conv3d, nn.Linear)):
             nn.init.xavier_uniform_(module.weight, generator=generator)
             nn.init.zeros_(module.bias)
     for module in model.modules():

@@ -24,12 +24,19 @@ from __future__ import annotations
 
 import numpy as np
 
-from neurosim.common.grid import Grid2D
+from neurosim.common.grid import Grid2D, Grid3D
 from neurosim.common.seeding import SeedTree
 from neurosim.common.units import db_to_np
 from neurosim.fus.config import NoiseConfig
 from neurosim.fus.synthesis import channel_spectra
-from neurosim.fus.types import GreensBank, PlaneWaveSequence, Scatterers
+from neurosim.fus.synthesis3d import channel_spectra_3d
+from neurosim.fus.types import (
+    GreensBank,
+    PlaneWaveSequence,
+    RayBank,
+    Scatterers,
+    VolumeScatterers,
+)
 
 
 def nominal_blood_echo_power(
@@ -59,12 +66,37 @@ def nominal_blood_echo_power(
     return float(cbv_reference * area * np.mean(np.abs(unit) ** 2))
 
 
+def nominal_blood_echo_power_3d(
+    bank: RayBank, freqs: np.ndarray, sequence: PlaneWaveSequence, cbv_reference: float
+) -> float:
+    """3D counterpart of `nominal_blood_echo_power`: blood at `cbv_reference` filling the
+    bank's ROI volume, with the channel power of one unit scatterer at the ROI centre in
+    the homogeneous reference medium (`RayBank.homogeneous`)."""
+    roi = bank.roi
+    centre = np.asarray(roi.origin) + 0.5 * (np.asarray(roi.shape) - 1) * roi.spacing
+    around_centre = Grid3D((2, 2, 2), roi.spacing, tuple(centre - 0.5 * roi.spacing))
+    reference = RayBank.homogeneous(bank.transducer, around_centre, bank.c_ref)
+    unit = channel_spectra_3d(
+        reference, freqs, VolumeScatterers(centre[None, :], np.ones(1)), sequence
+    )
+    volume = float(np.prod(roi.shape)) * roi.spacing**3
+    return float(cbv_reference * volume * np.mean(np.abs(unit) ** 2))
+
+
+def noise_variance_for_power(power: float, noise: NoiseConfig) -> float:
+    """Variance `E|n|^2` per channel-spectrum sample that puts the nominal blood echo
+    `power` at `noise.electronic_snr_db` above the noise."""
+    snr = float(np.exp(2.0 * db_to_np(noise.electronic_snr_db)))  # power ratio
+    return power / snr
+
+
 def electronic_noise_variance(
     bank: GreensBank, sequence: PlaneWaveSequence, noise: NoiseConfig
 ) -> float:
     """Variance `E|n|^2` of the electronic noise per channel-spectrum sample."""
-    snr = float(np.exp(2.0 * db_to_np(noise.electronic_snr_db)))  # power ratio
-    return nominal_blood_echo_power(bank, sequence, noise.cbv_reference) / snr
+    return noise_variance_for_power(
+        nominal_blood_echo_power(bank, sequence, noise.cbv_reference), noise
+    )
 
 
 def electronic_noise(

@@ -62,6 +62,17 @@ for plane-wave compounding as a synthetic transmit aperture).
   tilt moves the mean frequency of `W^2` below the pulse centre (1.78 MHz for a
   2 MHz pulse of 60 % bandwidth).
 
+Three dimensions (ROADMAP D-024). For a matrix array the same construction is applied
+along each array axis separately: the lateral (x) and elevation (y) lengths use that
+axis's sine-space receive aperture (`receive_sine_apertures_3d`, the square aperture of
+`fus.beamform3d` seen paraxially in the plane through the point) and the distinct tilts of
+the transmits along it, and the axial length is unchanged in form. Only the frequency
+weighting differs: `W(f) = P(f) f^-1`, since a point-source Green's function `1 / (4 pi r)`
+does not depend on `k` and the plane wave of a planar array of point sources is
+proportional to `1/k` (`IMAGE_SPECTRUM_EXPONENT`). Separability is an approximation: the
+2D aperture's spectrum is the product of the two axes' only paraxially; E-FUS-033 checks
+the resulting widths against diffraction theory in water.
+
 Assumptions. Their size was measured by integrating `|C|^2` of the simulated PSF
 (`fus.operators.psf_operator`, water, 2 MHz, 60 % bandwidth) and comparing:
 48 elements at 30 mm depth, lateral 1.45 mm here against 1.48 mm simulated,
@@ -91,11 +102,14 @@ import numpy as np
 from neurosim.common.units import wavelength
 from neurosim.fus.config import BeamformingConfig
 from neurosim.fus.pulse import pulse_spectrum
-from neurosim.fus.types import PlaneWaveSequence, Transducer
+from neurosim.fus.types import MatrixTransducer, PlaneWaveSequence, Transducer
 
-# Exponent of the frequency weighting of a pixel value in the 2D model (module docstring):
-# -1/2 from the receive Green's function and -1 from the transmitted plane wave.
-IMAGE_SPECTRUM_EXPONENT = -1.5
+# Exponent of the frequency weighting of a pixel value (module docstring), by the number of
+# dimensions of the model. 2D: -1/2 from the receive Green's function (a line source) and -1
+# from the transmitted plane wave. 3D: 0 from the receive Green's function (a point source,
+# 1 / (4 pi r)) and -1 from the plane wave of a planar array of point sources (the Rayleigh
+# integral of exp(i k r) / (4 pi r) over the plane is i exp(i k z) / (2 k)).
+IMAGE_SPECTRUM_EXPONENT = {2: -1.5, 3: -1.0}
 # Correlation length of a Gaussian PSF in units of its amplitude FWHM: the integral of
 # exp(-4 ln2 s^2) over s.
 GAUSSIAN_LENGTH_PER_FWHM = float(np.sqrt(np.pi / (4.0 * np.log(2.0))))
@@ -116,41 +130,55 @@ def gaussian_fwhm(correlation_length: np.ndarray | float) -> np.ndarray | float:
     return correlation_length / GAUSSIAN_LENGTH_PER_FWHM
 
 
-def image_spectrum(transducer: Transducer, freqs: np.ndarray) -> np.ndarray:
+def image_spectrum(
+    transducer: Transducer | MatrixTransducer, freqs: np.ndarray, n_dims: int = 2
+) -> np.ndarray:
     """Amplitude weight `W(f)` of each frequency in a pixel value (module docstring).
 
     Args:
         transducer: the array (pulse centre frequency and bandwidth).
         freqs: frequency grid of the synthesis [Hz], shape (nf,), uniformly spaced.
+        n_dims: 2 for the plane model (linear array), 3 for the volume model (matrix array).
 
     Returns:
         float64 array, shape (nf,), arbitrary scale.
     """
     freqs = np.asarray(freqs, dtype=np.float64)
-    return pulse_spectrum(transducer, freqs) * freqs**IMAGE_SPECTRUM_EXPONENT
+    return pulse_spectrum(transducer, freqs) * freqs ** IMAGE_SPECTRUM_EXPONENT[n_dims]
 
 
-def _power_weights(transducer: Transducer, freqs: np.ndarray) -> np.ndarray:
+def _power_weights(
+    transducer: Transducer | MatrixTransducer, freqs: np.ndarray, n_dims: int
+) -> np.ndarray:
     """Share `p_f = W_f^2 / sum W^2` of each frequency in the power of a pixel, shape (nf,)."""
-    power = image_spectrum(transducer, freqs) ** 2
+    power = image_spectrum(transducer, freqs, n_dims) ** 2
     return power / power.sum()
 
 
-def mean_wavenumber(transducer: Transducer, freqs: np.ndarray, sound_speed: float) -> float:
+def mean_wavenumber(
+    transducer: Transducer | MatrixTransducer,
+    freqs: np.ndarray,
+    sound_speed: float,
+    n_dims: int = 2,
+) -> float:
     """Power-weighted mean wavenumber `2 pi f / c` of the image [rad/m].
 
     Args:
         transducer: the array.
         freqs: frequency grid of the synthesis [Hz], shape (nf,).
         sound_speed: sound speed of the medium the image is formed in [m/s].
+        n_dims: 2 (plane model) or 3 (volume model).
     """
     freqs = np.asarray(freqs, dtype=np.float64)
-    mean_frequency = float(np.sum(_power_weights(transducer, freqs) * freqs))
+    mean_frequency = float(np.sum(_power_weights(transducer, freqs, n_dims) * freqs))
     return 2.0 * np.pi / float(wavelength(sound_speed, mean_frequency))
 
 
 def axial_correlation_length(
-    transducer: Transducer, freqs: np.ndarray, sound_speed: float
+    transducer: Transducer | MatrixTransducer,
+    freqs: np.ndarray,
+    sound_speed: float,
+    n_dims: int = 2,
 ) -> float:
     """Correlation length of the PSF along depth, `(c / 2) int W^4 df / (int W^2 df)^2` [m].
 
@@ -158,9 +186,10 @@ def axial_correlation_length(
         transducer: the array.
         freqs: frequency grid of the synthesis [Hz], shape (nf,), uniformly spaced.
         sound_speed: sound speed of the medium the image is formed in [m/s].
+        n_dims: 2 (plane model) or 3 (volume model).
     """
     freqs = np.asarray(freqs, dtype=np.float64)
-    share = _power_weights(transducer, freqs)
+    share = _power_weights(transducer, freqs, n_dims)
     spacing = float(freqs[1] - freqs[0])
     return float(0.5 * sound_speed * np.sum(share**2) / spacing)
 
@@ -185,31 +214,44 @@ def receive_sine_aperture(
         `(centre, width)` of the interval of `sin t`, float64 arrays of shape (...).
     """
     points = np.asarray(points, dtype=np.float64)
-    x, z = points[..., 0], points[..., 1]
-    half_array = 0.5 * transducer.aperture
-    if beamforming.f_number > 0.0:
-        half_width = z / (2.0 * beamforming.f_number)
-        first = np.clip(x - half_width, -half_array, half_array)
-        last = np.clip(x + half_width, -half_array, half_array)
+    return _sine_interval(
+        points[..., 0], points[..., 1], 0.5 * transducer.aperture, beamforming.f_number
+    )
+
+
+def _sine_interval(
+    along: np.ndarray, depth: np.ndarray, half_array: float, f_number: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """`(centre, width)` of the sines, seen from points at `along` [m] and `depth` [m], of
+    the ends of the active aperture along one array axis of half-length `half_array` [m]
+    (the rule of `receive_sine_aperture`)."""
+    if f_number > 0.0:
+        half_width = depth / (2.0 * f_number)
+        first = np.clip(along - half_width, -half_array, half_array)
+        last = np.clip(along + half_width, -half_array, half_array)
     else:
-        first = np.full_like(x, -half_array)
-        last = np.full_like(x, half_array)
-    sine_first = (first - x) / np.hypot(first - x, z)
-    sine_last = (last - x) / np.hypot(last - x, z)
+        first = np.full_like(along, -half_array)
+        last = np.full_like(along, half_array)
+    sine_first = (first - along) / np.hypot(first - along, depth)
+    sine_last = (last - along) / np.hypot(last - along, depth)
     return 0.5 * (sine_first + sine_last), sine_last - sine_first
 
 
-def transmit_sine_aperture(sequence: PlaneWaveSequence) -> tuple[float, float]:
-    """Synthetic transmit aperture of a plane-wave sequence in sine space.
+def transmit_sine_aperture(sequence: PlaneWaveSequence, axis: int = 0) -> tuple[float, float]:
+    """Synthetic transmit aperture of a plane-wave sequence in sine space, along one axis.
 
-    `n` angles evenly spaced in `sin a` act as a filled aperture of width
-    `n (max - min) / (n - 1)` (each angle stands for one spacing); one angle has
-    width 0.
+    The direction cosines of the transmits along `axis` (0: lateral, `sin a`; 1:
+    elevation, `sin ay`; `PlaneWaveSequence.directions`), each distinct value counted
+    once: a 3 x 3 grid of tilts has three values per axis. `n` values evenly spaced act as
+    a filled aperture of width `n (max - min) / (n - 1)` (each stands for one spacing);
+    one value has width 0.
 
     Returns:
-        `(centre, width)` of the interval of `sin a`.
+        `(centre, width)` of the interval of the direction cosine.
     """
-    sines = np.sin(np.deg2rad(np.asarray(sequence.angles_deg, dtype=np.float64)))
+    cosines = sequence.directions()[:, axis]
+    _, first_index = np.unique(cosines, return_index=True)
+    sines = cosines[np.sort(first_index)]
     n_angles = sines.shape[0]
     width = n_angles * (sines.max() - sines.min()) / (n_angles - 1) if n_angles > 1 else 0.0
     return float(sines.mean()), float(width)
@@ -322,18 +364,99 @@ def lateral_correlation_length(
     Returns:
         float64 array, shape (...).
     """
-    freqs = np.asarray(freqs, dtype=np.float64)
     _, receive_width = receive_sine_aperture(transducer, points, beamforming)
     _, transmit_width = transmit_sine_aperture(sequence)
+    return _length_of_widths(
+        receive_width, transmit_width, beamforming.window, transducer, freqs, sound_speed, 2
+    )
+
+
+def _length_of_widths(
+    receive_width: np.ndarray,
+    transmit_width: float,
+    window: str,
+    transducer: Transducer | MatrixTransducer,
+    freqs: np.ndarray,
+    sound_speed: float,
+    n_dims: int,
+) -> np.ndarray:
+    """Transverse correlation length for the receive widths of the points [m] (the ladder
+    and interpolation of `lateral_correlation_length`), shape of `receive_width`."""
+    freqs = np.asarray(freqs, dtype=np.float64)
     receive_width = np.maximum(receive_width, _MIN_SINE_WIDTH)
     ladder = np.linspace(receive_width.min(), receive_width.max(), _N_WIDTH_SAMPLES)
     lengths = _lateral_length_of_width(
         ladder,
         transmit_width,
-        beamforming.window,
+        window,
         np.asarray(wavelength(sound_speed, freqs), dtype=np.float64),
-        _power_weights(transducer, freqs),
+        _power_weights(transducer, freqs, n_dims),
     )
     if ladder[-1] == ladder[0]:
         return np.full(receive_width.shape, lengths[0])
     return 1.0 / np.interp(receive_width, ladder, 1.0 / lengths)
+
+
+def receive_sine_apertures_3d(
+    transducer: MatrixTransducer, points: np.ndarray, beamforming: BeamformingConfig
+) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
+    """Active receive aperture of each point of a volume in sine space, per array axis.
+
+    The square aperture of `beamform3d.receive_apodization_3d`, taken separably: along x
+    the sines of its ends as seen in the plane of constant y through the point, and along
+    y likewise (paraxial; module docstring, 3D).
+
+    Args:
+        transducer: the matrix array.
+        points: points [m], shape (..., 3), columns (x, y, z), z > 0.
+        beamforming: receive aperture options.
+
+    Returns:
+        `((centre_x, width_x), (centre_y, width_y))`, float64 arrays of shape (...).
+    """
+    points = np.asarray(points, dtype=np.float64)
+    halves = (0.5 * transducer.aperture, 0.5 * transducer.aperture_elevation)
+    return tuple(
+        _sine_interval(points[..., axis], points[..., 2], halves[axis], beamforming.f_number)
+        for axis in (0, 1)
+    )
+
+
+def transverse_correlation_lengths_3d(
+    transducer: MatrixTransducer,
+    sequence: PlaneWaveSequence,
+    beamforming: BeamformingConfig,
+    points: np.ndarray,
+    freqs: np.ndarray,
+    sound_speed: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Correlation lengths of the 3D PSF along x and y at each point [m].
+
+    Each axis is the lateral length of the module docstring for that axis's sine-space
+    receive aperture (`receive_sine_apertures_3d`) and transmit set (the distinct tilts
+    along the axis), with the 3D frequency weighting.
+
+    Args:
+        transducer: the matrix array.
+        sequence: the transmits (two tilts each).
+        beamforming: receive aperture and window.
+        points: points [m], shape (..., 3), z > 0.
+        freqs: frequency grid of the synthesis [Hz], shape (nf,), uniformly spaced.
+        sound_speed: sound speed of the medium the image is formed in [m/s].
+
+    Returns:
+        `(lateral, elevation)`, float64 arrays of shape (...).
+    """
+    apertures = receive_sine_apertures_3d(transducer, points, beamforming)
+    return tuple(
+        _length_of_widths(
+            apertures[axis][1],
+            transmit_sine_aperture(sequence, axis)[1],
+            beamforming.window,
+            transducer,
+            freqs,
+            sound_speed,
+            3,
+        )
+        for axis in (0, 1)
+    )

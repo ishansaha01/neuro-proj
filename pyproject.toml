@@ -17,14 +17,22 @@ dependencies = [
     "k-wave-python==0.6.2",
     "spekpy==2.5.4",
     "xraydb==4.6.1",
+    # Compiled kernels of the 3D eikonal solver and ray integrals (ROADMAP D-024).
+    "numba==0.68.1",
 ]
 
 [project.optional-dependencies]
 recon = ["torch==2.15.0"]
+# k-Wave's solver on an NVIDIA GPU (KWaveConfig.device = "gpu"), e.g. on Adroit (CUDA 13).
+gpu = ["cupy-cuda13x==14.2.0"]
 dev = ["pytest==9.2.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+# The interactive viewers' page templates (read by neurosim.viewer.export and .scene3d).
+"neurosim.viewer" = ["viewer.html", "scene3d.html"]
 
 [tool.setuptools.dynamic]
 # Single source of truth for the version: src/neurosim/__init__.py (0.1.0).

@@ -25,6 +25,8 @@ def test_pml_sizes_stay_in_the_configured_range(fast_kwave):
     assert pml_sizes((17, 17), fast_kwave) == (8, 8)
     with pytest.raises(ValueError, match="too short"):
         pml_sizes((16, 41), fast_kwave)
+    # 3D grids get one layer per axis.
+    assert pml_sizes((17, 17, 17), fast_kwave) == (8, 8, 8)
 
 
 def test_absorption_model_checks(fast_kwave):

@@ -190,6 +190,62 @@ class PlaneSpec:
             raise ValueError(f"u_lateral and u_depth must be orthogonal, got dot product {dot}")
 
 
+@dataclass(frozen=True)
+class ProbeFrame:
+    """The 3D frame of a matrix probe, embedded in the head frame (ROADMAP D-024).
+
+    origin: head-frame position of the array centre [m].
+    u_lateral: unit vector of probe ``+x`` (lateral) in the head frame.
+    u_elevation: unit vector of probe ``+y`` (elevation), equal to ``u_depth x u_lateral``.
+    u_depth: unit vector of probe ``+z`` (into the head) in the head frame.
+
+    The frame is right-handed (``u_lateral x u_elevation = u_depth``) and its ``y = 0``
+    plane is the 2D imaging plane of the same pose (`plane`). Each vector must have
+    unit length and the three must be orthogonal, each within 1e-6.
+    """
+
+    origin: tuple[float, float, float]
+    u_lateral: tuple[float, float, float]
+    u_elevation: tuple[float, float, float]
+    u_depth: tuple[float, float, float]
+
+    def __post_init__(self) -> None:
+        for name in ("origin", "u_lateral", "u_elevation", "u_depth"):
+            object.__setattr__(self, name, _float_tuple(getattr(self, name), 3, name))
+        PlaneSpec(self.origin, self.u_lateral, self.u_depth)  # unit and orthogonal
+        expected = np.cross(self.u_depth, self.u_lateral)
+        deviation = float(np.max(np.abs(np.asarray(self.u_elevation) - expected)))
+        if deviation > _PLANE_TOLERANCE:
+            raise ValueError(
+                f"u_elevation must equal u_depth x u_lateral, deviation {deviation}"
+            )
+
+    @classmethod
+    def from_plane(cls, plane: PlaneSpec) -> ProbeFrame:
+        """The frame whose ``y = 0`` plane is `plane`."""
+        u_elevation = np.cross(plane.u_depth, plane.u_lateral)
+        return cls(plane.origin, plane.u_lateral, tuple(u_elevation), plane.u_depth)
+
+    def plane(self) -> PlaneSpec:
+        """The frame's ``y = 0`` plane: the 2D imaging plane of the same probe pose."""
+        return PlaneSpec(self.origin, self.u_lateral, self.u_depth)
+
+    def axes(self) -> np.ndarray:
+        """Rows ``u_lateral, u_elevation, u_depth``, float64, shape (3, 3)."""
+        return np.array([self.u_lateral, self.u_elevation, self.u_depth], dtype=np.float64)
+
+
+def frame_to_world(frame: ProbeFrame, xyz: ArrayLike) -> np.ndarray:
+    """Map probe-frame points ``(x, y, z)`` [m], shape ``(..., 3)``, to the head frame [m]."""
+    xyz = _points_array(xyz, 3)
+    return np.asarray(frame.origin) + xyz @ frame.axes()
+
+
+def frame_points(frame: ProbeFrame, grid: Grid3D) -> np.ndarray:
+    """Head-frame position of every voxel of a probe-frame grid [m], shape ``(nx, ny, nz, 3)``."""
+    return frame_to_world(frame, grid.coords())
+
+
 def plane_to_world(plane: PlaneSpec, xz: ArrayLike) -> np.ndarray:
     """Map imaging-plane points to the head frame.
 

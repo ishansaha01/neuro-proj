@@ -8,6 +8,7 @@ same code. Run time is measured by `recon.experiment`, not here.
 from __future__ import annotations
 
 import numpy as np
+from scipy.stats import rankdata
 from scipy.stats import t as student_t
 
 from neurosim.fus.pulse import pulse_spectrum
@@ -42,14 +43,22 @@ def stratified_folds(labels: np.ndarray, n_folds: int, order: np.ndarray) -> np.
     return folds
 
 
+def _pca_scores(
+    train: np.ndarray, test: np.ndarray, n_components: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Scores of the training and test trials on the leading principal components of the
+    training trials (centred on the training mean); at most ``n_train - 2`` components."""
+    mean = train.mean(axis=0)
+    _, _, components = np.linalg.svd(train - mean, full_matrices=False)
+    components = components[: min(n_components, train.shape[0] - 2)]
+    return (train - mean) @ components.T, (test - mean) @ components.T
+
+
 def _pca_lda_predict(
     train: np.ndarray, train_labels: np.ndarray, test: np.ndarray, n_components: int
 ) -> np.ndarray:
     """Fit PCA + two-class LDA on the training trials and classify the test trials."""
-    mean = train.mean(axis=0)
-    _, _, components = np.linalg.svd(train - mean, full_matrices=False)
-    components = components[: min(n_components, train.shape[0] - 2)]
-    scores, test_scores = (train - mean) @ components.T, (test - mean) @ components.T
+    scores, test_scores = _pca_scores(train, test, n_components)
     classes = np.unique(train_labels)
     centroids = np.stack([scores[train_labels == value].mean(axis=0) for value in classes])
     residuals = scores - centroids[np.searchsorted(classes, train_labels)]
@@ -91,6 +100,96 @@ def decoding_accuracy(
         )
         correct += int(np.sum(predicted == labels[held_out]))
     return correct / labels.shape[0]
+
+
+def _r_squared(truth: np.ndarray, prediction: np.ndarray) -> float:
+    """1 - (sum of squared errors) / (sum of squares of truth about its mean)."""
+    residual = float(np.sum((truth - prediction) ** 2))
+    total = float(np.sum((truth - truth.mean()) ** 2))
+    return 1.0 - residual / total if total > 0.0 else float("nan")
+
+
+def response_predictions(
+    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int
+) -> np.ndarray:
+    """Held-out predictions of the response decoder of `response_r2`, shape (n,)."""
+    features = np.asarray(images, dtype=np.float64).reshape(len(images), -1)
+    response = np.asarray(response, dtype=np.float64)
+    predicted = np.empty_like(response)
+    for fold in np.unique(folds):
+        held_out = folds == fold
+        scores, test_scores = _pca_scores(features[~held_out], features[held_out], n_components)
+        design = np.column_stack((scores, np.ones(scores.shape[0])))
+        coefficients, *_ = np.linalg.lstsq(design, response[~held_out], rcond=None)
+        test_design = np.column_stack((test_scores, np.ones(test_scores.shape[0])))
+        predicted[held_out] = test_design @ coefficients
+    return predicted
+
+
+def response_r2(
+    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int
+) -> float:
+    """Cross-validated R^2 of decoding the brain's response strength from single images.
+
+    The continuous counterpart of `decoding_accuracy` (ROADMAP D-030): instead of the task
+    label, a linear model predicts the true response at each image's time, so the delay of
+    the hemodynamic response does not count against the decoder. On each fold the training
+    images are projected on their leading principal components (as in `decoding_accuracy`)
+    and a least-squares line from the component scores to the response is fitted; the
+    held-out images are predicted. The score is R^2 of all held-out predictions pooled:
+    1 is perfect, 0 is no better than predicting the mean response, and it can be negative.
+
+    images: one image per trial, shape (n, ...); response: the true response strength of
+    each trial (e.g. the fractional CBV change a(t)), shape (n,); folds: fold index per trial.
+    """
+    predicted = response_predictions(images, response, folds, n_components)
+    return _r_squared(np.asarray(response, dtype=np.float64), predicted)
+
+
+def reconstruction_outputs(
+    images: np.ndarray, truth: np.ndarray, labels: np.ndarray, mask: np.ndarray, folds: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The held-out outputs of `reconstruction_r2`, each shape (n, n_mask_voxels): the true
+    change from rest and the sensor's change mapped onto it (gain and offset of the
+    training images)."""
+    images = np.asarray(images, dtype=np.float64)[:, mask]
+    truth = np.asarray(truth, dtype=np.float64)[:, mask]
+    labels = np.asarray(labels)
+    observed, expected = np.empty_like(truth), np.empty_like(truth)
+    for fold in np.unique(folds):
+        held_out = folds == fold
+        rest = (~held_out) & (labels == 0)
+        change = images - images[rest].mean(axis=0)
+        true_change = truth - truth[rest].mean(axis=0)
+        x, y = change[~held_out].ravel(), true_change[~held_out].ravel()
+        gain, offset = np.polyfit(x, y, 1) if np.ptp(x) > 0 else (0.0, float(y.mean()))
+        observed[held_out] = true_change[held_out]
+        expected[held_out] = gain * change[held_out] + offset
+    return observed, expected
+
+
+def reconstruction_r2(
+    images: np.ndarray,
+    truth: np.ndarray,
+    labels: np.ndarray,
+    mask: np.ndarray,
+    folds: np.ndarray,
+) -> float:
+    """Cross-validated R^2 of each image's change from rest against the true change.
+
+    How much of the true activity pattern the images explain (ROADMAP D-030). Both series
+    are turned into changes from rest by subtracting their mean rest image (label 0); the
+    sensor's change maps onto the truth's with one gain and one offset, fitted by least
+    squares over the voxels inside `mask` of the training images, so the score rewards the
+    pattern and not the units. The held-out images are predicted; R^2 is pooled over every
+    held-out image and voxel in the mask: 1 for a perfect pattern, 0 for none.
+
+    images, truth: shape (n, ...), the same shape; labels: 1 = task, 0 = rest, shape (n,);
+    mask: bool, the image shape; folds: fold index per trial. The rest means are taken
+    over the training images of each fold.
+    """
+    observed, expected = reconstruction_outputs(images, truth, labels, mask, folds)
+    return _r_squared(observed.ravel(), expected.ravel())
 
 
 def task_t_map(images: np.ndarray, labels: np.ndarray) -> np.ndarray:
@@ -230,6 +329,94 @@ def map_correlation(estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray) -
     if first.std() == 0.0 or second.std() == 0.0:
         return 0.0
     return float(np.corrcoef(first, second)[0, 1])
+
+
+def rank_correlation(estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray) -> float:
+    """Spearman correlation of two maps over the voxels of a mask: is the order of bright and
+    dim voxels right, whatever their amplitudes. Any map shape; 0 if either map is constant."""
+    first = rankdata(np.asarray(estimate)[mask])
+    second = rankdata(np.asarray(truth)[mask])
+    return map_correlation(first, second, np.ones(first.shape, dtype=bool))
+
+
+def peak_distance(
+    estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray, spacing: float
+) -> float:
+    """Distance between the brightest voxels of two maps within a mask [m].
+
+    estimate, truth: maps of one shape (any number of axes); spacing: voxel side [m].
+    """
+    def peak(values: np.ndarray) -> np.ndarray:
+        masked = np.where(mask, values, -np.inf)
+        return np.array(np.unravel_index(np.argmax(masked), masked.shape), dtype=np.float64)
+
+    return float(spacing * np.linalg.norm(peak(np.asarray(estimate)) - peak(np.asarray(truth))))
+
+
+def centroid_distance(
+    estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray, spacing: float
+) -> float:
+    """Distance between the centroids of the positive parts of two maps within a mask [m];
+    infinite if a map has no positive voxel. spacing: voxel side [m]."""
+    def centroid(values: np.ndarray) -> np.ndarray:
+        weight = np.clip(np.where(mask, values, 0.0), 0.0, None)
+        if weight.sum() <= 0.0:
+            return np.full(weight.ndim, np.inf)
+        grids = np.indices(weight.shape, dtype=np.float64)
+        return np.array([(g * weight).sum() / weight.sum() for g in grids])
+
+    offset = centroid(np.asarray(estimate)) - centroid(np.asarray(truth))
+    return float(spacing * np.linalg.norm(offset))
+
+
+def task_change_map(images: np.ndarray, labels: np.ndarray) -> np.ndarray:
+    """Mean task image minus mean rest image: shape of one image."""
+    labels = np.asarray(labels)
+    return np.asarray(images, dtype=np.float64)[labels == 1].mean(axis=0) - np.asarray(
+        images, dtype=np.float64
+    )[labels == 0].mean(axis=0)
+
+
+# Fraction of the true change's maximum that delimits the response region of the rank
+# correlation. A choice made before looking at any method's rank score.
+RESPONSE_REGION = 0.1
+
+
+def reconstruction_panel(
+    images: np.ndarray,
+    truth: np.ndarray,
+    labels: np.ndarray,
+    mask: np.ndarray,
+    folds: np.ndarray,
+    spacing: float,
+) -> dict[str, float]:
+    """The reconstruction scores side by side (ROADMAP D-034): no single one is the headline.
+
+    - ``r2``: `reconstruction_r2`, amplitude and pattern of every image (squared error, so it
+      favours cautious, smooth estimates).
+    - ``map_correlation``: Pearson correlation of the task-minus-rest maps over the mask.
+    - ``rank_correlation``: Spearman correlation of the maps inside the true response region
+      (true change above `RESPONSE_REGION` of its maximum): is the order of strong and weak
+      response right, whatever the amplitudes. Not over the whole mask: most brain voxels
+      have exactly zero true change, and the order of an estimate's values among those ties
+      is noise, which caps a perfect estimate near 0.7 (seen on the 3D subject, D-034).
+    - ``half_max_dice``: overlap of the map above half its maximum with the truth's.
+    - ``peak_error_mm``, ``centroid_error_mm``: localisation of the response.
+
+    images, truth: (n, ...) of one shape; labels, folds: (n,); mask: bool, image shape;
+    spacing: voxel side [m].
+    """
+    estimate_map, true_map = task_change_map(images, labels), task_change_map(truth, labels)
+    true_region = (true_map > 0.5 * true_map[mask].max()) & mask
+    response_region = (true_map > RESPONSE_REGION * true_map[mask].max()) & mask
+    return {
+        "r2": reconstruction_r2(images, truth, labels, mask, folds),
+        "map_correlation": map_correlation(estimate_map, true_map, mask),
+        "rank_correlation": rank_correlation(estimate_map, true_map, response_region),
+        "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
+        "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
+        "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
+    }
 
 
 def half_maximum_dice(

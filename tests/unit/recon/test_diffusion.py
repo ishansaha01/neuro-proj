@@ -181,3 +181,33 @@ def test_x0_clip_bounds_the_result():
     assert run(None).abs().max() > 0.5
     clipped = run((-0.5, 0.5))
     assert clipped.min() >= -0.5 and clipped.max() <= 0.5
+
+
+def test_shared_noise_gives_identical_items_and_default_draws_are_unchanged():
+    def run(**kwargs):
+        return DIFFUSION.sample(
+            _linear_model, SHAPE, _generator(7), n_steps=8, eta=1.0, **kwargs
+        )
+
+    shared = run(shared_noise=2)
+    assert torch.equal(shared[0], shared[1]) and torch.equal(shared[2], shared[3])
+    assert not torch.equal(shared[0], shared[2])
+    torch.manual_seed(0)
+    reference = DIFFUSION.sample(_linear_model, SHAPE, _generator(7), n_steps=8, eta=1.0)
+    assert torch.equal(run(shared_noise=1), reference)
+    with pytest.raises(ValueError, match="does not divide"):
+        run(shared_noise=3)
+
+
+def test_projection_hook_is_applied_to_every_estimate_and_the_result():
+    calls = []
+
+    def project(x0):
+        calls.append(x0.shape)
+        return torch.full_like(x0, 0.25)
+
+    result = DIFFUSION.sample(
+        _linear_model, SHAPE, _generator(8), n_steps=6, eta=0.0, project=project
+    )
+    assert len(calls) == 6
+    torch.testing.assert_close(result, torch.full(SHAPE, 0.25))

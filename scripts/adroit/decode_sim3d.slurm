@@ -1,0 +1,13 @@
+#!/bin/bash
+# Decoding baseline over every run in a directory: sbatch scripts/adroit/decode_sim3d.slurm <dir>
+#SBATCH --job-name=neurosim-decode
+#SBATCH --partition=all
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=01:00:00
+#SBATCH --output=slurm-%x-%j.out
+set -euo pipefail
+source scripts/adroit/env.sh
+python -W ignore scripts/decode_sim3d.py --runs "$1"/seed*/run3d.h5 --out "$1/decoding.json"

@@ -75,7 +75,16 @@ def task_amplitude(cfg: RunConfig, tree: SeedTree, times: np.ndarray) -> np.ndar
     return amplitude
 
 
-def _statistical_images(scene: Scene, cbv: np.ndarray, tree: SeedTree) -> dict[str, np.ndarray]:
+def statistical_images(
+    scene: Scene, cell_size: float, cbv: np.ndarray, tree: SeedTree
+) -> dict[str, np.ndarray]:
+    """Statistical-fidelity power Doppler series per beamformer key (module docstring).
+
+    scene: a `Scene`, or any object with its `pixel_grid`, `operators`, `noise_floor`,
+        `effective_frames` and `noise_frames` (the 3D scene of `data.volume`).
+    cell_size: area [m^2] (plane) or volume [m^3] (volume) of one CBV cell.
+    cbv: CBV per image on the pixel grid, shape (n_images, *pixel_grid.shape).
+    """
     shape = scene.pixel_grid.shape
     power_doppler = {}
     for key_number, key in enumerate(BEAMFORMERS):
@@ -84,7 +93,7 @@ def _statistical_images(scene: Scene, cbv: np.ndarray, tree: SeedTree) -> dict[s
             [
                 statistical_power_doppler(
                     operator,
-                    image_cbv * scene.cell_area,
+                    image_cbv.reshape(-1) * cell_size,
                     scene.noise_floor[key],
                     scene.effective_frames[key],
                     scene.noise_frames,
@@ -156,7 +165,7 @@ def simulate_trials(
     amplitude = task_amplitude(cfg, tree, times)
     cbv = cbv_at(scene.cbv_baseline, scene.activation, amplitude)
     if fidelity == "statistical":
-        power_doppler = _statistical_images(scene, cbv, tree)
+        power_doppler = statistical_images(scene, scene.cell_area, cbv, tree)
     else:
         if extras is None:
             raise ValueError(

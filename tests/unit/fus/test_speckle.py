@@ -30,13 +30,13 @@ def _frames(speed: float, angle_deg: float, n_frames: int = N_FRAMES) -> float:
     """Independent frames of uniform flow at an angle from the array axis."""
     angle = np.deg2rad(angle_deg)
     velocity = speed * np.array([np.cos(angle), np.sin(angle)])
-    correlation = flow_correlation(velocity, LATERAL, AXIAL, WAVEVECTOR, n_frames, FRAME_RATE)
+    correlation = flow_correlation(velocity, (LATERAL, AXIAL), WAVEVECTOR, n_frames, FRAME_RATE)
     return float(independent_frames(correlation))
 
 
 def test_flow_correlation_shape_decay_and_doppler_phase():
     velocity = np.array([[0.0, 0.0], [3.0e-3, 0.0], [0.0, 3.0e-3]])
-    correlation = flow_correlation(velocity, LATERAL, AXIAL, WAVEVECTOR, 8, FRAME_RATE)
+    correlation = flow_correlation(velocity, (LATERAL, AXIAL), WAVEVECTOR, 8, FRAME_RATE)
     assert correlation.shape == (3, 8) and correlation.dtype == np.complex128
     np.testing.assert_allclose(correlation[:, 0], 1.0)
     np.testing.assert_allclose(correlation[0], 1.0)  # static blood stays correlated
@@ -80,7 +80,7 @@ def test_frames_follow_the_anisotropy_of_the_resolution_cell():
     # The direction enters through 1 / l^2 = cos^2 / l_x^2 + sin^2 / l_z^2 alone.
     length = 1.0 / np.hypot(np.cos(np.pi / 4.0) / LATERAL, np.sin(np.pi / 4.0) / AXIAL)
     isotropic = flow_correlation(
-        np.array([2e-2, 0.0]), length, length, WAVEVECTOR, N_FRAMES, FRAME_RATE
+        np.array([2e-2, 0.0]), (length, length), WAVEVECTOR, N_FRAMES, FRAME_RATE
     )
     assert float(independent_frames(isotropic)) == pytest.approx(oblique, rel=1e-12)
     assert _frames(2e-2, 135.0) == pytest.approx(oblique, rel=1e-12)
@@ -106,7 +106,7 @@ def test_independent_frames_is_the_variance_of_the_mean_power_of_a_gaussian_proc
     """Monte Carlo: var / mean^2 of the mean of |E_i|^2 for a process with a given correlation."""
     n_frames, n_draws = 12, 60_000
     correlation = flow_correlation(
-        np.array([4e-3, 6e-3]), LATERAL, AXIAL, WAVEVECTOR, n_frames, FRAME_RATE
+        np.array([4e-3, 6e-3]), (LATERAL, AXIAL), WAVEVECTOR, n_frames, FRAME_RATE
     )
     lag = np.arange(n_frames)
     difference = lag[:, None] - lag[None, :]
@@ -125,7 +125,7 @@ def test_independent_frames_is_the_variance_of_the_mean_power_of_a_gaussian_proc
 
 def test_pixel_frames_mix_the_correlations_of_the_cells_by_power():
     correlation = flow_correlation(
-        np.array([[0.0, 0.0], [2e-2, 0.0], [0.0, 2e-2]]), LATERAL, AXIAL, WAVEVECTOR, 50, FRAME_RATE
+        np.array([[0.0, 0.0], [2e-2, 0.0], [0.0, 2e-2]]), (LATERAL, AXIAL), WAVEVECTOR, 50, FRAME_RATE
     ).astype(np.complex64)
     alone = independent_frames(correlation)
     operator = np.array(
@@ -156,7 +156,7 @@ def test_pixel_frames_mix_the_correlations_of_the_cells_by_power():
     # the same two cells without their phases.
     pair = np.array([[1.0, 0.0, 1.0]], dtype=np.float32)
     axial_speeds = np.array([[0.0, 1e-3], [0.0, 1.5e-3], [0.0, 3e-3]])
-    slow = flow_correlation(axial_speeds, LATERAL, AXIAL, WAVEVECTOR, 50, FRAME_RATE)
+    slow = flow_correlation(axial_speeds, (LATERAL, AXIAL), WAVEVECTOR, 50, FRAME_RATE)
     with_beat = pixel_independent_frames(pair, cbv, slow.astype(np.complex64))
     without = pixel_independent_frames(pair, cbv, np.abs(slow).astype(np.complex64))
     assert with_beat[0] > 1.2 * without[0]

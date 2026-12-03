@@ -23,6 +23,41 @@ SKULL_CT = "skull_ct"  # real skull, beamformed with the CT-derived skull model 
 SKULL_TRUE = "skull_true"  # real skull, beamformed with the true skull model (baseline)
 CLEAN_DAS = "clean_das"  # skull removed, conventional DAS (the paired clean target)
 BEAMFORMERS: tuple[str, ...] = (SKULL_DAS, SKULL_CT, SKULL_TRUE, CLEAN_DAS)
+# The image series of a run, named for what they are in a non-invasive ultrasound BCI
+# (ROADMAP D-029): the ground truth, three views through the skull, and a no-skull reference.
+# One source for every figure and both interactive viewers.
+TRUTH = "truth"  # the true CBV, not a beamformer: the source of labels and the ceiling
+TRUTH_TITLE = "ground truth (true blood volume)"
+TRUTH_ROLE = "label source and ceiling"
+TRUTH_DESCRIPTION = (
+    "What a perfect sensor would read: the fraction of each voxel filled with blood, rising "
+    "in the activated region during the task. Only a simulator has it."
+)
+BEAMFORMER_TITLES: dict[str, str] = {
+    CLEAN_DAS: "no-skull reference",
+    SKULL_DAS: "through the skull, uncorrected",
+    SKULL_CT: "through the skull, CT-corrected",
+    SKULL_TRUE: "through the skull, ideal correction",
+}
+# The part each series plays in a decoding dataset.
+BEAMFORMER_ROLES: dict[str, str] = {
+    CLEAN_DAS: "reference, like a cranioplasty window",
+    SKULL_DAS: "decoder input: what a wearable sees",
+    SKULL_CT: "decoder input with a practical fix",
+    SKULL_TRUE: "upper bound, simulation only",
+}
+# What each series stands for, in a sentence or two (shown by the viewers).
+BEAMFORMER_DESCRIPTIONS: dict[str, str] = {
+    CLEAN_DAS: "The same brain with the skull made acoustically transparent: what the sensor "
+    "would see through a cranioplasty plate or a bone window. The best case, and the target "
+    "of any skull correction.",
+    SKULL_DAS: "Echoes through the intact skull, focused as if the head were water, as a "
+    "scanner does with no skull information. The skull blurs, shifts and dims it.",
+    SKULL_CT: "The same echoes, focused with a skull model built from the subject's CT scan: "
+    "a correction available in practice, only as good as the CT's estimate of the bone.",
+    SKULL_TRUE: "The same echoes, focused with the true skull, which only a simulator knows: "
+    "the most any ray-based skull correction can recover.",
+}
 
 
 @dataclass(frozen=True)

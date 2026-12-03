@@ -3,13 +3,14 @@
 Facts read from the installed solver source (`kwave/kspaceFirstOrder.py`,
 `kwave/solvers/kspace_solver.py`) that this wrapper relies on:
 
-- Grid arrays are C-ordered with shape `kgrid.N`. We pass `N = (nz, nx)`, so our
-  plane maps `[iz, ix]` go in unchanged (the spacing is isotropic).
+- Grid arrays are C-ordered with shape `kgrid.N`. We pass `N = (nz, nx)` in 2D and
+  `N = (nx, ny, nz)` in 3D, so our plane maps `[iz, ix]` and volume maps `[ix, iy, iz]`
+  go in unchanged (the spacing is isotropic, so the axis order does not matter).
 - With `pml_inside=False` the grid is padded by the layer thickness on every
   side; medium maps are padded with their edge values, source and sensor masks
   with zeros.
 - A binary sensor mask returns `out["p"]` of shape (n_sensor_points, n_steps)
-  with the points in C order of the mask, i.e. sorted by (iz, ix).
+  with the points in C order of the mask, i.e. sorted by (iz, ix) in 2D.
 - An additive pressure source (`p_mode` unset) adds
   `source.p * 2 dt / (c0 dx)` to the density at every source point and time
   step, with `c0` the sound speed at that point: a mass source. One row of
@@ -53,8 +54,8 @@ def _pml_size(n_points: int, cfg: KWaveConfig) -> int:
     return int(get_optimal_pml_size([n_points], [cfg.pml_size, thickest])[0])
 
 
-def pml_sizes(shape: tuple[int, int], cfg: KWaveConfig) -> tuple[int, int]:
-    """Thickness of the absorbing layer along (z, x) [grid points].
+def pml_sizes(shape: tuple[int, ...], cfg: KWaveConfig) -> tuple[int, ...]:
+    """Thickness of the absorbing layer along each grid axis [grid points] ((z, x) in 2D).
 
     At least `cfg.pml_size`; up to `cfg.pml_search` thicker where that gives the
     padded grid smaller prime factors (faster FFTs), using k-Wave's own search.
@@ -62,7 +63,7 @@ def pml_sizes(shape: tuple[int, int], cfg: KWaveConfig) -> tuple[int, int]:
     Raises:
         ValueError: if an axis has no more than `2 * cfg.pml_size` points.
     """
-    return _pml_size(shape[0], cfg), _pml_size(shape[1], cfg)
+    return tuple(_pml_size(n, cfg) for n in shape)
 
 
 def check_absorption_model(attenuation: np.ndarray, alpha_power: float, cfg: KWaveConfig) -> None:
@@ -97,32 +98,35 @@ def simulate(
     source_mask: np.ndarray,
     source_signals: np.ndarray,
     sensor_mask: np.ndarray,
-    pml: tuple[int, int],
+    pml: tuple[int, ...],
     cfg: KWaveConfig,
 ) -> np.ndarray:
-    """Run one 2D k-Wave simulation and return the recorded pressure.
+    """Run one 2D or 3D k-Wave simulation and return the recorded pressure.
+
+    The maps are on one isotropic grid, (nz, nx) in 2D (plane maps) and (nx, ny, nz) in
+    3D (volume maps); every array below has that shape.
 
     Args:
-        sound_speed: [m/s], shape (nz, nx).
-        density: [kg/m^3], shape (nz, nx).
-        attenuation: alpha0 [dB/(cm MHz^y)], shape (nz, nx); all zero for a lossless run.
+        sound_speed: [m/s].
+        density: [kg/m^3].
+        attenuation: alpha0 [dB/(cm MHz^y)]; all zero for a lossless run.
         alpha_power: power-law exponent y.
         spacing: grid spacing [m].
         dt: time step [s].
         n_steps: number of time steps.
-        source_mask: bool, shape (nz, nx); the driven grid points.
+        source_mask: bool; the driven grid points.
         source_signals: additive pressure-source amplitude of every driven point
             (rows in C order of `source_mask`), shape (n_source_points, n_samples),
             n_samples <= n_steps; the source is silent afterwards.
-        sensor_mask: bool, shape (nz, nx); the recorded grid points.
-        pml: absorbing-layer thickness along (z, x) [grid points], added outside the grid.
-        cfg: backend settings (layer absorption, precision, dispersion switch).
+        sensor_mask: bool; the recorded grid points.
+        pml: absorbing-layer thickness along each axis [grid points], added outside the grid.
+        cfg: backend settings (layer absorption, precision, dispersion switch, device).
 
     Returns:
         pressure time series, shape (n_sensor_points, n_steps), rows in C order of
         `sensor_mask`, in units of the source amplitude, dtype `cfg.dtype`.
     """
-    kgrid = kWaveGrid(list(sound_speed.shape), [spacing, spacing])
+    kgrid = kWaveGrid(list(sound_speed.shape), [spacing] * sound_speed.ndim)
     kgrid.setTime(int(n_steps), float(dt))
 
     absorbing = bool(np.any(attenuation > 0.0))
@@ -144,11 +148,13 @@ def simulate(
         source,
         sensor,
         backend="python",
-        device="cpu",
+        device=cfg.device,
         quiet=True,
         pml_inside=False,
         pml_size=pml,
         pml_alpha=cfg.pml_alpha,
         dtype=cfg.dtype,
     )
-    return result["p"]
+    pressure = result["p"]
+    # On the GPU the solver may return a CuPy array; bring it to host memory.
+    return np.asarray(pressure.get() if hasattr(pressure, "get") else pressure)

@@ -30,30 +30,37 @@ from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 
 from neurosim.common.grid import Grid2D  # noqa: E402
+from neurosim.common.palette import (  # noqa: E402
+    BLUE,
+    INK,
+    MAGNITUDE_COLORS,
+    MUTED_INK,
+    ORANGE,
+    TASK_BAND,
+)
 from neurosim.data.io import load_run, media_paths  # noqa: E402
-from neurosim.data.types import CLEAN_DAS, SKULL_CT, SKULL_DAS, SKULL_TRUE  # noqa: E402
+from neurosim.data.timecourse import regional_change, rest_images, task_blocks  # noqa: E402
+from neurosim.data.types import (  # noqa: E402
+    BEAMFORMER_TITLES,
+    TRUTH,
+    TRUTH_TITLE,
+    CLEAN_DAS,
+    SKULL_CT,
+    SKULL_DAS,
+    SKULL_TRUE,
+)
 from neurosim.head.io import load_plane_medium  # noqa: E402
 
 _MM_PER_M = 1.0e3
-# Single-hue ramp, light to dark, for every magnitude map (as in scripts/plot_head.py).
-_MAGNITUDE_COLORS = ("#f4f8fe", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b")
-_INK = "#0b0b0b"
-_MUTED_INK = "#52514e"
-_TASK_BAND = "#e1e0d9"
 # Line colours of the time courses: neutral ink for the truth, then two categorical hues.
 _SERIES = {
-    "truth": ("CBV ground truth", _INK),
-    CLEAN_DAS: ("no skull", "#2a78d6"),
-    SKULL_DAS: ("skull, uncorrected", "#eb6834"),
+    TRUTH: (TRUTH_TITLE, INK),
+    CLEAN_DAS: (BEAMFORMER_TITLES[CLEAN_DAS], BLUE),
+    SKULL_DAS: (BEAMFORMER_TITLES[SKULL_DAS], ORANGE),
 }
-_COLUMNS = (
-    (CLEAN_DAS, "no skull (clean)"),
-    (SKULL_DAS, "skull, uncorrected"),
-    (SKULL_CT, "skull, CT-corrected"),
-    (SKULL_TRUE, "skull, true-model corrected"),
+_COLUMNS = tuple(
+    (key, BEAMFORMER_TITLES[key]) for key in (CLEAN_DAS, SKULL_DAS, SKULL_CT, SKULL_TRUE)
 )
-# Images whose true response is below this fraction of the largest count as rest.
-_REST_FRACTION = 0.05
 
 
 def _extent(grid: Grid2D) -> tuple[float, float, float, float]:
@@ -68,26 +75,6 @@ def _extent(grid: Grid2D) -> tuple[float, float, float, float]:
     )
 
 
-def regional_change(series: np.ndarray, weights: np.ndarray, rest: np.ndarray) -> np.ndarray:
-    """Fractional change of the weighted regional sum of an image series.
-
-    series: images, shape (n, nz, nx).
-    weights: regional weights, shape (nz, nx).
-    rest: True for the images that define the baseline, shape (n,).
-
-    Returns the weighted sum per image divided by its mean over the rest images, minus 1.
-    """
-    regional = np.tensordot(series.astype(np.float64), weights.astype(np.float64), axes=2)
-    return regional / regional[rest].mean() - 1.0
-
-
-def task_blocks(time: np.ndarray, label: np.ndarray) -> list[tuple[float, float]]:
-    """Time spans [s] of the runs of task-labelled images, as (first, last) image times."""
-    steps = np.diff(np.concatenate(([0], label, [0])))
-    first, last = np.flatnonzero(steps == 1), np.flatnonzero(steps == -1) - 1
-    return [(float(time[a]), float(time[b])) for a, b in zip(first, last)]
-
-
 def main(argv: list[str]) -> int:
     """Plot a saved run from the command line; return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -100,14 +87,14 @@ def main(argv: list[str]) -> int:
     shape = scene.pixel_grid.shape
     floors = {key: scene.noise_floor[key].reshape(shape) for key, _ in _COLUMNS}
     blood = {key: trials.power_doppler[key] - floors[key] for key, _ in _COLUMNS}
-    rest = np.abs(trials.amplitude) < _REST_FRACTION * np.abs(trials.amplitude).max()
+    rest = rest_images(trials.amplitude)
     shown = {
         "rest": int(np.argmin(np.abs(trials.amplitude))),
         "task": int(np.argmax(trials.amplitude)),
     }
 
-    ramp = LinearSegmentedColormap.from_list("magnitude", _MAGNITUDE_COLORS)
-    plt.rcParams.update({"font.size": 9, "axes.titlesize": 10, "text.color": _INK})
+    ramp = LinearSegmentedColormap.from_list("magnitude", MAGNITUDE_COLORS)
+    plt.rcParams.update({"font.size": 9, "axes.titlesize": 10, "text.color": INK})
     figure, axes = plt.subplots(3, 4, figsize=(15.5, 11.5), constrained_layout=True)
 
     speed_range = (
@@ -134,7 +121,7 @@ def main(argv: list[str]) -> int:
                 pixel_box[1] - pixel_box[0],
                 pixel_box[2] - pixel_box[3],
                 fill=False,
-                edgecolor=_INK,
+                edgecolor=INK,
                 linewidth=1.0,
                 linestyle="--",
             )
@@ -162,15 +149,15 @@ def main(argv: list[str]) -> int:
 
     course_axis = axes[0, 3]
     for start, stop in task_blocks(trials.time, trials.label):
-        course_axis.axvspan(start, stop, color=_TASK_BAND, linewidth=0)
+        course_axis.axvspan(start, stop, color=TASK_BAND, linewidth=0)
     courses = {
-        "truth": regional_change(trials.cbv, scene.activation, rest),
+        TRUTH: regional_change(trials.cbv, scene.activation, rest),
         CLEAN_DAS: regional_change(blood[CLEAN_DAS], scene.activation, rest),
         SKULL_DAS: regional_change(blood[SKULL_DAS], scene.activation, rest),
     }
     for key, (label, colour) in _SERIES.items():
         course_axis.plot(trials.time, courses[key], color=colour, linewidth=2.0, label=label)
-    course_axis.axhline(0.0, color=_MUTED_INK, linewidth=0.5)
+    course_axis.axhline(0.0, color=MUTED_INK, linewidth=0.5)
     course_axis.set_xlabel("time [s] (shaded: task blocks)")
     course_axis.set_ylabel("fractional change of the activated region")
     course_axis.set_title("response of the activated region")

@@ -3,12 +3,12 @@ import dataclasses
 import numpy as np
 import pytest
 
-from neurosim.common.grid import Grid2D, PlaneSpec, plane_points, sample_volume
+from neurosim.common.grid import Grid2D, Grid3D, PlaneSpec, ProbeFrame, plane_points, sample_volume
 from neurosim.common.seeding import SeedTree
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import acoustic_properties, brain_mask, skull_mask
-from neurosim.head.plane import default_plane, sample_plane
-from neurosim.head.types import HeadVolume, PlaneMedium, Tissue
+from neurosim.head.plane import default_frame, default_plane, sample_frame, sample_plane
+from neurosim.head.types import HeadVolume, PlaneMedium, Tissue, VolumeMedium
 
 SMALL_SEED = 3  # seed of the `small_head` fixture (conftest.py)
 GRID = Grid2D.from_extent((-8.0e-3, 8.0e-3), (0.0, 30.0e-3), 0.25e-3)
@@ -140,3 +140,37 @@ def test_lateral_target_uses_the_fallback_array_orientation(small_cfg):
     assert abs(temporal_plane.u_lateral[1]) > 0.99
     medium = sample_plane(head, temporal_plane, GRID)
     assert medium.activation.max() > 0.8
+
+
+# --- probe frames and volume sampling (ROADMAP D-024) ---------------------------------
+
+def test_default_frame_holds_the_default_plane_as_its_y0_plane(small_head, small_cfg, plane):
+    frame = default_frame(small_head, small_cfg)
+    assert frame.plane() == plane
+    axes = frame.axes()
+    np.testing.assert_allclose(axes @ axes.T, np.eye(3), atol=1e-12)
+    np.testing.assert_allclose(np.cross(axes[0], axes[1]), axes[2], atol=1e-12)
+
+
+def test_sample_frame_central_elevation_slice_equals_sample_plane(small_head, plane, medium):
+    # A probe-frame grid whose y = 0 slice holds exactly the pixels of GRID.
+    z0, x0 = GRID.origin
+    nz, nx = GRID.shape
+    volume_grid = Grid3D(shape=(nx, 3, nz), spacing=GRID.spacing, origin=(x0, -GRID.spacing, z0))
+    volume = sample_frame(small_head, ProbeFrame.from_plane(plane), volume_grid)
+    assert isinstance(volume, VolumeMedium) and volume.blood_velocity.shape == (3, nx, 3, nz)
+    for name in ("labels", "porosity", "hidden_c", "sound_speed", "density", "attenuation",
+                 "cbv_baseline", "activation"):
+        np.testing.assert_array_equal(getattr(volume, name)[:, 1, :].T, getattr(medium, name),
+                                      err_msg=name)
+    # In-plane velocity components are the frame's x and z components.
+    np.testing.assert_allclose(
+        volume.blood_velocity[[0, 2], :, 1, :].transpose(0, 2, 1), medium.blood_velocity,
+        rtol=1e-6, atol=1e-9,
+    )
+
+
+def test_sample_frame_rejects_a_grid_outside_the_head(small_head, plane):
+    far = Grid3D(shape=(2, 2, 2), spacing=1.0e-3, origin=(0.0, 0.0, 1.0))
+    with pytest.raises(ValueError, match="outside the head volume"):
+        sample_frame(small_head, ProbeFrame.from_plane(plane), far)
