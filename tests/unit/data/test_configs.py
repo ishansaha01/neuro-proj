@@ -109,3 +109,26 @@ def test_averaged_lab_preset_loads_and_its_acquisition_fits_between_the_demo_ima
     demo = from_dict(VolumeRunConfig, load_yaml(CONFIG_DIR / "sim3d_demo.yaml"))
     acquisition = params.ensemble_duration_scale * demo.n_frames / demo.frame_rate
     assert acquisition <= demo.trials.image_interval
+
+
+def load_volume_config(name: str) -> VolumeRunConfig:
+    return from_dict(VolumeRunConfig, load_yaml(CONFIG_DIR / name))
+
+
+@pytest.mark.parametrize(
+    ("name", "change"),
+    [
+        ("sim3d_ct_delays.yaml", {"ct_model_delays_only": True}),
+        ("sim3d_1mhz.yaml", {"center_frequency": 1.0e6}),
+    ],
+)
+def test_single_change_3d_configs_are_the_demo_with_one_setting_changed(name, change):
+    # Paired tests (ROADMAP D-036): the same subjects as the demo, one setting apart.
+    assert load_volume_config(name) == replace(load_volume_config("sim3d_demo.yaml"), **change)
+
+
+def test_fine_ct_config_is_the_demo_on_a_half_millimetre_box_head():
+    demo, fine = load_volume_config("sim3d_demo.yaml"), load_volume_config("sim3d_fine_ct.yaml")
+    assert fine.head.grid.spacing == 0.5e-3 and fine.head.grid.region == "box"
+    assert replace(fine, head=demo.head) == demo
+    assert replace(fine.head, grid=demo.head.grid) == demo.head

@@ -158,6 +158,36 @@ def operator_gain(operator: np.ndarray, images: np.ndarray, mean_volume: np.ndar
     return float(np.mean(images) / np.mean(np.asarray(operator) @ mean_volume))
 
 
+def operator_mismatch(model: np.ndarray, true: np.ndarray) -> dict[str, float]:
+    """How far a model operator is from the true one once a single gain is allowed: a
+    diagnostic that needs the true operator, not something a method may use.
+
+    model, true: (n_pix, n_src), in the same units (e.g. both in units of the noise floor).
+
+    - ``gain``: the factor `g` that minimises `|true - g model|` (Frobenius);
+    - ``relative_error``: `|true - g model| / |true|` at that gain, so 0 is the true operator
+      up to scale and 1 is no better than an empty operator;
+    - ``row_correlation``: mean over image voxels of the Pearson correlation of the model's
+      row with the true row (where each voxel's signal comes from), over rows in which
+      neither is constant.
+    """
+    model = np.asarray(model, dtype=np.float64)
+    true = np.asarray(true, dtype=np.float64)
+    power = float(np.sum(model * model))
+    gain = float(np.sum(model * true)) / power if power > 0.0 else 0.0
+    relative_error = float(np.linalg.norm(true - gain * model) / np.linalg.norm(true))
+    first = model - model.mean(axis=1, keepdims=True)
+    second = true - true.mean(axis=1, keepdims=True)
+    norms = np.linalg.norm(first, axis=1) * np.linalg.norm(second, axis=1)
+    defined = norms > 0.0
+    correlations = np.sum(first[defined] * second[defined], axis=1) / norms[defined]
+    return {
+        "gain": gain,
+        "relative_error": relative_error,
+        "row_correlation": float(correlations.mean()) if defined.any() else 0.0,
+    }
+
+
 def gaussian_gain(
     operator: np.ndarray, prior: GaussianPrior, noise_variance: float
 ) -> np.ndarray:
@@ -188,6 +218,6 @@ def gaussian_map(
 
 __all__ = [
     "GaussianPrior", "Svd", "evidence_variance", "gaussian_gain", "gaussian_map",
-    "gaussian_prior", "gcv_alpha", "log_evidences", "nonnegative_tikhonov", "operator_gain", "svd",
-    "tikhonov", "tikhonov_gain",
+    "gaussian_prior", "gcv_alpha", "log_evidences", "nonnegative_tikhonov", "operator_gain",
+    "operator_mismatch", "svd", "tikhonov", "tikhonov_gain",
 ]

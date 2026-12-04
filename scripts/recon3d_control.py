@@ -23,6 +23,11 @@ ablation without the CT: the same MAP for the uncorrected series with the no-sku
 times one gain fitted to the images (the skull's mean attenuation, from the data). And the
 same MAP with the CT-predicted operator calibrated by one gain from the data
 (`recon.volume_inverse.operator_gain`, D-034: that operator is two orders of magnitude too dim).
+
+For each series with a CT-predicted operator it first prints how far that operator is from the
+true one once a single gain is allowed (`recon.volume_inverse.operator_mismatch`: relative
+error and row correlation), a diagnostic that uses the truth; saved as
+``operator_mismatch.json``.
 """
 
 from __future__ import annotations
@@ -43,6 +48,7 @@ from neurosim.recon.volume_inverse import (
     gcv_alpha,
     nonnegative_tikhonov,
     operator_gain,
+    operator_mismatch,
     svd,
     tikhonov,
 )
@@ -99,6 +105,7 @@ def main(argv: list[str]) -> int:
         )
 
     results: dict[str, dict[str, dict[str, float]]] = {}
+    mismatch: dict[str, dict[str, float]] = {}
     for series in ("skull_das", "skull_ct", "skull_true", "clean_das"):
         truth_op, y = subject.problem(series, f"op_{series}")
         rows = {"as beamformed, blood-to-noise": subject.panel(y)}
@@ -110,6 +117,14 @@ def main(argv: list[str]) -> int:
         map_rows(rows, "oracle", truth_op, true_svd, y)
         if (subject.directory / f"pred_{series}.npy").exists():
             b, _ = subject.problem(series, f"pred_{series}")
+            mismatch[series] = operator_mismatch(b, truth_op)
+            print(
+                f"\n{series}: CT-predicted against true operator [uses the truth], one gain "
+                f"allowed: relative error {mismatch[series]['relative_error']:.3f}, row "
+                f"correlation {mismatch[series]['row_correlation']:+.3f}, gain "
+                f"{mismatch[series]['gain']:.3g}",
+                flush=True,
+            )
             b_svd = svd(b)
             alpha = gcv_alpha(b_svd, y, ALPHAS)
             rows[f"CT-guided: Tikhonov, CT-predicted operator (GCV alpha {alpha:.0e})"] = (
@@ -135,6 +150,9 @@ def main(argv: list[str]) -> int:
         print_table(series, rows)
     out = subject.directory / "control_methods.json"
     out.write_text(json.dumps(results, indent=1), encoding="utf-8")
+    (subject.directory / "operator_mismatch.json").write_text(
+        json.dumps(mismatch, indent=1), encoding="utf-8"
+    )
     return 0
 
 

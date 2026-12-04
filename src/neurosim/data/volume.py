@@ -152,6 +152,13 @@ class VolumeRunConfig:
     effects: SkullEffects = field(
         default_factory=SkullEffects, doc="Skull-effect switches (ROADMAP D-005)."
     )
+    ct_model_delays_only: bool = field(
+        False,
+        doc="the CT skull model enters by its travel times only (`RayBank.delay_only`): the "
+        "CT-corrected beamformer and the CT-predicted operators ignore its amplitudes and "
+        "absorption, as the 2D reconstruction does (ROADMAP D-023, D-036). False: the full "
+        "CT-derived bank",
+    )
     center_frequency: float = field(
         2.0e6, gt=0.0,
         doc="ultrasound operating frequency [Hz]; the probe's geometry is fixed at its 2 MHz "
@@ -378,6 +385,8 @@ def build_volume_scene(
     bank_skull = bent_ray3d_bank(medium, transducer, roi, cfg.bent_ray)
     bank_clean = bent_ray3d_bank(remove_skull(truth), transducer, roi, cfg.bent_ray)
     bank_ct = bent_ray3d_bank(medium_ct, transducer, roi, cfg.bent_ray)
+    if cfg.ct_model_delays_only:
+        bank_ct = bank_ct.delay_only()
     homogeneous = RayBank.homogeneous(transducer, roi, C_REF)
     banks = {
         SKULL_DAS: (bank_skull, homogeneous),

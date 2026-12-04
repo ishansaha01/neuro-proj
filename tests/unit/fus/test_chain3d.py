@@ -3,6 +3,8 @@ the 3D parts of resolution, speckle, window and synthesis."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from scipy import sparse
@@ -261,3 +263,21 @@ def test_a_support_covering_every_source_gives_the_full_beamformed_operator():
     np.testing.assert_allclose(
         operator.toarray(), dense, atol=1e-5 * np.abs(dense).max()
     )
+
+
+def test_delay_only_bank_keeps_the_phases_and_drops_amplitude_and_absorption():
+    bank = _smooth_bank(2)
+    # One pair the model does not reach (a ray beyond grazing): it stays unreached.
+    amplitude = bank.amplitude.copy()
+    amplitude[1, 2, 3, 4] = 0.0
+    bank = replace(bank, amplitude=amplitude)
+    delays = bank.delay_only()
+    full, phasors = bank.spectra(FREQS), delays.spectra(FREQS)
+    reached = np.broadcast_to(amplitude > 0.0, full.shape)
+    np.testing.assert_allclose(np.abs(phasors[reached]), 1.0, rtol=1e-6)
+    assert np.all(phasors[~reached] == 0.0)
+    np.testing.assert_allclose(
+        np.angle(phasors[reached] * np.conj(full[reached])), 0.0, atol=1e-5
+    )
+    np.testing.assert_array_equal(delays.delay_residual, bank.delay_residual)
+    assert delays.backend == "test_delay_only"

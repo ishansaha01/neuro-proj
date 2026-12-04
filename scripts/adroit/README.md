@@ -54,17 +54,28 @@ conda create -y -p /scratch/gpfs/$USER/conda_envs/neurosim python=3.11
 /scratch/gpfs/$USER/conda_envs/neurosim/bin/pip install -e ".[recon,dev]"
 ```
 
-- **The 8 subjects and their decoding tables** (from the repository root; each array task is one subject, about 20 to 30 min on 32 cores):
+- **The 8 subjects and their decoding tables** (from the repository root; each array task is one subject, about 20 to 30 min on 32 cores), for the demo and for the three single-change tests of ROADMAP D-036. Every line is independent of the others, so any subset can be submitted:
 
 ```bash
 export NEUROSIM_ENV=/scratch/gpfs/$USER/conda_envs/neurosim
 P=cpu   # Della's CPU partition, from sinfo -s
 sbatch --partition=$P scripts/adroit/unit_tests.slurm
-jid=$(sbatch --parsable --partition=$P --array=0-7 scripts/adroit/sim3d_seeds.slurm configs/sim3d_demo.yaml outputs/sim3d_seeds)
-dep="--dependency=afterok:$jid"
-sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm outputs/sim3d_seeds
-sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm outputs/sim3d_seeds decoding_averaged --lab configs/lab_averaged.yaml
-sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm outputs/sim3d_seeds decoding_control --control
+
+for name in demo ct_delays 1mhz fine_ct; do
+  out=outputs/sim3d_$name
+  jid=$(sbatch --parsable --partition=$P --array=0-7 scripts/adroit/sim3d_seeds.slurm configs/sim3d_$name.yaml $out)
+  dep="--dependency=afterok:$jid"
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged --lab configs/lab_averaged.yaml
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_control --control
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_control --lab configs/lab_averaged.yaml --control
+done
+
+# Noise-free reconstruction methods and the CT-predicted operator's mismatch, subject 0,
+# with the full CT model and with its delays only:
+for name in demo ct_delays; do
+  sbatch --partition=$P --array=0 scripts/adroit/recon3d_control.slurm configs/sim3d_$name.yaml outputs/recon3d_$name
+done
 ```
 
-The three tables are `outputs/sim3d_seeds/{decoding,decoding_averaged,decoding_control}.json`; each job's printed table is in its `slurm-neurosim-decode-<id>.out`.
+Each run directory then holds `decoding.json`, `decoding_averaged.json`, `decoding_control.json` and `decoding_averaged_control.json`; each job's printed table is in its `slurm-neurosim-decode-<id>.out`, and the reconstruction tables in `slurm-neurosim-recon3d-control-<id>_0.out`. If the demo's 8 subjects were already run into another directory (for example `outputs/sim3d_seeds`), drop `demo` from the first loop.

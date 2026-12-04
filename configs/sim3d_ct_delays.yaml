@@ -1,0 +1,14 @@
+# The 3D demo with the CT skull model used for its travel times only (ROADMAP D-036, test 1):
+# the CT-corrected beamformer and the CT-predicted operators ignore the model's amplitudes
+# and absorption, as the 2D reconstruction does (D-023). Everything else is
+# configs/sim3d_demo.yaml, so seed s is the same subject in both and only the CT-corrected
+# series and the CT-predicted operators differ.
+#   sbatch --array=0-7 scripts/adroit/sim3d_seeds.slurm configs/sim3d_ct_delays.yaml outputs/sim3d_ct_delays
+ct_model_delays_only: true
+head:
+  grid:
+    spacing: 1.0e-3
+    region: full
+trials:
+  n_images: 120
+  image_interval: 1.0

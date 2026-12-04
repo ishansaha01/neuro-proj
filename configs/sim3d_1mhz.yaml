@@ -1,0 +1,14 @@
+# The 3D demo at 1 MHz instead of 2 MHz (ROADMAP D-036, test 2). The probe's geometry stays
+# (0.77 mm pitch, half a wavelength at 1 MHz); a period is 1000 ns instead of 500 ns, so a
+# given travel-time error is half as large in periods, and bone absorbs less; the resolution
+# cell is about twice as wide. Everything else is configs/sim3d_demo.yaml, so seed s is the
+# same subject and the same CT in both.
+#   sbatch --array=0-7 scripts/adroit/sim3d_seeds.slurm configs/sim3d_1mhz.yaml outputs/sim3d_1mhz
+center_frequency: 1.0e6
+head:
+  grid:
+    spacing: 1.0e-3
+    region: full
+trials:
+  n_images: 120
+  image_interval: 1.0

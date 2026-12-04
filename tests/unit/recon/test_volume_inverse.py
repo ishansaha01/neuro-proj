@@ -16,6 +16,7 @@ from neurosim.recon.volume_inverse import (
     log_evidences,
     nonnegative_tikhonov,
     operator_gain,
+    operator_mismatch,
     svd,
     tikhonov,
     tikhonov_gain,
@@ -173,3 +174,25 @@ def test_operator_gain_recovers_a_global_factor():
     volumes = 1.0 + 0.1 * rng.standard_normal((20, 50))
     images = 150.0 * operator @ volumes
     assert operator_gain(operator, images, np.ones(20)) == pytest.approx(150.0, rel=0.05)
+
+
+def test_operator_mismatch_is_zero_for_a_scaled_copy_and_one_for_an_unrelated_operator():
+    rng = np.random.default_rng(17)
+    true = rng.uniform(0.0, 1.0, (40, 40))
+    scaled = operator_mismatch(true / 150.0, true)
+    assert scaled["gain"] == pytest.approx(150.0)
+    assert scaled["relative_error"] == pytest.approx(0.0, abs=1e-12)
+    assert scaled["row_correlation"] == pytest.approx(1.0)
+    # Zero-mean and independent of the true operator: no gain helps, and rows do not match.
+    unrelated = operator_mismatch(rng.standard_normal((40, 40)), true)
+    assert unrelated["relative_error"] > 0.95
+    assert abs(unrelated["row_correlation"]) < 0.1
+
+
+def test_operator_mismatch_grows_with_the_error_of_the_model():
+    rng = np.random.default_rng(19)
+    true = np.eye(30) + 0.1 * rng.uniform(0.0, 1.0, (30, 30))
+    near = operator_mismatch(true + 0.05 * rng.standard_normal((30, 30)), true)
+    far = operator_mismatch(true + 0.5 * rng.standard_normal((30, 30)), true)
+    assert near["relative_error"] < far["relative_error"]
+    assert near["row_correlation"] > far["row_correlation"]

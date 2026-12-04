@@ -7,7 +7,7 @@ docs/ARCHITECTURE.md.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Optional
 
 import numpy as np
@@ -325,6 +325,18 @@ class RayBank:
             c_ref=c_ref,
             transducer=transducer,
             backend="analytic",
+        )
+
+    def delay_only(self) -> "RayBank":
+        """The bank with its travel times and without its amplitudes: unit amplitude wherever
+        the bank has any, 0 where it has none (pairs the model does not reach, such as rays
+        beyond grazing), and no absorption, so `B(f)` is a unit phasor or 0. The 3D
+        counterpart of `recon.skull_model.delay_only` (ROADMAP D-023, D-036)."""
+        return replace(
+            self,
+            amplitude=(self.amplitude > 0.0).astype(np.float32),
+            alpha0_path=np.zeros_like(self.alpha0_path),
+            backend=f"{self.backend}_delay_only",
         )
 
     def spectra(self, freqs: np.ndarray, elements: np.ndarray | None = None) -> np.ndarray:
