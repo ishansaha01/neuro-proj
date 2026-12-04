@@ -62,7 +62,7 @@ from neurosim.head.plane import sample_frame
 from neurosim.recon.control3d import Subject, load_subject
 from neurosim.recon.metrics import operator_agreement
 from neurosim.recon.volume_inverse import (
-    EVIDENCE_SIGMA_GRID,
+    EVIDENCE_COMPARISON_GRID,
     GAUSSIAN_PRIOR_COMPONENTS,
     GCV_ALPHAS,
     GaussianPrior,
@@ -136,7 +136,7 @@ def data_score(
     floor = subject.noise_floor(SERIES)[:, None]
     _, y = subject.problem(SERIES, f"op_{SERIES}")
     fit = operator_evidence(np.asarray(operator, dtype=np.float64) / floor, y, prior,
-                            subject.cell_volume, GCV_ALPHAS, EVIDENCE_SIGMA_GRID)
+                            subject.cell_volume, GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
     estimate = fit.estimate
     scores = {
         "log_evidence_per_image": fit.log_evidence,

@@ -38,6 +38,12 @@ GCV_ALPHAS = np.logspace(-12, 0, 49)
 GAUSSIAN_PRIOR_COMPONENTS = 100
 # Noise levels searched by the evidence, as multiples of the GCV-Tikhonov misfit.
 EVIDENCE_SIGMA_GRID = np.logspace(-2, 2, 17)
+# The same range, fine enough to compare evidences between operators. Near its maximum
+# the log evidence per image falls by about n (d ln sigma)^2 when sigma is off by
+# d ln sigma, n the number of pixels: on the coarse grid (steps of x1.78) that is up to
+# about 400 nats for the 4913 voxels of the 3D demo, more than the differences between
+# operators; steps of x1.029 keep it under 1 nat.
+EVIDENCE_COMPARISON_GRID = np.logspace(-2, 2, 321)
 
 
 @dataclass(frozen=True)

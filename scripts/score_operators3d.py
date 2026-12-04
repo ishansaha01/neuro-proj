@@ -10,7 +10,8 @@ the subject's own true (``op_skull_das``) and CT-predicted (``pred_skull_das``) 
 - against the data, twice: the noise-free images ``A X`` (`Subject.problem`) and the run's
   simulated noisy images (`recon.control3d.noisy_images`): the log marginal likelihood per
   image under the operator (`recon.volume_inverse.operator_evidence`, one gain from the data,
-  noise level by maximum evidence) and the Gaussian-prior MAP's reconstruction panel.
+  noise level by maximum evidence on `EVIDENCE_COMPARISON_GRID`) and the Gaussian-prior
+  MAP's reconstruction panel.
 Evidences are comparable only between operators scored in one run of this script (one
 machine: BLAS rounding moves them by about 1e-3 relative between machines).
 """
@@ -29,7 +30,7 @@ from neurosim.common.io import git_commit
 from neurosim.recon.control3d import load_subject, noisy_images
 from neurosim.recon.metrics import operator_agreement
 from neurosim.recon.volume_inverse import (
-    EVIDENCE_SIGMA_GRID,
+    EVIDENCE_COMPARISON_GRID,
     GAUSSIAN_PRIOR_COMPONENTS,
     GCV_ALPHAS,
     gaussian_prior,
@@ -63,7 +64,7 @@ def main(argv: list[str]) -> int:
         row: dict = {"operator": operator_agreement(truth, operator)}
         for kind, y in images.items():
             fit = operator_evidence(operator / floor, y, prior, subject.cell_volume,
-                                    GCV_ALPHAS, EVIDENCE_SIGMA_GRID)
+                                    GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
             row[kind] = {"log_evidence_per_image": fit.log_evidence, "sigma": fit.sigma,
                          "at_grid_edge": fit.at_grid_edge, "gain": fit.gain,
                          "map_panel": subject.panel(fit.estimate)}

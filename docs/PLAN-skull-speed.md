@@ -2,7 +2,7 @@
 
 Status: proposed, 3 Dec 2026. Follows ROADMAP D-033 and D-034 and the diagnosis in the change-log entry "Metric panel and diffusion by projection". Each step ends with a go/no-go gate, and the next step only starts if the gate passes.
 
-**Update, 3 Dec 2026: step 1 is done and its gate says stop CT-only work** (PSF correlation 0.47, below 0.6). Steps 2 to 4 are skipped; the next step is step 5. A first look at step 2, started before the step-1 result came in, agrees. Results in section 7.
+**Update, 3 Dec 2026: step 1 is done and its gate says stop CT-only work** (PSF correlation 0.47, below 0.6). Steps 2 to 4 are skipped; the next step is step 5. A first look at step 2, started before the step-1 result came in, agrees. Results in section 7. **Step 5 so far:** the operator needs `hidden_c` to about 1 mm, and the noisy ultrasound data rank skull maps correctly along a path to the truth, so a refinement guided by the data is worth building (section 7).
 
 ## 1. Where we are
 
@@ -219,9 +219,24 @@ Started before the step-1 result came in; scratch scripts, no operator rebuild. 
 - The CTs of seeds 1 to 7 come from the decoding-control runs (Adroit array 3504292, commit 4f9b6b9 with local changes). Their head and CT settings equal the demo config's, but seed 0 rescanned by today's code differs from that run's scan by 4.5 HU RMS, below the 23 HU photon noise in water. Seed 0 here uses the scan the exported operators were built from.
 - The ceiling depends on `porosity_r2 = 0.5` (decision 3 of section 5): a larger share of skull speed visible to X-rays would raise it.
 
-### Next
+### Step 5, experiment 1: how fine must a `hidden_c` estimate be? (3 Dec 2026)
 
-Step 5: estimate the speed map, `hidden_c` included, from the ultrasound data, starting from the CT's geometry. The decision is the user's (section 5); nothing is started.
+The `skull_das` operator rebuilt through the CT-visible speed plus a smoothed copy of the true `hidden_c` (Gaussian inside the skull, normalised convolution), subject 0; scratch script `outputs/diag/hidden_blur/hidden_blur.py` on Adroit, array job 3504934:
+
+| `hidden_c` given to the operator | PSF corr | Shape error | Gain (dB) | RMS of `hidden_c` left [m/s] |
+|---|---|---|---|---|
+| none (CT-visible, step 1) | 0.468 | 0.952 | −4.7 | 260 |
+| its mean over the skull only | 0.458 | 0.957 | −6.7 | 249 |
+| smoothed, σ = 5 mm | 0.553 | 0.913 | −5.9 | 182 |
+| smoothed, σ = 3 mm | 0.664 | 0.806 | −4.0 | 142 |
+| smoothed, σ = 2 mm | 0.790 | 0.620 | −2.4 | 106 |
+| smoothed, σ = 1 mm | 0.958 | 0.243 | −0.7 | 50 |
+| smoothed, σ = 0.5 mm | 0.994 | 0.080 | −0.2 | 23 |
+
+The σ = 1, 2 and 3 mm rows are reproduced exactly by `scripts/hidden_path3d.py` (experiment 2), which is the committed version of this rebuild.
+
+- **The mean offset is not the problem.** Restoring the −74 m/s skull mean changes nothing.
+- **The operator needs `hidden_c` to about 1 mm**, finer than its 3 mm correlation length. A fit of a few global parameters (the plan's first idea for step 5) cannot work; what has to be estimated is a field with hundreds of degrees of freedom under the probe.
 
 ### Step 5, experiment 2: can the data guide a refinement? (criterion fixed before the run, 3 Dec 2026)
 
@@ -233,3 +248,39 @@ Operators along a path from the CT-visible skull to the true one (`scripts/hidde
 3. it orders the smoothed maps as the operator does: 1 mm > 2 mm > 3 mm > CT-visible.
 
 If 1 fails between a = 0.5 and 1 on the noisy images, the noise hides the fine structure the operator needs (the blur experiment: about 1 mm), and refinement from these data is not worth building.
+
+**Result (3 Dec 2026): all three conditions hold. The data can guide a local refinement.** Subject 0; operators from Adroit array 3505007 (commit d858b32), scored on the Mac in one run (`outputs/hidden_path/seed0/scores.json`). Log evidence per image, maximised over the noise level:
+
+| Operator | PSF corr | Noise-free | Noisy | MAP R², noise-free | MAP R², noisy |
+|---|---|---|---|---|---|
+| CT formula (exported) | 0.404 | 4116 | 392 | 0.595 | 0.028 |
+| a = 0 (CT-visible) | 0.468 | 5136 | 592 | 0.415 | 0.011 |
+| a = 0.25 | 0.564 | 6233 | 738 | 0.432 | 0.010 |
+| a = 0.5 | 0.697 | 8440 | 939 | 0.464 | 0.009 |
+| a = 0.75 | 0.879 | 11415 | 1170 | 0.633 | 0.009 |
+| a = 0.9 | 0.975 | 13958 | 1297 | 0.831 | 0.008 |
+| **a = 1 (true)** | 1.000 | 25000 | **1351** | 1.000 | 0.007 |
+| a = 1.1 | 0.976 | 13100 | 1343 | 0.850 | 0.007 |
+| a = 1.25 | 0.883 | 9003 | 1220 | 0.696 | 0.006 |
+| σ = 1 mm | 0.958 | 12306 | 1261 | 0.701 | 0.008 |
+| σ = 2 mm | 0.790 | 8423 | 940 | 0.506 | 0.009 |
+| σ = 3 mm | 0.664 | 6346 | 716 | 0.457 | 0.009 |
+
+1. Monotone along a = 0 to 1 on the noisy images: 592, 738, 939, 1170, 1297, 1351. **Holds.**
+2. a = 1 beats a = 1.1 (by 7 per image, 870 over the 120 images) and a = 1.25. **Holds.**
+3. 1 mm > 2 mm > 3 mm > CT-visible: 1261 > 940 > 716 > 592. **Holds.**
+
+The noisy evidence tracks the PSF correlation closely, and its peak is at the truth. The noise-free evidence is far sharper (the truth explains noise-free data exactly), as expected.
+
+**A first scoring was wrong, and why.** The first run maximised the evidence over the coarse noise grid of `scripts/recon3d_control.py` (17 levels, steps of ×1.78). It gave a non-monotone noisy path (a = 0.75: 1079, a = 0.9: 1076, a = 1: 1023, a = 1.1: 1079), failing conditions 1 and 2. Missing the best noise level by half a step costs about n (Δ ln σ)² ≈ 4913 × 0.29² ≈ 400 per image, more than the differences between operators. The chosen levels jumped accordingly (0.135 to 0.233 between neighbouring operators). The evidence of the criterion is the maximum over the noise level, so the fix is to resolve that maximum: 321 levels over the same range (steps of ×1.029, under 1 per image), `recon.volume_inverse.EVIDENCE_COMPARISON_GRID`. The criterion is unchanged. The coarse-grid scores are kept in `scores_coarse.json`. The coarse grid stays as it was where it sets the reconstruction's noise level (`scripts/recon3d_control.py`), so the control's results do not change.
+
+**Caveats.**
+- One subject, one noise draw, and a one-dimensional path through the truth. It shows the evidence has the right slope near the truth along these directions, not that a search from the CT-visible map in hundreds of dimensions finds it.
+- The noise model of the evidence is Gaussian with one level for every voxel, while the noisy images carry speckle, whose variance grows with the signal. The model is misspecified, and still ranks the operators right here.
+- **With noise, the per-image MAP R² is about 0.01 for every operator, the true one included** (1.00 without noise). A better operator cannot show up in that score; its value has to be measured with scores that pool images (the decoding score of D-030, or reconstructions of the mean task change).
+
+### Next
+
+1. **A fast, differentiable operator.** A rebuild takes 2.4 min on the Mac (bank 69 s, almost all eikonal solving; operator assembly 76 s). Freezing the rays of the CT-visible medium makes travel times linear in the slowness (Fermat's principle: the first-order change of travel time is the slowness change integrated along the unperturbed ray), so a bank costs about 3 s once the CT-visible eikonal fields are stored (about 0.8 GB). Assembly then needs a GPU implementation with automatic differentiation. First check: how well the frozen-ray delays reproduce the true bank's delays (a threshold to be fixed before the check).
+2. **Refinement:** maximise the evidence over a `hidden_c` field on a 1 mm grid in the skull, from the CT-visible map, with the gradient of the surrogate; then the same with the learned prior (`recon.speed_prior`) as the prior term.
+3. **The oracle prior ensemble** (array 3504943, partly held) is now a lower priority: samples from the prior, weighted by the evidence, are the route the blur experiment makes unlikely. Its finished tasks will be rescored with the fine grid.

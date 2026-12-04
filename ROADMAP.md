@@ -270,6 +270,17 @@ All images of one sample share their noise draws (common random numbers): on the
 
 ## 3. Change log
 
+### 2026-12-03 — Skull-speed plan, step 5: the operator needs `hidden_c` to 1 mm, and the noisy data can find it locally
+- **What:**
+  - Experiment 1 (Adroit array 3504934; side session): the operator rebuilt with the true `hidden_c` smoothed by σ reaches PSF correlation 0.994, 0.958, 0.790, 0.664, 0.553 at σ = 0.5, 1, 2, 3, 5 mm; the skull mean of `hidden_c` alone gives 0.458 (CT-visible: 0.468). So step 5 must estimate a field at about 1 mm, not the few global constants the plan first proposed.
+  - Experiment 2 (`scripts/hidden_path3d.py`, Adroit array 3505007, commit d858b32; scored on the Mac): along a × the true `hidden_c`, the evidence of the noisy images rises monotonically from a = 0 to 1 (592 to 1351 per image), peaks at the truth (a = 1.1: 1343, a = 1.25: 1220) and orders the smoothed maps as the PSF correlation does. All three conditions fixed before the run hold (docs/PLAN-skull-speed.md, section 7): a refinement guided by the data is worth building.
+  - **A scoring error, found and fixed before concluding:** maximising the evidence over the 17-level noise grid of `scripts/recon3d_control.py` (steps of ×1.78) costs up to about 400 per image (n (Δ ln σ)² with n = 4913), more than the differences between operators, and made the noisy path non-monotone (conditions 1 and 2 failed). `recon.volume_inverse.EVIDENCE_COMPARISON_GRID` (321 levels, same range) resolves the maximum to under 1 per image and is used wherever evidences are compared (`scripts/score_operators3d.py`, `scripts/hidden_prior_ensemble3d.py`). The criterion is unchanged; both scorings are kept. The reconstruction control keeps its coarse grid, so its results do not change.
+  - With the run's noise, the per-image Gaussian MAP R² is about 0.01 for every operator, the true one included (1.00 noise-free): the noise-free control (D-033) hides how much the noise alone costs.
+  - Timing (Mac): one rebuild is a 69 s bank (almost all eikonal solving; tracing is 0.2 s per 83 elements) plus 76 s of operator assembly.
+- **Why:** to decide what step 5 has to estimate and whether the data can guide it.
+- **Evals:** none (diagnostics).
+- **Files:** `docs/PLAN-skull-speed.md`, `src/neurosim/recon/volume_inverse.py`, `scripts/score_operators3d.py`, `scripts/hidden_prior_ensemble3d.py`, `ROADMAP.md`.
+
 ### 2026-12-03 — Skull-speed plan, step 5 tooling: hidden-speed ensembles, evidence scoring, a conditional speed prior
 - **What:**
   - `scripts/hidden_prior_ensemble3d.py`: rebuilds the `skull_das` operator for exact prior draws of `hidden_c` given the true porosity (streams `("hidden_soundspeed", k)`, k ≥ 1), or for draws of a learned prior, and scores each against the truth and the data; an aggregate step adds the mean operator and the evidence-weighted MAP. The ceiling of "sample from a prior given the CT, weight by the data".
