@@ -312,8 +312,10 @@ As the criterion says, the surrogate needs its rays updated during the refinemen
 
 `hidden_c` replaced by exact draws from its prior given the true porosity (10 draws, tasks 3 to 12); scored on the noise-free images with the coarse grid, so differences under about 400 per image are not resolved. Every draw is unrelated to the true field (correlation −0.21 to 0.17; RMS error 303 to 399 m/s, against 260 m/s for `hidden_c` itself). Their evidence ranges from 1819 to 4357 per image, all below the CT-visible map alone (5008). Draws from the prior land too far from the truth for the evidence to pick a good one, which agrees with experiment 1: the field is needed at 1 mm, and an unconditional draw gets nothing at that scale right. Tasks 13 to 34 were cancelled. The finished tasks are being rescored on the fine grid (Adroit job 3505331).
 
+**Rays frozen halfway (a = 0.5), the same criteria, committed before the run (9bbadb0):** delays 41.6 ns RMS (limit 36: fails narrowly), operator PSF correlation **0.969** (limit 0.95: passes); 0.979 with the true amplitudes. Mean bias 20 ns, again positive. Halving the change cuts the delay error by 2.5 (105 → 42 ns). A pure second-order error, as Fermat's principle gives for small changes, would cut it by 4. Extrapolating with the measured exponent (1.3), a ray update every third of the way (Δa ≈ 0.33) meets both criteria, so about three ray updates would carry the refinement from the CT-visible skull to the true one. That holds for steps along the true direction; a refinement's steps follow the gradient and may need more.
+
 ### Next
 
-1. **How far do rays move per step?** Freeze the rays at a = 0.5 and compare with the true bank, with the same two criteria. If that passes, two or three ray updates are enough and the refinement costs a few minutes per subject; if not, the update has to be smaller or the eikonal faster.
+1. ~~How far do rays move per step?~~ Done above: about three ray updates.
 2. **A differentiable operator** around the current rays, as planned, with ray updates in an outer loop.
 3. **Refinement** of a `hidden_c` field on a 1 mm skull grid by maximising the evidence, then with the learned prior.
