@@ -2,7 +2,7 @@
 
 Status: proposed, 3 Dec 2026. Follows ROADMAP D-033 and D-034 and the diagnosis in the change-log entry "Metric panel and diffusion by projection". Each step ends with a go/no-go gate, and the next step only starts if the gate passes.
 
-**Update, 3 Dec 2026: step 1 is done and its gate says stop CT-only work** (PSF correlation 0.47, below 0.6). Steps 2 to 4 are skipped; the next step is step 5. A first look at step 2, started before the step-1 result came in, agrees. Results in section 7. **Step 5 so far:** the operator needs `hidden_c` to about 1 mm, and the noisy ultrasound data rank skull maps correctly along a path to the truth, so a refinement guided by the data is worth building (section 7).
+**Update, 3 Dec 2026: step 1 is done and its gate says stop CT-only work** (PSF correlation 0.47, below 0.6). Steps 2 to 4 are skipped; the next step is step 5. A first look at step 2, started before the step-1 result came in, agrees. Results in section 7. **Step 5 so far:** the operator needs `hidden_c` to about 1 mm, and the noisy ultrasound data rank skull maps correctly along a path to the truth, so a refinement guided by the data is worth building (section 7). Rays frozen at the CT-visible skull are not accurate enough (delay error 105 ns RMS, limit 36 ns), so the refinement has to update its rays as it goes; random prior draws of `hidden_c` do not help.
 
 ## 1. Where we are
 
@@ -292,3 +292,28 @@ Rays from the CT-visible medium's eikonal fields; along them, the slowness, abso
 2. **Operator:** PSF correlation of the frozen-ray operator with `op_skull_das` at least **0.95**, about the σ = 1 mm level the refinement targets (0.958).
 
 If both hold, frozen rays are a sound surrogate across the whole path. If 1 fails, the rays bend too much between the CT-visible and the true skull, and the surrogate needs its rays updated during the refinement.
+
+**Result (Mac, commit 0b4741a; scratch script, run once): both criteria fail.**
+
+| Bank or operator | Delay RMS vs true bank (amplitude-weighted) | PSF correlation with `op_skull_das` |
+|---|---|---|
+| CT-visible medium, its own rays | 327 ns | 0.468 |
+| Frozen rays: CT-visible rays, true medium along them | **105 ns** (limit 36) | **0.888** (limit 0.95) |
+| Frozen delays only, true bank's amplitude and absorption | 105 ns | 0.910 |
+
+- Freezing the rays removes two thirds of the delay error, but not enough. The largest single error is 1.18 µs, more than two periods.
+- The error is biased: frozen-ray times exceed the true times by 65 ns on average. Fermat's principle predicts the sign, because the true rays are the fastest paths through the true medium and any other path is slower. The spread around that bias is about 83 ns.
+- The delays carry most of the loss: with the true amplitudes and absorption the operator only rises from 0.888 to 0.910. The frozen amplitudes differ by 26 % RMS.
+- **Control:** the same construction with the CT-visible medium along the CT-visible rays reproduces the CT-visible bank to float32 rounding (largest delay difference 0.2 ps; amplitude and absorption 3e-8 relative). The failure is the bending of the rays, not the construction.
+
+As the criterion says, the surrogate needs its rays updated during the refinement. This is the usual scheme of travel-time tomography: linearise around the current rays, take a step, trace again. One update costs one eikonal set, 64 s on the Mac. Whether a few updates are enough depends on how far rays move per step, which is the next check.
+
+### Step 5: oracle prior ensemble (Adroit array 3504943, tasks 0 to 12)
+
+`hidden_c` replaced by exact draws from its prior given the true porosity (10 draws, tasks 3 to 12); scored on the noise-free images with the coarse grid, so differences under about 400 per image are not resolved. Every draw is unrelated to the true field (correlation −0.21 to 0.17; RMS error 303 to 399 m/s, against 260 m/s for `hidden_c` itself). Their evidence ranges from 1819 to 4357 per image, all below the CT-visible map alone (5008). Draws from the prior land too far from the truth for the evidence to pick a good one, which agrees with experiment 1: the field is needed at 1 mm, and an unconditional draw gets nothing at that scale right. Tasks 13 to 34 were cancelled. The finished tasks are being rescored on the fine grid (Adroit job 3505331).
+
+### Next
+
+1. **How far do rays move per step?** Freeze the rays at a = 0.5 and compare with the true bank, with the same two criteria. If that passes, two or three ray updates are enough and the refinement costs a few minutes per subject; if not, the update has to be smaller or the eikonal faster.
+2. **A differentiable operator** around the current rays, as planned, with ray updates in an outer loop.
+3. **Refinement** of a `hidden_c` field on a 1 mm skull grid by maximising the evidence, then with the learned prior.

@@ -270,6 +270,14 @@ All images of one sample share their noise draws (common random numbers): on the
 
 ## 3. Change log
 
+### 2026-12-03 — Skull-speed plan, step 5: frozen rays are not accurate enough; prior draws do not help
+- **What:**
+  - Experiment 3 (scratch script on the Mac, commit 0b4741a, criterion fixed in that commit): rays traced through the CT-visible medium, with the true medium integrated along them, give delays 105 ns RMS from the true bank (limit 36 ns; the CT-visible medium's own rays: 327 ns) and an operator with PSF correlation 0.888 (limit 0.95). Both fail. The frozen times are 65 ns too long on average, the sign Fermat's principle predicts. A control (CT-visible medium along CT-visible rays) reproduces the CT-visible bank to float32 rounding, so the failure is ray bending, not the construction. The refinement needs ray updates in an outer loop.
+  - Oracle prior ensemble (Adroit array 3504943, tasks 0 to 12): ten exact prior draws of `hidden_c` are unrelated to the true field (correlation −0.21 to 0.17) and all have lower evidence than the CT-visible map (1819 to 4357 per image against 5008, noise-free, coarse grid). Tasks 13 to 34 cancelled; rescoring on the fine grid is Adroit job 3505331.
+- **Why:** to decide whether a frozen-ray surrogate can carry the step-5 refinement, and whether sampling the prior can stand in for it.
+- **Evals:** none (diagnostics).
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-03 — Skull-speed plan, step 5: the operator needs `hidden_c` to 1 mm, and the noisy data can find it locally
 - **What:**
   - Experiment 1 (Adroit array 3504934; side session): the operator rebuilt with the true `hidden_c` smoothed by σ reaches PSF correlation 0.994, 0.958, 0.790, 0.664, 0.553 at σ = 0.5, 1, 2, 3, 5 mm; the skull mean of `hidden_c` alone gives 0.458 (CT-visible: 0.468). So step 5 must estimate a field at about 1 mm, not the few global constants the plan first proposed.
