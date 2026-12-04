@@ -35,7 +35,7 @@ from neurosim.recon.volume_metrics import (
     volume_run_metrics,
 )
 
-_METRICS = ("response_r2", "reconstruction_r2", "map_correlation", "rank_correlation",
+_METRICS = ("response_r2", "response_r2_filtered", "reconstruction_r2", "map_correlation", "rank_correlation",
             "half_max_dice", "peak_error_mm", "decoding_accuracy", "cbv_correlation")
 
 

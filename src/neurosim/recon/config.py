@@ -326,6 +326,13 @@ class MetricsConfig:
         "components explaining 95 % of the variance; a fixed number is used here because "
         "a scene has only a few tens of trials); assumed, to verify.",
     )
+    n_taps: int = field(
+        5,
+        ge=1,
+        doc="Images the filtered response decoder looks back over "
+        "(`recon.metrics.filtered_response_r2`, ROADMAP D-037): 5 s at one image per second, "
+        "the span of the trailing average of D-035; assumed.",
+    )
     t_threshold: float = field(
         3.0,
         doc="Welch t statistic above which a pixel counts as activated (about p < 0.003 one-"

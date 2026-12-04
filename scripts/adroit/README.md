@@ -69,6 +69,10 @@ for name in demo ct_delays 1mhz fine_ct; do
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged --lab configs/lab_averaged.yaml
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_control --control
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_control --lab configs/lab_averaged.yaml --control
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_long --lab configs/lab_long_acquisition.yaml
+  if [ $name = 1mhz ]; then  # 12 dB less blood echo at 1 MHz, which the simulator does not model (ROADMAP D-037)
+    sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_minus12db --lab configs/lab_averaged_minus12db.yaml
+  fi
 done
 
 # Noise-free reconstruction methods and the CT-predicted operator's mismatch, subject 0,
@@ -78,4 +82,4 @@ for name in demo ct_delays; do
 done
 ```
 
-Each run directory then holds `decoding.json`, `decoding_averaged.json`, `decoding_control.json` and `decoding_averaged_control.json`; each job's printed table is in its `slurm-neurosim-decode-<id>.out`, and the reconstruction tables in `slurm-neurosim-recon3d-control-<id>_0.out`. If the demo's 8 subjects were already run into another directory (for example `outputs/sim3d_seeds`), drop `demo` from the first loop.
+Each run directory then holds `decoding.json`, `decoding_averaged.json`, `decoding_control.json`, `decoding_averaged_control.json` and `decoding_long.json` (the long acquisition with the images kept apart, for the filtered decoder of D-037; the 1 MHz directory also `decoding_averaged_minus12db.json`). The decoding jobs take minutes and only read the runs, so they can be submitted again after a code change without simulating again; each job's printed table is in its `slurm-neurosim-decode-<id>.out`, and the reconstruction tables in `slurm-neurosim-recon3d-control-<id>_0.out`. If the demo's 8 subjects were already run into another directory (for example `outputs/sim3d_seeds`), drop `demo` from the first loop.

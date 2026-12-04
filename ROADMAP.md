@@ -291,9 +291,72 @@ For 1, `scripts/adroit/recon3d_control.slurm` exports a subject's operators and 
 
 **Predictions, written before any full-size run:** (1) delays only: the operator's relative error falls below 0.96 on subject 0 for both through-the-skull series, and the noise-free reconstruction R^2 of the CT-corrected series as beamformed is not lower than the demo's 0.447; no prediction on how much. (2) 1 MHz: with noise, the decoding R^2 of the uncorrected series rises (less skull loss, half the phase error); in the noise-free control the reconstruction R^2 of the no-skull reference falls (wider blur) while that of the uncorrected series rises. (3) 0.5 mm: the gap in map correlation between the CT-corrected and the ideally corrected series is smaller than in the demo, on average over subjects.
 
+**D-037 — A decoder that keeps the last images apart; and 12 dB less blood echo for 1 MHz runs at scoring time.** *Proposed 4 Dec (written by Claude at the user's request).*
+1. **Filtered decoder.** Averaging the last 5 images before decoding caps the score below 1 even without noise (0.876 on this task design, change log 4 Dec), because the average follows the response of the last 5 s. `recon.metrics.filtered_response_r2` keeps the images apart: a spatial readout fitted on trailing means of the training images, then a least-squares filter over the readouts of the last `MetricsConfig.n_taps = 5` images. Every table of `scripts/decode_sim3d.py` now reports it as `response_r2_filtered` beside `response_r2`; `configs/lab_long_acquisition.yaml` is the preset of D-035 without its averaging, so the two decoders can be compared on the same acquisition. On three reduced runs it reaches 1.000 without noise and equals the averaged decoder to within 0.04 with noise (change log): there, noise limits decoding and the cap does not bind. It is kept as a second score because on the full-size demo subject the averaged decoder was already at 0.81 to 0.91, near the cap. **Prediction, written before any full-size run:** over the 8 subjects `response_r2_filtered` under the long acquisition is within 0.05 of `response_r2` under the averaged preset for the two through-the-skull series, and higher for the no-skull reference if that one is above 0.8.
+2. **Blood echo at 1 MHz.** The simulator sets the electronic noise against the blood echo at the operating frequency (`fus.noise`), so a run at another frequency gets the same blood echo: it does not model that blood backscatter rises as the fourth power of frequency (Rayleigh scattering by cells far smaller than the wavelength; measured at 5 to 15 MHz by Shung, Sigelmann and Reid, "Scattering of Ultrasound by Blood", IEEE Trans. Biomed. Eng., year and pages to verify). Halving the frequency is 12 dB less backscattered power. Until the model has it, a 1 MHz run is scored with `configs/lab_averaged_minus12db.yaml` (`snr_offset_db: -12`) beside the uncorrected presets. This assumes the same transmit pressure and electronics at both frequencies, and it does not touch the second frequency effect the model *does* have: blood decorrelates half as fast at 1 MHz, so an image holds about half as many independent speckle looks.
+
 ---
 
 ## 3. Change log
+
+### 2026-12-04 — Exploration: 1 MHz against 2 MHz on three 2D demo scenes
+- **What:** the 2D counterpart of test 2 of D-036, run where a scene takes 2 to 4 minutes on one core. `configs/run_demo.yaml` at 2 MHz (128 elements) and at 1 MHz with 64 elements (the same 49 mm aperture at half-wavelength pitch), seeds 0, 1, 2; and the 1 MHz runs again with `electronic_snr_db` 8 instead of 20 (the 12 dB of D-037). Configs, scoring scripts and outputs are not in the repository (handed to the user, `in-progress/`). **No repository code changed.** Three scenes and one noise draw each: an orientation, not a result.
+- **Quantities that do not depend on the noise draw** (seeds 0, 1, 2; 2 MHz → 1 MHz):
+  - CT travel-time error: 191, 293, 143 ns → 193, 302, 145 ns, that is 0.38, 0.59, 0.29 → 0.19, 0.30, 0.14 periods (focusing error 0.28, 0.49, 0.23 → 0.15, 0.26, 0.12). Halved in periods as expected, and still two to four times the lambda/14 budget (0.07).
+  - Loss of blood signal through the skull, uncorrected beamformer: 33.3, 37.3, 34.0 dB → 22.1, 25.1, 22.4 dB. About 11 to 12 dB less at 1 MHz, which is the size of the blood-echo loss the simulator does not model (D-037): on these scenes the two roughly cancel.
+  - Correlation of the expected resting image with the true CBV map, inside the brain:
+
+    | beamformer | 2 MHz | 1 MHz |
+    |---|---|---|
+    | uncorrected | 0.09, 0.14, 0.03 | 0.12, 0.18, 0.01 |
+    | CT delays only | 0.69, 0.27, 0.60 | 0.58, 0.38, 0.56 |
+    | true delays only | 0.85, 0.60, 0.75 | 0.79, 0.63, 0.71 |
+    | true delays and amplitudes | 0.89, 0.85, 0.90 | 0.86, 0.82, 0.87 |
+    | no skull | 0.95, 0.90, 0.90 | 0.93, 0.90, 0.90 |
+
+    With CT delays the mean is 0.52 at 2 MHz and 0.51 at 1 MHz: the scene with the largest timing error gains (0.27 → 0.38), the other two lose, as the well-corrected rows do, to the wider resolution cell. (The uncorrected row is measured images minus the floor; the two delays-only rows are expected images from `power_doppler_operator` with a delay-only model bank, which the run bundles do not hold as series.)
+- **Decoding** (response R^2 with the filtered decoder of D-037 on the acquisition as run, one noise draw): uncorrected 0.31, 0.46, 0.64 → 0.45, 0.26, 0.49; ideal correction 0.66, 0.14, 0.62 → 0.62, 0.62, 0.45; no skull 0.47, 0.52, 0.52 → 0.22, 0.64, 0.71. The scatter between scenes and draws (0.2 and more) is larger than any difference between the frequencies. With 12 dB less signal-to-noise the 1 MHz scores change by at most 0.07: at this acquisition speckle limits decoding, not electronic noise.
+- **Reading:** no sign on these scenes that 1 MHz helps. The phase error halves, but it was not the only thing in the way, the resolution loss costs about as much where the correction is good, and the gain in skull loss is spent on weaker blood scattering. This goes against the first half of prediction (2) of D-036 (decoding of the uncorrected series rising at 1 MHz); that prediction stands as written and the 3D runs test it on 8 subjects.
+- **Not covered:** the calibrated CT model (residual 71 to 115 ns, where 1 MHz would reach the budget) was not run at 1 MHz; nor more than three scenes.
+- **Evals:** none. **Files:** `ROADMAP.md` only.
+
+### 2026-12-04 — A filtered decoder beside the averaged one; presets for it and for 1 MHz (D-037)
+- **What:**
+  - `recon.metrics.filtered_response_r2` and `MetricsConfig.n_taps` (5); `volume_run_metrics` reports `response_r2_filtered` for every series and `scripts/decode_sim3d.py` prints it.
+  - `data.noise_lab.trailing_mean`: the lab's trailing average as one function, used by the lab and by the decoder's spatial stage (one implementation).
+  - Presets `configs/lab_long_acquisition.yaml` (D-035's acquisition, images kept apart) and `configs/lab_averaged_minus12db.yaml` (D-035's preset with 12 dB less signal-to-noise, for 1 MHz runs).
+  - `scripts/adroit/README.md`: the Della loop submits the two new tables.
+- **Why:** the 0.876 cap found earlier today; and the 1 MHz test of D-036 would otherwise be read about 12 dB too favourably.
+- **Tried first, outside the repository** (`lag_decoders.py`, handed to the user): on three reduced runs with the long acquisition and 6 noise draws each, six decoders over lagged principal components of single images (2, 3 or 5 components, basis from single images or from trailing means) scored 0.1 to 0.6 against 0.55 to 0.76 for the averaged decoder: too many coefficients for 96 training images. The two-stage decoder that was kept scored within 0.04 of the averaged one on every series and run.
+- **Results (reduced runs only, not results of the project):** `decode_sim3d.py` on the three reduced runs, mean over runs, uncorrected / CT-corrected / ideal / no skull. Long acquisition, filtered decoder: 0.54 / 0.70 / 0.65 / 0.79. Averaged preset, decoder of the averaged images: 0.55 / 0.72 / 0.66 / 0.80. Without noise the filtered decoder gives 1.000 for every series. So on these runs the two are the same to within their scatter, as the prediction of D-037 says they should be when the cap does not bind.
+- **Evals:** none (a decoder is not a physics claim). Unit tests, `test_volume_metrics.py`: without noise the filtered decoder scores above 0.999 where the decoder of 5-image means scores below 0.9; with noise it scores at least 0.2 above the single-image decoder (0.30 to 0.59 over seeds 0 to 7). `test_noise_lab.py`: the trailing mean. `test_configs.py`: each new preset is the averaged one with its one change.
+- **Files:** `src/neurosim/recon/{metrics.py,config.py,volume_metrics.py}`, `src/neurosim/data/noise_lab.py`, `scripts/decode_sim3d.py`, `scripts/adroit/README.md`, `configs/{lab_long_acquisition.yaml,lab_averaged_minus12db.yaml}`, `tests/unit/recon/test_volume_metrics.py`, `tests/unit/data/{test_noise_lab.py,test_configs.py}`, `ROADMAP.md`.
+
+### 2026-12-04 — Exploration: on the E-RECON-014 scenes the true skull is not a maximum of the focus criterion
+- **What:** a follow-up to the entry below, again in scratch scripts that import the eval's scenes and settings and change no repository code (`identifiability_014.py`, with its output and a summary table, handed to the user in `explore-calibration/`). The question was the untested reading of that entry: is the criterion only blind to errors that move the focus without blurring it?
+- **Runs**, per scene (seeds 3 to 7) and criterion (brightness; coherence factor over 8 receive sub-apertures): `free`, all parameters from the nominal member (the eval; brightness reproduces its 81.2 to 177.0 ns on seed 3); `lateral_only`, the three HU-map constants held at their **true** values and the lateral modes started at 0; `constants_only`, the lateral modes held at their true values and the constants started at nominal; `from_truth`, all parameters free, started **at the true member**.
+- **Error gauges**, amplitude-weighted over elements per field point: the eval's `common`; and the residual after removing a delay, a slope and a curvature across the aperture per field point (piston, tilt, defocus: what moves a focus without blurring it).
+- **Results** (travel-time error start to end, ns, gauge `common`; in brackets the residual after piston, tilt and defocus; seeds 3, 4, 5, 6, 7):
+
+  | criterion, run | 3 | 4 | 5 | 6 | 7 |
+  |---|---|---|---|---|---|
+  | brightness, free | 81→177 (34→20) | 97→263 (22→28) | 92→499 (20→40) | 100→115 (51→31) | 71→373 (24→41) |
+  | brightness, lateral only | 79→135 (35→20) | 71→224 (22→27) | 76→496 (19→39) | 83→182 (51→48) | 57→371 (19→41) |
+  | brightness, constants only | 17→99 (1→3) | 65→115 (4→3) | 56→89 (4→2) | 55→6 (3→1) | 36→22 (7→0) |
+  | brightness, from truth | 0→176 (0→19) | 0→254 (0→28) | 0→441 (0→39) | 0→114 (0→31) | 0→434 (0→39) |
+  | coherence, free | 81→153 (34→18) | 97→277 (22→22) | 92→201 (20→37) | 100→84 (51→22) | 71→237 (24→30) |
+  | coherence, lateral only | 79→52 (35→13) | 71→207 (22→25) | 76→191 (19→34) | 83→50 (51→14) | 57→220 (19→28) |
+  | coherence, constants only | 17→101 (1→3) | 65→169 (4→8) | 56→76 (4→5) | 55→29 (3→5) | 36→38 (7→2) |
+  | coherence, from truth | 0→153 (0→18) | 0→268 (0→22) | 0→204 (0→36) | 0→86 (0→25) | 0→341 (0→40) |
+
+- **Reading:**
+  - Started at the true member, the optimiser leaves it in all 5 scenes with both criteria, by 86 to 441 ns, while the criterion rises. On these scenes the true skull is not a stationary point of either criterion, so no amount of optimisation care would make the calibration identify it.
+  - In every free run the constant `c_water` ends at the top of its prior range (1540 m/s), whatever its true value (1483 to 1540). In seed 6, where the true value is at that bound, the free coherence run is the one free run that reduces the error.
+  - With the constants held at truth, the coherence criterion calibrates the lateral modes in 2 of 5 scenes (79→52 and 83→50 ns, every gauge improving) and fails in 3; brightness fails in all 5.
+  - The reading of the entry below is at best part of it. The residual that actually blurs improves under free coherence calibration in 2 of 5 scenes, is unchanged in 1 and grows in 2; under free brightness calibration it improves in 2 and grows in 3.
+- **Not known:** why the criterion rises away from the truth. A candidate, **not tested**: every pixel's score is taken at a fixed pixel label, and a model with another bulk speed images another place under that label; true sensitivity varies by one to two decades over these scenes, so the score follows where the pixel looks more than how well it focuses. A test: score each model on the blood its own geometry maps to the pixel (for example on a scene with uniform blood and uniform transmission, where only focus can change the score).
+- **Scope, as below:** these are the small eval scenes. On the 8 demo scenes the brightness calibration reduced the error in 8 of 8 (D-023); neither the coherence criterion nor a start at the truth has been tried there.
+- **Evals:** none changed. **Files:** `ROADMAP.md` only.
 
 ### 2026-12-04 — Exploration: a coherence criterion does not make E-RECON-013 or E-RECON-014 pass
 - **What:** open item 2 proposed replacing the calibration's brightness criterion by a normalised coherence and re-running the two failing evals. Before changing `recon.focus`, the swap was tried in scratch scripts that import the evals' own scenes, members, perturbations, stages and metrics and replace only the pixel score. **No repository code changed.** The scripts and their JSON outputs are not in the repository; they were handed to the user (`explore-calibration/`), and import the eval files, so they follow any change to those.

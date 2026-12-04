@@ -11,6 +11,7 @@ import numpy as np
 from scipy.stats import rankdata
 from scipy.stats import t as student_t
 
+from neurosim.data.noise_lab import trailing_mean
 from neurosim.fus.pulse import pulse_spectrum
 from neurosim.fus.types import GreensBank
 from neurosim.recon.gauge import remove_gauge
@@ -144,6 +145,50 @@ def response_r2(
     """
     predicted = response_predictions(images, response, folds, n_components)
     return _r_squared(np.asarray(response, dtype=np.float64), predicted)
+
+
+def filtered_response_r2(
+    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int, n_taps: int
+) -> float:
+    """Cross-validated R^2 of decoding the current response from the last `n_taps` images,
+    without the lag of a trailing average (ROADMAP D-037).
+
+    A trailing average of images follows the average of the response over its window, so a
+    decoder of the current response from it is capped below 1 even without noise (0.876 for
+    5 images on the block design, change log 4 Dec). Here the images are kept apart and the
+    decoder has two linear stages, fitted on the training images of each fold:
+
+    1. a spatial readout: the principal components and least-squares line of `response_r2`,
+       fitted on the *trailing means* of the training images (their speckle is averaged
+       down, so the pattern is found as well as the averaged decoder finds it), then applied
+       to every single image, which gives one number per image;
+    2. a temporal filter: a least-squares line from the readouts of the current image and
+       the `n_taps - 1` before it (the first image repeated before the start) to the
+       current response.
+
+    With no noise stage 2 puts all its weight on the current image and the score is 1; with
+    much noise it approaches equal weights, the trailing average. Only images up to the
+    current one enter a prediction. As for the trailing average, the earlier images of a
+    held-out image may be training images: their pixels are inputs, never their responses.
+
+    images: one image per trial **in time order**, shape (n, ...); response, folds: as in
+    `response_r2`; n_taps: images the filter spans (1 = `response_r2`).
+    """
+    features = np.asarray(images, dtype=np.float64).reshape(len(images), -1)
+    response = np.asarray(response, dtype=np.float64)
+    averaged = trailing_mean(features, n_taps)
+    lags = np.maximum(np.arange(len(features))[:, None] - np.arange(n_taps)[None, :], 0)
+    predicted = np.empty_like(response)
+    for fold in np.unique(folds):
+        held_out = folds == fold
+        scores, single_scores = _pca_scores(averaged[~held_out], features, n_components)
+        design = np.column_stack((scores, np.ones(scores.shape[0])))
+        readout_weights, *_ = np.linalg.lstsq(design, response[~held_out], rcond=None)
+        readout = single_scores @ readout_weights[:-1] + readout_weights[-1]
+        taps = np.column_stack((readout[lags], np.ones(len(readout))))
+        filter_weights, *_ = np.linalg.lstsq(taps[~held_out], response[~held_out], rcond=None)
+        predicted[held_out] = taps[held_out] @ filter_weights
+    return _r_squared(response, predicted)
 
 
 def reconstruction_outputs(

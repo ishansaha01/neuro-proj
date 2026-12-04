@@ -227,3 +227,30 @@ def test_scores_use_the_truth_of_the_draw_when_the_lab_changes_the_response():
     assert scores[TRUTH]["response_r2"] > 0.99
     against_the_run = volume_run_metrics(arrays, 0, cfg, SPACING, {**series, TRUTH: arrays["cbv"]})
     assert against_the_run[CLEAN_DAS]["response_r2"] < 0.99
+
+
+# ---- The filtered decoder: the last images kept apart (ROADMAP D-037) ----------------------
+
+LONG_ACQUISITION = replace(AVERAGED, averaging=1)
+
+
+def test_filtered_decoder_has_no_lag_where_averaging_the_images_has():
+    # Without noise an image is the response exactly, so a decoder of single images is
+    # perfect. A decoder of 5-image trailing means cannot be: the mean follows the response
+    # of the last 5 s (0.846 to 0.850 here). The filtered decoder looks back over the same
+    # 5 images and loses nothing.
+    for seed in (0, 1, 2):
+        arrays = _lab_arrays(seed)
+        averaged = _lab_scores(arrays, replace(AVERAGED, measurement_noise=False), seed)
+        apart = _lab_scores(arrays, replace(LONG_ACQUISITION, measurement_noise=False), seed)
+        assert averaged[CLEAN_DAS]["response_r2"] < 0.9
+        assert apart[CLEAN_DAS]["response_r2_filtered"] > 0.999
+
+
+def test_filtered_decoder_uses_the_earlier_images_under_noise():
+    # With noise one image decodes nothing here and five do: over seeds 0 to 7 the filtered
+    # decoder scores 0.30 to 0.59 above the single-image decoder (and within 0.04 of the
+    # decoder of averaged images, which is the same information); the bar is 0.2.
+    for seed in (0, 1, 2):
+        scores = _lab_scores(_lab_arrays(seed), LONG_ACQUISITION, seed)[CLEAN_DAS]
+        assert scores["response_r2_filtered"] > scores["response_r2"] + 0.2

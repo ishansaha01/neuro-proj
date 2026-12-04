@@ -7,6 +7,9 @@ For every series of a 3D run (`data.volume`: the four beamformer keys of
 - `response_r2`: the continuous decoding score. A linear decoder predicts the brain's true
   response strength (the fractional CBV change a(t) of the activated patch) from single
   images; cross-validated R^2 (`recon.metrics.response_r2`). The BCI score.
+- `response_r2_filtered`: the same from the last few images kept apart, a spatial readout
+  followed by a short filter in time (`recon.metrics.filtered_response_r2`, ROADMAP D-037):
+  the temporal averaging a causal decoder may do, without the lag of averaging the images.
 - `reconstruction_r2`: the image score. How much of the true change-from-rest pattern each
   image explains, with a gain and offset fitted on training images
   (`recon.metrics.reconstruction_r2`).
@@ -59,6 +62,7 @@ from neurosim.recon.metrics import (
     activation_dice,
     cbv_correlation,
     decoding_accuracy,
+    filtered_response_r2,
     reconstruction_panel,
     response_r2,
     stratified_folds,
@@ -154,6 +158,9 @@ def volume_run_metrics(
         panel = reconstruction_panel(images, truth, labels, mask, folds, spacing)
         results[name] = {
             "response_r2": response_r2(images, response, folds, cfg.n_components),
+            "response_r2_filtered": filtered_response_r2(
+                images, response, folds, cfg.n_components, cfg.n_taps
+            ),
             "reconstruction_r2": panel.pop("r2"),
             **panel,
             "decoding_accuracy": decoding_accuracy(images, labels, folds, cfg.n_components),

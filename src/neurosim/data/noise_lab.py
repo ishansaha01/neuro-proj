@@ -168,6 +168,22 @@ def _ensemble_average(rate: float, duration: float) -> float:
     return math.sin(x) / x if x > 0.0 else 1.0
 
 
+def trailing_mean(values: np.ndarray, width: int) -> np.ndarray:
+    """Mean of each row of a time series with the `width - 1` rows before it (fewer at the
+    start, where there are not that many): what a causal observer has at each time.
+
+    values: (n, ...), rows in time order; returns the same shape, float64.
+    """
+    values = np.asarray(values, dtype=np.float64)
+    if width == 1:
+        return values
+    n = values.shape[0]
+    cumulative = np.cumsum(np.concatenate([np.zeros_like(values[:1]), values]), axis=0)
+    starts = np.maximum(np.arange(n) - width + 1, 0)
+    count = (np.arange(n) + 1 - starts).reshape(n, *([1] * (values.ndim - 1)))
+    return (cumulative[np.arange(n) + 1] - cumulative[starts]) / count
+
+
 def lab_draw(
     truth_blood: dict[str, np.ndarray],
     bases: dict[str, dict[str, np.ndarray]],
@@ -252,14 +268,7 @@ def lab_draw(
         else:
             images = expected + floor  # the expected power Doppler image, E[PD] = b + f
         blood_to_noise = (images - floor) / floor
-        if params.averaging > 1:
-            padded = np.vstack([np.zeros_like(blood_to_noise[:1]), blood_to_noise])
-            cumulative = np.cumsum(padded, axis=0)
-            starts = np.maximum(np.arange(n) - params.averaging + 1, 0)
-            blood_to_noise = (cumulative[np.arange(n) + 1] - cumulative[starts]) / (
-                np.arange(n) + 1 - starts
-            )[:, None]
-        series[key] = blood_to_noise
+        series[key] = trailing_mean(blood_to_noise, params.averaging)
     return LabRun(truth=truth, response=response, series=series)
 
 
@@ -271,4 +280,5 @@ __all__ = [
     "lab_draw",
     "sensor_bases",
     "spontaneous_patterns",
+    "trailing_mean",
 ]

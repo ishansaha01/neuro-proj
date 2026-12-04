@@ -132,3 +132,11 @@ def test_fine_ct_config_is_the_demo_on_a_half_millimetre_box_head():
     assert fine.head.grid.spacing == 0.5e-3 and fine.head.grid.region == "box"
     assert replace(fine, head=demo.head) == demo
     assert replace(fine.head, grid=demo.head.grid) == demo.head
+
+
+def test_other_lab_presets_are_the_averaged_one_with_their_one_change():
+    averaged = from_dict(LabParams, load_yaml(CONFIG_DIR / "lab_averaged.yaml"))
+    apart = from_dict(LabParams, load_yaml(CONFIG_DIR / "lab_long_acquisition.yaml"))
+    dimmer = from_dict(LabParams, load_yaml(CONFIG_DIR / "lab_averaged_minus12db.yaml"))
+    assert apart == replace(averaged, averaging=1)
+    assert dimmer == replace(averaged, snr_offset_db=-12.0)

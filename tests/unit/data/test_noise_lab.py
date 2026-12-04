@@ -16,6 +16,7 @@ from neurosim.data.noise_lab import (
     lab_draw,
     sensor_bases,
     spontaneous_patterns,
+    trailing_mean,
 )
 
 SHAPE = (4, 4, 3)
@@ -131,3 +132,12 @@ def test_without_measurement_noise_a_linear_decoder_recovers_the_response():
     assert response_r2(run.series["key"], run.response, folds, n_components=5) > 0.99
     noisy = _draw(LabParams())
     assert not np.allclose(noisy.series["key"], run.series["key"])
+
+
+def test_trailing_mean_averages_what_has_been_seen_so_far():
+    values = np.arange(12.0).reshape(6, 2) ** 2
+    averaged = trailing_mean(values, 3)
+    np.testing.assert_allclose(averaged[0], values[0])
+    np.testing.assert_allclose(averaged[1], values[:2].mean(axis=0))
+    np.testing.assert_allclose(averaged[5], values[3:6].mean(axis=0))
+    np.testing.assert_array_equal(trailing_mean(values, 1), values)

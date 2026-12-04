@@ -1,0 +1,14 @@
+# configs/lab_averaged.yaml with 12 dB less electronic signal-to-noise ratio (ROADMAP D-037),
+# for runs at 1 MHz (configs/sim3d_1mhz.yaml). The simulator sets the noise against the
+# blood echo at the operating frequency, so it gives a 1 MHz run the same blood echo as a
+# 2 MHz run. Blood cells are far smaller than the wavelength, so their backscatter rises as
+# the fourth power of frequency (Rayleigh scattering): half the frequency is 1/16 of the
+# backscattered power, 12.04 dB. The fourth power was measured for red-cell suspensions at 5 to
+# 15 MHz (Shung, Sigelmann and Reid, "Scattering of Ultrasound by Blood", IEEE Trans. Biomed.
+# Eng.; year and pages to verify) and is used here below that range, where the cells are
+# smaller still against the wavelength. -12 dB also assumes the same transmit pressure and
+# electronics at both frequencies; assumed, to verify.
+ensemble_duration_scale: 2.5
+frame_rate_scale: 5.0
+averaging: 5
+snr_offset_db: -12.0
