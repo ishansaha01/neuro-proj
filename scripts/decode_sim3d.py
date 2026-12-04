@@ -2,9 +2,16 @@
 
 Usage: ``python scripts/decode_sim3d.py --runs outputs/sim3d_seeds/*/run3d.h5
 --out outputs/sim3d_seeds/decoding.json``. Each run is scored by
-`neurosim.recon.volume_metrics.volume_run_metrics` (the 2D experiment's metrics, on volumes);
-the JSON holds every run's values and their mean and standard deviation over runs, with the
-provenance of each run.
+`neurosim.recon.volume_metrics.volume_run_metrics` (the 2D experiment's metrics and the
+reconstruction panel, on volumes); the JSON holds every run's values and their mean and
+standard deviation over runs, with the provenance of each run.
+
+``--lab configs/lab_averaged.yaml`` scores the same runs under other measurement settings
+(`neurosim.data.noise_lab.LabParams`: acquisition time per image, frame rate, a trailing
+average over images, ...): every series is drawn again from the run's basis images, with
+noise from the run's seed stream ``("noise_lab", 0)``, and no sound is simulated again
+(ROADMAP D-031, D-035). ``--control`` switches the measurement noise off (the positive
+control of ROADMAP D-032), alone or on top of ``--lab``.
 """
 
 from __future__ import annotations
@@ -12,21 +19,24 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
-from neurosim.common.config import from_dict, parse_yaml
+from neurosim.common.config import from_dict, load_yaml, parse_yaml, to_dict
 from neurosim.common.io import git_commit, load_bundle
+from neurosim.common.seeding import SeedTree
+from neurosim.data.noise_lab import LabParams
 from neurosim.data.volume import VolumeRunConfig
 from neurosim.recon.config import MetricsConfig
 from neurosim.recon.volume_metrics import (
     SERIES,
-    control_series,
+    lab_series,
     summarise,
     volume_run_metrics,
 )
 
-_METRICS = ("response_r2", "reconstruction_r2", "decoding_accuracy",
-            "matched_filter_accuracy", "activation_cnr", "cbv_correlation")
+_METRICS = ("response_r2", "reconstruction_r2", "map_correlation", "rank_correlation",
+            "half_max_dice", "peak_error_mm", "decoding_accuracy", "cbv_correlation")
 
 
 def main(argv: list[str]) -> int:
@@ -35,34 +45,52 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--runs", nargs="+", required=True, help="run3d.h5 bundles")
     parser.add_argument("--out", required=True, help="output JSON")
     parser.add_argument(
+        "--lab",
+        help="YAML of noise-lab settings (LabParams fields): score every series drawn again "
+        "under them (needs runs saved with the lab bases)",
+    )
+    parser.add_argument(
         "--control", action="store_true",
-        help="score the positive control instead: every series without measurement noise "
+        help="score the positive control: every series without measurement noise "
         "(needs runs saved with the lab bases)",
     )
     args = parser.parse_args(argv)
 
     cfg = MetricsConfig()
+    params = None
+    if args.lab or args.control:
+        params = from_dict(LabParams, load_yaml(args.lab)) if args.lab else LabParams()
+        if args.control:
+            params = replace(params, measurement_noise=False)
     per_run, provenance = [], []
     for path in args.runs:
         arrays, attrs = load_bundle(path)
         seed = int(attrs["root_seed"])
-        series = None
-        if args.control:
-            run_cfg = from_dict(VolumeRunConfig, parse_yaml(attrs["config_yaml"], path))
-            series = control_series(
-                arrays, run_cfg.head.task.onsets, run_cfg.head.task.peak_fractional_change,
-                run_cfg.n_frames / run_cfg.frame_rate, run_cfg.voxels.spacing * 1e3,
+        run_cfg = from_dict(VolumeRunConfig, parse_yaml(attrs["config_yaml"], path))
+        series, response = None, None
+        if params is not None:
+            series, response = lab_series(
+                arrays, run_cfg, params, SeedTree(seed).rng("noise_lab", 0)
             )
-        per_run.append(volume_run_metrics(arrays, seed, cfg, series))
+        per_run.append(
+            volume_run_metrics(arrays, seed, cfg, run_cfg.voxels.spacing, series, response)
+        )
         provenance.append({"run": str(path), "seed": seed, "config_hash": attrs["config_hash"],
                            "git_commit": attrs["git_commit"]})
         print(f"scored {path} (seed {seed})")
     summary = summarise(per_run)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"runs": provenance, "per_run": per_run, "summary": summary,
-                               "metrics_config": cfg.__dict__, "code_commit": git_commit()},
-                              indent=1), encoding="utf-8")
+    out.write_text(
+        json.dumps(
+            {"runs": provenance, "per_run": per_run, "summary": summary,
+             "metrics_config": cfg.__dict__,
+             "lab": to_dict(params) if params is not None else None,
+             "code_commit": git_commit()},
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
     width = max(len(name) for name in SERIES)
     print(f"\n{'series':<{width}}  " + "  ".join(f"{m:>23}" for m in _METRICS))
     for name in SERIES:

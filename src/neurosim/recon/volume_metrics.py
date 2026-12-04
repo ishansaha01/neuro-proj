@@ -11,6 +11,13 @@ For every series of a 3D run (`data.volume`: the four beamformer keys of
   image explains, with a gain and offset fitted on training images
   (`recon.metrics.reconstruction_r2`).
 
+With them, the rest of the reconstruction panel (`recon.metrics.reconstruction_panel`,
+ROADMAP D-034), which compares the mean task image minus the mean rest image with the
+truth's: `map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`,
+`centroid_error_mm`. These are scores of condition averages: one image is close to a single
+speckle look (ROADMAP D-022), so the pattern shows in the average of tens of images long
+before it shows in any one of them (ROADMAP D-035).
+
 Diagnostics, the metrics of the 2D experiment (`recon.experiment.scene_metrics`) applied to
 volumes:
 
@@ -28,6 +35,11 @@ The power Doppler images are taken in units of their own noise floor
 (`data.volume.blood_to_noise`), which removes each beamformer's normalisation gain. Folds
 are dealt from the seed stream ``("decoding_folds", 0)`` of the run's root seed
 (`run_folds`), so every series of a run is scored on the same folds.
+
+A saved run can also be scored under other measurement settings without simulating the sound
+again (`lab_series`, the noise lab of ROADMAP D-031): a longer acquisition per image, a
+higher frame rate, a trailing average over images, or no measurement noise at all (the
+positive control, D-032).
 """
 
 from __future__ import annotations
@@ -39,7 +51,7 @@ import numpy as np
 from neurosim.common.seeding import SeedTree
 from neurosim.data.noise_lab import LabParams, lab_draw
 from neurosim.data.types import BEAMFORMERS, TRUTH
-from neurosim.data.volume import blood_to_noise
+from neurosim.data.volume import VolumeRunConfig, blood_to_noise
 from neurosim.recon.config import MetricsConfig
 from neurosim.recon.decoding import matched_filter_accuracy
 from neurosim.recon.metrics import (
@@ -47,7 +59,7 @@ from neurosim.recon.metrics import (
     activation_dice,
     cbv_correlation,
     decoding_accuracy,
-    reconstruction_r2,
+    reconstruction_panel,
     response_r2,
     stratified_folds,
 )
@@ -71,58 +83,79 @@ def run_folds(labels: np.ndarray, root_seed: int, n_folds: int) -> np.ndarray:
     return stratified_folds(np.asarray(labels).astype(np.int64), n_folds, order)
 
 
-def control_series(
+def lab_series(
     arrays: dict[str, np.ndarray],
-    onsets: tuple[float, ...],
-    peak_fractional_change: float,
-    ensemble_duration: float,
-    voxel_mm: float,
-) -> dict[str, np.ndarray]:
-    """The positive control of a saved run (`data.noise_lab`, ROADMAP D-032): every series
-    without measurement noise (each image its expected value), the brain response as
-    simulated. Needs the run's lab bases (runs saved since 3 Dec). Same keys and shapes as
-    `series_of_run`."""
+    run_cfg: VolumeRunConfig,
+    params: LabParams,
+    rng: np.random.Generator,
+) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """Every series of a saved run drawn again under the lab settings `params`
+    (`data.noise_lab.lab_draw`, ROADMAP D-031), from the run's basis images: no new
+    simulation of the sound.
+
+    arrays: the run bundle's arrays, with the lab bases (runs saved since 3 Dec);
+    run_cfg: the run's config (task onsets, peak response, acquisition, voxel size);
+    params: the settings; `LabParams(measurement_noise=False)` is the positive control of
+        ROADMAP D-032;
+    rng: the generator of the draw, e.g. the run's stream ``("noise_lab", 0)``.
+
+    Returns (series, response). series: as `series_of_run`, each (n, nx, ny, nz), the
+    sensor series in units of their noise floor and, under `TRUTH`, the ground truth of
+    this draw (it differs from the run's when `params` changes the brain's response or its
+    physiology). response: the true task response a(t) of this draw, (n,).
+    """
     shape = arrays["activation"].shape
     names = sorted(k.split("/")[2] for k in arrays if k.startswith("lab/truth/"))
     truth_blood = {n: arrays[f"lab/truth/{n}"].astype(np.float64) for n in names}
     bases = {key: {n: arrays[f"lab/{key}/{n}"] for n in names} for key in BEAMFORMERS}
+    task = run_cfg.head.task
     run = lab_draw(
         truth_blood, bases,
         {key: arrays[f"noise_floor/{key}"] for key in BEAMFORMERS},
         {key: arrays[f"effective_frames/{key}"] for key in BEAMFORMERS},
         float(arrays["lab/noise_frames"]), arrays["time"],
-        arrays["amplitude"] / peak_fractional_change, onsets, ensemble_duration, shape,
-        voxel_mm, LabParams(measurement_noise=False), np.random.default_rng(0),
+        arrays["amplitude"] / task.peak_fractional_change, task.onsets,
+        run_cfg.n_frames / run_cfg.frame_rate, shape, run_cfg.voxels.spacing * 1e3, params,
+        rng,
     )
     series = {TRUTH: run.truth.reshape(-1, *shape)}
     series.update({key: images.reshape(-1, *shape) for key, images in run.series.items()})
-    return series
+    return series, run.response
 
 
 def volume_run_metrics(
     arrays: dict[str, np.ndarray],
     root_seed: int,
     cfg: MetricsConfig,
+    spacing: float,
     series: dict[str, np.ndarray] | None = None,
+    response: np.ndarray | None = None,
 ) -> dict[str, dict[str, float]]:
     """Every metric (module docstring) of every series of one saved 3D run.
 
-    arrays: the run bundle's arrays (`label`, `cbv`, `activation`, `brain_mask`,
-        `power_doppler/<key>`, `noise_floor/<key>`).
+    arrays: the run bundle's arrays (`label`, `amplitude`, `cbv`, `activation`,
+        `brain_mask`, `power_doppler/<key>`, `noise_floor/<key>`).
     root_seed: the run's root seed (folds).
     cfg: metric settings, as in the 2D experiment.
-    series: the image series to score; None = the run's own (`series_of_run`), or pass
-        `control_series` for the positive control.
+    spacing: voxel side [m] (the localisation errors of the panel).
+    series, response: the image series to score, with their ground truth under `TRUTH`,
+        and the true response a(t) they carry; None = the run's own (`series_of_run`, the
+        bundle's `amplitude`), or pass both from `lab_series`.
     """
     labels = np.asarray(arrays["label"]).astype(np.int64)
     folds = run_folds(labels, root_seed, cfg.n_folds)
     activation = arrays["activation"]
     mask = np.asarray(arrays["brain_mask"], dtype=bool)
+    series = series if series is not None else series_of_run(arrays)
+    response = response if response is not None else arrays["amplitude"]
+    truth = series[TRUTH]
     results: dict[str, dict[str, float]] = {}
-    for name, images in (series if series is not None else series_of_run(arrays)).items():
+    for name, images in series.items():
+        panel = reconstruction_panel(images, truth, labels, mask, folds, spacing)
         results[name] = {
-            "response_r2": response_r2(images, arrays["amplitude"], folds, cfg.n_components),
-            "reconstruction_r2": reconstruction_r2(images, arrays["cbv"], labels, mask, folds),
+            "response_r2": response_r2(images, response, folds, cfg.n_components),
+            "reconstruction_r2": panel.pop("r2"),
+            **panel,
             "decoding_accuracy": decoding_accuracy(images, labels, folds, cfg.n_components),
             "matched_filter_accuracy": matched_filter_accuracy(images, labels, folds),
             "activation_dice": activation_dice(
@@ -132,7 +165,7 @@ def volume_run_metrics(
                 images, labels, activation, mask, cfg.activation_threshold,
                 cfg.reference_threshold,
             ),
-            "cbv_correlation": cbv_correlation(images, arrays["cbv"], mask),
+            "cbv_correlation": cbv_correlation(images, truth, mask),
         }
     return results
 
@@ -155,7 +188,7 @@ def summarise(per_run: list[dict[str, dict[str, float]]]) -> dict[str, Any]:
 __all__ = [
     "SERIES",
     "TRUTH",
-    "control_series",
+    "lab_series",
     "run_folds",
     "series_of_run",
     "summarise",

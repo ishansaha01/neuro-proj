@@ -39,3 +39,32 @@ GPUs (partition `gpu`, measured 2 Dec): one node with 4 x A100 40 GB, one with 8
 ```bash
 rsync -az adroit:/scratch/network/$USER/neuro-proj/outputs/<run>/ outputs/<run>/
 ```
+
+## On Della instead of Adroit
+
+Added 4 Dec 2026 with the averaged-acquisition scoring (ROADMAP D-035). **Not yet run on Della by whoever wrote this section**: the differences below are the ones known from the scripts, so check each on the first job.
+
+- **Paths.** Della's scratch is `/scratch/gpfs/$USER`, not `/scratch/network/$USER`. The job scripts take the environment from `NEUROSIM_ENV`, and Slurm passes the submitting shell's variables to the job, so set it once per login: `export NEUROSIM_ENV=/scratch/gpfs/$USER/conda_envs/neurosim`.
+- **Partition.** The scripts ask for Adroit's `all`. Options on the `sbatch` command line override the script's, so add `--partition=<name>` with Della's CPU partition (`sinfo -s` lists the names; `cpu` is expected).
+- **Environment** (once, on a login node; `module avail anaconda3` shows the versions):
+
+```bash
+module load anaconda3/<version>
+conda create -y -p /scratch/gpfs/$USER/conda_envs/neurosim python=3.11
+/scratch/gpfs/$USER/conda_envs/neurosim/bin/pip install -e ".[recon,dev]"
+```
+
+- **The 8 subjects and their decoding tables** (from the repository root; each array task is one subject, about 20 to 30 min on 32 cores):
+
+```bash
+export NEUROSIM_ENV=/scratch/gpfs/$USER/conda_envs/neurosim
+P=cpu   # Della's CPU partition, from sinfo -s
+sbatch --partition=$P scripts/adroit/unit_tests.slurm
+jid=$(sbatch --parsable --partition=$P --array=0-7 scripts/adroit/sim3d_seeds.slurm configs/sim3d_demo.yaml outputs/sim3d_seeds)
+dep="--dependency=afterok:$jid"
+sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm outputs/sim3d_seeds
+sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm outputs/sim3d_seeds decoding_averaged --lab configs/lab_averaged.yaml
+sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm outputs/sim3d_seeds decoding_control --control
+```
+
+The three tables are `outputs/sim3d_seeds/{decoding,decoding_averaged,decoding_control}.json`; each job's printed table is in its `slurm-neurosim-decode-<id>.out`.

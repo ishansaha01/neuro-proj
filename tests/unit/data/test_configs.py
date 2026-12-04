@@ -8,8 +8,10 @@ import pytest
 
 from neurosim.common.config import from_dict, load_yaml
 from neurosim.data.config import RunConfig, trial_fidelity
+from neurosim.data.noise_lab import LabParams
 from neurosim.data.scene import estimate_cost
 from neurosim.data.sweep import SweepConfig
+from neurosim.data.volume import VolumeRunConfig
 from neurosim.fus.config import pixel_grid_from_config, roi_grid_from_config
 from neurosim.head.types import SkullEffects
 from neurosim.recon.cbv_images import PixelGridConfig, pixel_grid
@@ -93,3 +95,17 @@ def test_demo_sweep_is_on_the_prior_grid_with_rest_and_task_images():
     assert 20 <= sweep.base.trials.n_images <= 120
     # The centre frequency is not swept, so every scene keeps that grid and array.
     assert sweep.center_frequencies == ()
+
+
+def test_averaged_lab_preset_loads_and_its_acquisition_fits_between_the_demo_images():
+    params = from_dict(LabParams, load_yaml(CONFIG_DIR / "lab_averaged.yaml"))
+    assert (params.ensemble_duration_scale, params.frame_rate_scale, params.averaging) == (
+        2.5, 5.0, 5
+    )
+    # Every other setting is the run as simulated (ROADMAP D-035).
+    assert replace(
+        params, ensemble_duration_scale=1.0, frame_rate_scale=1.0, averaging=1
+    ) == LabParams()
+    demo = from_dict(VolumeRunConfig, load_yaml(CONFIG_DIR / "sim3d_demo.yaml"))
+    acquisition = params.ensemble_duration_scale * demo.n_frames / demo.frame_rate
+    assert acquisition <= demo.trials.image_interval

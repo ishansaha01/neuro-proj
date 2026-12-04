@@ -93,6 +93,7 @@ Simulator only; 3D reconstruction is the next phase. The 2D pipeline and reconst
 - [ ] Demo run from seed 0 and comparison with the 2D run of the same pose.
 - [x] **CT-predicted 3D operator too dim (D-034):** explained 3 Dec (change log). The 20 dB is the CT prior's Aubry 2003 absorption law (D-014(c)), not a conversion bug; with the truth's law the mean level agrees to 0.4 dB (E-DATA-014). Left over: with the true absorption the CT skull is too transparent (+11.5 dB focusing, mostly the X-ray-invisible sound speed; +6.4 dB interfaces), and the operator's shape is wrong whatever the absorption (relative error 0.96).
 - [ ] **Absorption law of the CT prior (user's choice):** keep Aubry 2003 (deliberately mismatched, calibrated by `operator_gain`), switch to the truth-consistent law, or sample the law across a range. Undecided; D-014(c) stands until a new D-entry.
+- [ ] **Averaged acquisition on all 8 subjects (D-035):** the code is in (change log, 4 Dec); the runs of 2 Dec are not at hand, so regenerate the 8 subjects (`sim3d_seeds.slurm`), then score them as run and with `--lab configs/lab_averaged.yaml`, and with `--control`.
 - [ ] **CT-guided reconstruction on all 8 subjects (D-033, D-034):** export the operators of seeds 1 to 7 (Adroit) and report the panel per method across subjects.
 - Evals planned: E-FUS-026 to E-FUS-035, E-DATA-012, E-DATA-013 (claims in the change-log entry of 25 Nov). E-FUS-032 was merged into E-FUS-029 and E-FUS-036 added (change log, 26 Nov).
 
@@ -266,9 +267,37 @@ All images of one sample share their noise draws (common random numbers): on the
 
 (3) The CT-predicted operator is 135 to 218 times too dim. A single factor of the operator is estimated from the data (`operator_gain`: the mean image over the operator's prediction for the prior's mean volume, within 10 % of the best factor), and CT-guided methods may use the calibrated operator. Why the CT-derived skull attenuates about 22 dB more than the true one is a simulator question in its own right, opened as a ROADMAP item.
 
+**D-035 — Score what a decoder would use: an averaged acquisition, and maps of condition averages.** *Proposed 4 Dec (written by Claude at the user's request to improve the scores; the three settings are the user's to confirm).*
+With the run's acquisition (0.4 s of frames per image, one image per second) an image holds 1.2 to 2.1 independent speckle looks, and every score against the ground truth is near zero for every series, the no-skull reference included (change log, 3 Dec, D-030). In the page's noise lab three measurement settings took the demo subject's decoding R^2 from about 0.1 to 0.8-0.9 (change log, 3 Dec, D-031). They are now a named preset, `configs/lab_averaged.yaml`, scored on every subject by `scripts/decode_sim3d.py --lab`:
+- acquisition time per image 2.5 times the run's: 1.0 s, the whole time between images;
+- frame rate 5 times the run's: 2500 Hz, about the most 9 tilted transmits allow at 30 mm (electronic noise only; no new blood looks);
+- a trailing average over 5 images (5 s), which a causal decoder may use.
+
+Each is at the limit the lab allows, so the preset is the most favourable acquisition, not a measured scanner; whether a real probe and skull heating allow it is not modelled. The scoring changes with it:
+- The primary score stays continuous decoding R^2 (D-030), which pools all voxels and is what the averaging helps.
+- Single-image reconstruction R^2 is kept but is not expected to move (it stayed at most 0.06 on the demo subject). Beside it every series now reports the map scores of the reconstruction panel (D-034), which compare the mean task image minus the mean rest image with the truth's: these are scores of condition averages, the 3D counterpart of the 2D reconstruction from rest and task means (D-023). The trailing average does not help them (the map already averages every image); the longer acquisition does.
+- The lab's noise is drawn from the run's seed stream `("noise_lab", 0)`, so a table is reproducible from the runs, the preset and the code version.
+
+**Predictions, written before any full-size run** (the old runs are not at hand, so none has been made): (1) with the preset, mean decoding R^2 over the 8 subjects is above 0.5 for the no-skull reference and for the ideal correction, and the uncorrected series is the lowest of the four; (2) single-image reconstruction R^2 stays below 0.1 for every sensor series; (3) the map correlation of each series rises from its as-run value, and its order across series follows the noise-free control's reconstruction R^2 (no skull > ideal > CT-corrected > uncorrected).
+
 ---
 
 ## 3. Change log
+
+### 2026-12-04 — Score runs under an averaged acquisition; condition-average map scores in the run metrics (D-035)
+- **What:**
+  - `recon.volume_metrics.lab_series` draws every series of a saved run again under any `LabParams` (the noise lab, D-031) and returns the draw's ground truth and response with it. It replaces `control_series`, which was the same call with the measurement noise off; there is one implementation.
+  - `volume_run_metrics` takes the voxel size and reports the reconstruction panel's map scores for every series (`map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`, `centroid_error_mm`; `reconstruction_r2` is the panel's `r2`, the same number as before). It scores against the ground truth of the series it is given, so a lab draw that changes the response is scored against its own truth.
+  - `scripts/decode_sim3d.py --lab <yaml>` scores runs under lab settings, with noise from the stream `("noise_lab", 0)` of each run's seed; `--control` still switches the measurement noise off, alone or on top of `--lab`. The table prints the map scores; the JSON stores the lab settings.
+  - `configs/lab_averaged.yaml`: the preset of D-035.
+  - `scripts/adroit/decode_sim3d.slurm` takes a name for the table and the script's options after the directory.
+  - `scripts/plot_cases3d.py` passes the voxel size (read from the run's stored config).
+- **Why:** the user asked what can raise the scores now. Averaging is the one change already seen to work (subject 0, in the page), and it needs no new physics; this makes it a reproducible table over subjects instead of sliders on one.
+- **Not changed, to know:** the positive control used a fixed generator and now uses the seed stream. With the measurement noise off and the default settings no random number reaches the images, so its numbers do not change.
+- **Results:** none at full size. The runs of 2 Dec (`outputs/sim3d_seeds`, `outputs/sim3d_lab`) were made on another machine and are not available here, and the workspace this was written in (2 cores, 7 GB) cannot run `configs/sim3d_demo.yaml`. Checked on a reduced run only (whole head at 2 mm, a 7 x 7 x 7 voxel cube, 1 mm acoustic grid, seed 0; 10.5 min on 2 cores): `decode_sim3d.py` runs end to end on a real bundle as run, with `--lab`, with `--control` and with both. One subject on a coarse head, so its numbers are not results; for orientation only, decoding R^2 uncorrected / CT-corrected / ideal / no skull went from -0.00 / -0.00 / 0.25 / -0.05 as run to 0.55 / 0.81 / 0.69 / 0.84 with the preset, and single-image reconstruction R^2 stayed at most 0.04.
+- **Seen on that run, to carry into the full-size tables:** with the preset *and* the measurement noise off, decoding R^2 is 0.876 for every series, not 1. The trailing average lags the response: the mean of the last 5 images follows a(t), a(t-1), ..., a(t-4), and a linear decoder cannot undo that from one averaged image. So the preset's ceiling is about 0.88 on this task design, and `--lab configs/lab_averaged.yaml --control` reports it for any run. A decoder given the last images as separate features, or a shorter average with a longer acquisition, would not pay this; not built.
+- **Evals:** none (no new physics claim; the noise model is the statistical tier's, E-FUS-022 and E-FUS-035). Unit tests, `tests/unit/recon/test_volume_metrics.py`: at the run's settings `lab_series` carries the run's truth and response; a draw is reproducible from the seed stream; without measurement noise every series decodes the response; the preset raises the decoding score of a synthetic run (by 0.30 to 0.64 over seeds 0 to 7; bar 0.2); a delayed response is scored against the delayed truth; the map of a clear signal is located.
+- **Files:** `src/neurosim/recon/volume_metrics.py`, `scripts/{decode_sim3d.py,plot_cases3d.py}`, `scripts/adroit/{decode_sim3d.slurm,README.md}` (the README gains a section on running the jobs on Della, not yet run there), `configs/lab_averaged.yaml`, `tests/unit/recon/test_volume_metrics.py`, `tests/unit/data/test_configs.py` (the preset loads and its acquisition fits between the demo's images), `ROADMAP.md`.
 
 ### 2026-12-03 — Metric panel and diffusion by projection (D-034); why the CT-predicted operator is too dim
 - **What:**

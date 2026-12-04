@@ -29,8 +29,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
+from neurosim.common.config import from_dict, parse_yaml  # noqa: E402
 from neurosim.common.io import load_bundle  # noqa: E402
 from neurosim.data.types import BEAMFORMER_TITLES, TRUTH_TITLE  # noqa: E402
+from neurosim.data.volume import VolumeRunConfig  # noqa: E402
 from neurosim.recon.config import MetricsConfig  # noqa: E402
 from neurosim.recon.metrics import (  # noqa: E402
     reconstruction_outputs,
@@ -61,7 +63,8 @@ def plot_case(path: str, out: Path, cfg: MetricsConfig) -> Path:
     mask = np.asarray(arrays["brain_mask"], dtype=bool)
     activation = arrays["activation"]
     series = series_of_run(arrays)
-    scores = volume_run_metrics(arrays, seed, cfg)
+    run_cfg = from_dict(VolumeRunConfig, parse_yaml(attrs["config_yaml"], path))
+    scores = volume_run_metrics(arrays, seed, cfg, run_cfg.voxels.spacing)
     peak = int(np.argmax(np.where(labels == 1, arrays["amplitude"], -np.inf)))
     j = int(np.unravel_index(np.argmax(activation), activation.shape)[1])
     times = arrays["time"]

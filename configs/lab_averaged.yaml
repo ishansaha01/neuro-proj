@@ -1,0 +1,18 @@
+# Averaged acquisition for decoding (ROADMAP D-035): noise-lab settings for
+#   python scripts/decode_sim3d.py --runs outputs/<name>/seed*/run3d.h5 \
+#       --lab configs/lab_averaged.yaml --out outputs/<name>/decoding_averaged.json
+# Every series of each saved run is drawn again under these settings from the run's basis
+# images (neurosim.data.noise_lab; no new simulation). Fields left out keep the defaults of
+# LabParams, which are the run as simulated. These are the three settings that took the
+# decoding R^2 of the demo subject from about 0.1 to 0.8-0.9 in the page's noise lab (ROADMAP
+# change log, 3 Dec); each is at the limit named beside it, so this is the most favourable
+# acquisition the lab allows, not a measured scanner.
+
+# Acquisition time per image, relative to the run's 0.4 s: 1.0 s, the whole time between
+# images (the lab refuses more). Both the blood's speckle looks and the noise frames scale.
+ensemble_duration_scale: 2.5
+# Frame rate, relative to the run's 500 Hz: 2500 Hz, about the most 9 tilted transmits
+# allow at 30 mm depth. Averages electronic noise only; adds no independent blood looks.
+frame_rate_scale: 5.0
+# Trailing average over the last 5 images (5 s): what a causal decoder may use.
+averaging: 5
