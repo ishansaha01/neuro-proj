@@ -284,3 +284,11 @@ The noisy evidence tracks the PSF correlation closely, and its peak is at the tr
 1. **A fast, differentiable operator.** A rebuild takes 2.4 min on the Mac (bank 69 s, almost all eikonal solving; operator assembly 76 s). Freezing the rays of the CT-visible medium makes travel times linear in the slowness (Fermat's principle: the first-order change of travel time is the slowness change integrated along the unperturbed ray), so a bank costs about 3 s once the CT-visible eikonal fields are stored (about 0.8 GB). Assembly then needs a GPU implementation with automatic differentiation. First check: how well the frozen-ray delays reproduce the true bank's delays (a threshold to be fixed before the check).
 2. **Refinement:** maximise the evidence over a `hidden_c` field on a 1 mm grid in the skull, from the CT-visible map, with the gradient of the surrogate; then the same with the learned prior (`recon.speed_prior`) as the prior term.
 3. **The oracle prior ensemble** (array 3504943, partly held) is now a lower priority: samples from the prior, weighted by the evidence, are the route the blur experiment makes unlikely. Its finished tasks will be rescored with the fine grid.
+
+### Step 5, experiment 3: do frozen rays give the true skull's bank? (criterion fixed before the run, 3 Dec 2026)
+
+Rays from the CT-visible medium's eikonal fields; along them, the slowness, absorption, interfaces and spreading of the true medium (a = 1, the largest change of the path). Compared with the true medium's own bank and operator, subject 0:
+1. **Delays:** RMS error of `delay_residual`, weighted by the true bank's amplitude over every element-node pair, below **36 ns**: T/14 at 2 MHz, the Maréchal λ/14 wavefront budget of E-FUS-005.
+2. **Operator:** PSF correlation of the frozen-ray operator with `op_skull_das` at least **0.95**, about the σ = 1 mm level the refinement targets (0.958).
+
+If both hold, frozen rays are a sound surrogate across the whole path. If 1 fails, the rays bend too much between the CT-visible and the true skull, and the surrogate needs its rays updated during the refinement.
