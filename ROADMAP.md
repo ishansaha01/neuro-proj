@@ -270,6 +270,15 @@ All images of one sample share their noise draws (common random numbers): on the
 
 ## 3. Change log
 
+### 2026-12-03 — Step-1 tooling of the skull-speed plan: CT-visible speed and operator agreement
+- **What:**
+  - `head.ablations.remove_hidden_sound_speed`: the medium with `hidden_c` taken out of the sound speed, the most a CT-only speed map can recover; density and absorption unchanged.
+  - `recon.metrics.operator_agreement`: the gain (dB), shape error and PSF correlation of a predicted operator against the true one, the metric of the plan's section 2 and of the proposed E-DATA-016. It replaces the scratch scripts' version, which averaged every 7th row; on the exported operator of seed 0 every row gives PSF correlation 0.404 (0.40 strided), gain +19.8 dB, shape error 0.957, as before.
+  - `scripts/speed_ceiling3d.py`: rebuilds the `skull_das` operator through the CT-visible medium (or the true one, as a check) and scores it; also reports the speed maps' errors on the medium box.
+- **Why:** step 1 of docs/PLAN-skull-speed.md, the gate that decides whether CT-only work is worth doing.
+- **Evals:** none (a diagnostic). Unit tests in `tests/unit/head/test_ablations.py` and `tests/unit/recon/test_metrics.py`.
+- **Files:** `src/neurosim/head/ablations.py`, `src/neurosim/recon/metrics.py`, `scripts/speed_ceiling3d.py`, the two test files, `ROADMAP.md`.
+
 ### 2026-12-03 — Plan: a better skull sound-speed map (docs/PLAN-skull-speed.md)
 - **What:** a written plan, no code. Operator rebuilds on subject 0 (scratch scripts; Mac and Adroit job 3504887) swapped the CT-derived medium's maps for the true ones one at a time. True sound speed alone takes the CT-predicted operator's PSF correlation from 0.42 to 0.98; true density or absorption alone leaves it at about 0.4. So the sound-speed map, not absorption or density, causes the operator's shape error. The CT's bone is too slow (2333 vs 2474 m/s mean in true bone) and too thick (13 vs 11 voxels through the probe centre). The plan's first step measures how much of that gap a CT-only map could close at best, `hidden_c` aside. Hand-written correction, a learned CT-to-speed map, and estimation from the ultrasound data follow, each behind a gate fixed in the plan.
 - **Why:** CT-guided reconstruction fails (R^2 0.03) while the same method with the true operator reaches 0.99 (D-034).

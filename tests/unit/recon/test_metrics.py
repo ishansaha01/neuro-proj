@@ -17,6 +17,7 @@ from neurosim.recon.metrics import (
     dice_overlap,
     interval_coverage,
     map_correlation,
+    operator_agreement,
     peak_distance,
     rank_correlation,
     reconstruction_panel,
@@ -214,3 +215,29 @@ def test_panel_rank_correlation_is_not_capped_by_ties_outside_the_response():
     assert rank_correlation(
         task_change_map(noisy, labels), task_change_map(truth, labels), mask
     ) < 0.9
+
+
+def test_operator_agreement_known_cases():
+    rng = _rng(7)
+    truth = rng.uniform(0.0, 1.0, (30, 40))
+    same = operator_agreement(truth, truth)
+    assert same["gain_db"] == pytest.approx(0.0, abs=1e-12)
+    assert same["shape_error"] == pytest.approx(0.0, abs=1e-12)
+    assert same["psf_correlation"] == pytest.approx(1.0)
+    # Twice as bright: the gain is -3 dB and the shape is untouched.
+    bright = operator_agreement(truth, 2.0 * truth)
+    assert bright["gain_db"] == pytest.approx(-10.0 * np.log10(2.0))
+    assert bright["shape_error"] == pytest.approx(0.0, abs=1e-12)
+    assert bright["psf_correlation"] == pytest.approx(1.0)
+    # Shifted point-spread functions: the shape is wrong whatever the gain.
+    shifted = operator_agreement(truth, np.roll(truth, 5, axis=1))
+    assert shifted["shape_error"] > 0.3
+    assert abs(shifted["psf_correlation"]) < 0.5
+
+
+def test_operator_agreement_skips_constant_rows():
+    truth = np.array([[1.0, 2.0, 3.0], [1.0, 1.0, 1.0]])
+    prediction = np.array([[2.0, 4.0, 6.0], [0.0, 5.0, 1.0]])
+    assert operator_agreement(truth, prediction)["psf_correlation"] == pytest.approx(1.0)
+    with pytest.raises(ValueError, match="shapes"):
+        operator_agreement(truth, prediction[:1])
