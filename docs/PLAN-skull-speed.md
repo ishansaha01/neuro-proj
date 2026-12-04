@@ -1,6 +1,8 @@
 # Plan: a better skull sound-speed map for CT-guided reconstruction
 
-Status: proposed, 3 Dec 2026. Follows ROADMAP D-033 and D-034 and the diagnosis in the change-log entry "Metric panel and diffusion by projection". Nothing here is built yet. Each step ends with a go/no-go gate, and the next step only starts if the gate passes.
+Status: proposed, 3 Dec 2026. Follows ROADMAP D-033 and D-034 and the diagnosis in the change-log entry "Metric panel and diffusion by projection". Each step ends with a go/no-go gate, and the next step only starts if the gate passes.
+
+**Update, 3 Dec 2026: step 1 is done and its gate says stop CT-only work** (PSF correlation 0.47, below 0.6). Steps 2 to 4 are skipped; the next step is step 5. A first look at step 2, started before the step-1 result came in, agrees. Results in section 7.
 
 ## 1. Where we are
 
@@ -157,3 +159,66 @@ The step-1 run is a diagnostic, not an eval. It measures a ceiling and claims no
 
 - **Sim-trained only:** a model trained on simulated heads learns our material model (D-002). It is evidence that the approach can work, not a map for real CTs. Validating against measured skulls (for example the Aubry 2022 benchmark) is a separate step.
 - **Mostly one subject:** the diagnosis is on one subject (seed 0) without measurement noise. Steps 2 to 4 measure on held-out heads and then on more subjects before any claim.
+
+## 7. Results
+
+### Step 1: the ceiling of a CT-only speed map (done, 3 Dec 2026)
+
+`scripts/speed_ceiling3d.py`, subject 0 (seed 0), `configs/sim3d_demo.yaml`, commit 7d4dc64, Adroit array job 3504906 (5 min per case, 16 cores). Each case rebuilds the `skull_das` operator and compares it with `op_skull_das` by `recon.metrics.operator_agreement` (every row; the section-2 table averaged every 7th row).
+
+| Rebuilt with | Gain (dB) | Shape error | PSF corr |
+|---|---|---|---|
+| Exported CT-predicted operator (baseline, no rebuild) | +19.8 | 0.957 | 0.404 |
+| **CT-visible speed** (true speed minus `hidden_c`), true density and absorption | −4.7 | 0.952 | **0.468** |
+| True medium (check of the rebuild) | 0.0 | 0.0001 | 1.000 |
+
+**Gate: 0.47 ≤ 0.6, so most of the gap is `hidden_c`.** Even a perfect CT-only speed map leaves the operator almost as wrong as the CT's own map: 0.47 against 0.40 to 0.43. Steps 2 to 4 are skipped, and CT-only work stops here, as section 3 fixed before the run.
+
+Speed maps on the medium box, subject 0 [m/s]:
+
+| | RMS over the box | RMS in the true skull | Mean in the true skull |
+|---|---|---|---|
+| CT map against the true speed | 168 | 344 | 2330 (true 2465) |
+| CT map against the CT-visible speed | 142 | 276 | 2330 (visible 2539) |
+| CT-visible against the true speed (`hidden_c`) | 112 | 260 | |
+
+The CT-visible speed is faster than the true speed in this patch of skull (2539 against 2465 m/s). `hidden_c` is zero-mean over the whole skull (`head.microstructure.hidden_sound_speed`), but with a 3 mm correlation length its mean over the few square centimetres under the probe is not: here it is −74 m/s. Part of what the CT cannot see is therefore a local mean offset, not only texture.
+
+### Why: delays through the skull, CT-visible and hidden parts
+
+A proxy for the delay pattern the operator needs: one-way travel time down each straight depth column of the medium box (57 × 57 columns, 0.5 mm), compared between maps. The standard deviation over columns is the pattern; the mean is a shift common to all columns. At 2 MHz the period is 500 ns. Held-out subjects (seeds 0, 5, 6, 7; the CTs of seeds 5 to 7 come from the decoding-control runs, see the caveat below):
+
+| Seed | CT against true | CT against CT-visible | CT-visible against true (`hidden_c`) |
+|---|---|---|---|
+| 0 | 242 ns | 89 ns | 237 ns |
+| 5 | 285 ns | 91 ns | 263 ns |
+| 6 | 245 ns | 102 ns | 240 ns |
+| 7 | 260 ns | 99 ns | 235 ns |
+
+`hidden_c` alone puts about half a period of RMS delay error across the aperture, and the CT's own errors about a fifth. The two add roughly in quadrature, so fixing the CT-visible part entirely barely changes the total. That is what the step-1 rebuild measured.
+
+### Step 2, first look (exploratory; stopped by the step-1 gate)
+
+Started before the step-1 result came in; scratch scripts, no operator rebuild. Maps fitted on seeds 1 to 4 (least-squares speed error against the CT-visible speed on the medium box), scored on seeds 0, 5, 6, 7 against the CT-visible speed:
+
+| Map | RMS box | RMS skull | Mean skull (visible 2516) | Bone voxels down the centre column (visible 13.8) | Delay mean | Delay pattern |
+|---|---|---|---|---|---|---|
+| Formula (Aubry 2003, nominal), trilinear | 148 | 270 | 2314 | 16.0 | +131 ns | 95 ns |
+| (b) refit HU_bone = 1320, c_bone = 2805 | 127 | 190 | 2470 | 16.0 | −165 ns | 101 ns |
+| (b) refit, tricubic interpolation of the CT | 119 | 175 | 2473 | 15.8 | −104 ns | 114 ns |
+| (a)+(b) Wiener-sharpened CT (λ = 0.1), refit | 121 | 178 | 2468 | 15.8 | −138 ns | 116 ns |
+| Threshold at 425 HU, linear above, one soft-tissue speed below, tricubic | 118 | 183 | 2474 | 15.0 | −42 ns | 106 ns |
+
+- **Recalibration fixes the mean, not the pattern.** It removes the CT's slow bias (2314 → 2470 m/s) and a fifth of the RMS error, but the delay pattern stays at 95 to 115 ns, and the sharper inputs make it worse.
+- **Sharpening has little to work with.** Fitting a Gaussian blur from the noise-free CT (the head's material fractions at the scanner's effective HU, `ct.calibration.effective_hu`) to the simulated CT of seed 1 gives σ = 0.56 voxel in-plane and 0.42 voxel along z, on the 1 mm grid. The CT itself is fairly sharp; deconvolving it mostly amplifies noise.
+- **The bone is too thick mostly because of the 1 mm grid.** The head's material fractions, which the CT scans, come from the labels at the 1 mm voxel centres (`head.materials.material_fractions`), so the CT sees a staircase skull with no partial volume. The true acoustic medium takes its labels from the signed distance interpolated at 0.5 mm, so its edges are sharp and placed to within the finer grid. A real CT records partial volume, which carries some sub-voxel edge position; this simulated CT cannot. It is a limitation of the CT model (D-028), worth a decision if CT-only work restarts.
+
+### Caveats of these results
+
+- One subject for the operator (seed 0), without measurement noise. The delay proxy covers four held-out subjects and agrees.
+- The CTs of seeds 1 to 7 come from the decoding-control runs (Adroit array 3504292, commit 4f9b6b9 with local changes). Their head and CT settings equal the demo config's, but seed 0 rescanned by today's code differs from that run's scan by 4.5 HU RMS, below the 23 HU photon noise in water. Seed 0 here uses the scan the exported operators were built from.
+- The ceiling depends on `porosity_r2 = 0.5` (decision 3 of section 5): a larger share of skull speed visible to X-rays would raise it.
+
+### Next
+
+Step 5: estimate the speed map, `hidden_c` included, from the ultrasound data, starting from the CT's geometry. The decision is the user's (section 5); nothing is started.

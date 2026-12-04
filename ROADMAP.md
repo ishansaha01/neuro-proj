@@ -270,6 +270,12 @@ All images of one sample share their noise draws (common random numbers): on the
 
 ## 3. Change log
 
+### 2026-12-03 — Skull-speed plan, step 1: a CT-only speed map cannot fix the operator
+- **What:** step 1 of docs/PLAN-skull-speed.md run on subject 0 (`scripts/speed_ceiling3d.py`, commit 7d4dc64, Adroit array 3504906). The `skull_das` operator rebuilt through the CT-visible speed (true speed minus `hidden_c`, true density and absorption) has PSF correlation 0.468 with the true operator, against 0.404 for the exported CT operator. The rebuild through the true medium reproduces the true operator (PSF correlation 1.000, shape error 1e-4). The plan's gate (≤ 0.6, fixed before the run) says most of the gap is `hidden_c`: steps 2 to 4 are skipped, and step 5 (estimating the speed from the ultrasound data) is next, pending the user's decision. A delay proxy on four held-out subjects agrees: straight-column travel times differ from the truth by 240 to 285 ns RMS across the box for the CT map, of which 235 to 263 ns is `hidden_c` and 89 to 102 ns the CT's own error (period 500 ns). An exploratory first look at step 2 (scratch scripts, fitted on seeds 1 to 4) found that recalibrating HU_bone and c_bone removes the CT's slow bias (2314 → 2470 m/s against 2516) but not the delay pattern (95 → 100-115 ns), and that Wiener sharpening has little to gain (fitted CT blur σ = 0.56 voxel in-plane, 0.42 along z). The skull is too thick mostly because the CT scans material fractions taken from 1 mm voxel-centre labels, with no partial volume, while the acoustic medium's edges come from the signed distance at 0.5 mm; recorded in the plan as a limitation of the CT model (D-028).
+- **Why:** the plan's first gate decides whether CT-only work is worth doing.
+- **Evals:** none added or changed (a diagnostic). The plan's proposed E-DATA-015 and E-DATA-016 are not built, since steps 2 to 4 are skipped.
+- **Files:** `docs/PLAN-skull-speed.md` (status line, section 7), `ROADMAP.md`.
+
 ### 2026-12-03 — Step-1 tooling of the skull-speed plan: CT-visible speed and operator agreement
 - **What:**
   - `head.ablations.remove_hidden_sound_speed`: the medium with `hidden_c` taken out of the sound speed, the most a CT-only speed map can recover; density and absorption unchanged.
