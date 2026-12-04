@@ -270,6 +270,27 @@ All images of one sample share their noise draws (common random numbers): on the
 
 ## 3. Change log
 
+### 2026-12-03 — Skull-speed plan, step 1: a CT-only speed map cannot fix the operator
+- **What:** step 1 of docs/PLAN-skull-speed.md run on subject 0 (`scripts/speed_ceiling3d.py`, commit 7d4dc64, Adroit array 3504906). The `skull_das` operator rebuilt through the CT-visible speed (true speed minus `hidden_c`, true density and absorption) has PSF correlation 0.468 with the true operator, against 0.404 for the exported CT operator. The rebuild through the true medium reproduces the true operator (PSF correlation 1.000, shape error 1e-4). The plan's gate (≤ 0.6, fixed before the run) says most of the gap is `hidden_c`: steps 2 to 4 are skipped, and step 5 (estimating the speed from the ultrasound data) is next, pending the user's decision. A delay proxy on four held-out subjects agrees: straight-column travel times differ from the truth by 240 to 285 ns RMS across the box for the CT map, of which 235 to 263 ns is `hidden_c` and 89 to 102 ns the CT's own error (period 500 ns). An exploratory first look at step 2 (scratch scripts, fitted on seeds 1 to 4) found that recalibrating HU_bone and c_bone removes the CT's slow bias (2314 → 2470 m/s against 2516) but not the delay pattern (95 → 100-115 ns), and that Wiener sharpening has little to gain (fitted CT blur σ = 0.56 voxel in-plane, 0.42 along z). The skull is too thick mostly because the CT scans material fractions taken from 1 mm voxel-centre labels, with no partial volume, while the acoustic medium's edges come from the signed distance at 0.5 mm; recorded in the plan as a limitation of the CT model (D-028).
+- **Why:** the plan's first gate decides whether CT-only work is worth doing.
+- **Evals:** none added or changed (a diagnostic). The plan's proposed E-DATA-015 and E-DATA-016 are not built, since steps 2 to 4 are skipped.
+- **Files:** `docs/PLAN-skull-speed.md` (status line, section 7), `ROADMAP.md`.
+
+### 2026-12-03 — Step-1 tooling of the skull-speed plan: CT-visible speed and operator agreement
+- **What:**
+  - `head.ablations.remove_hidden_sound_speed`: the medium with `hidden_c` taken out of the sound speed, the most a CT-only speed map can recover; density and absorption unchanged.
+  - `recon.metrics.operator_agreement`: the gain (dB), shape error and PSF correlation of a predicted operator against the true one, the metric of the plan's section 2 and of the proposed E-DATA-016. It replaces the scratch scripts' version, which averaged every 7th row; on the exported operator of seed 0 every row gives PSF correlation 0.404 (0.40 strided), gain +19.8 dB, shape error 0.957, as before.
+  - `scripts/speed_ceiling3d.py`: rebuilds the `skull_das` operator through the CT-visible medium (or the true one, as a check) and scores it; also reports the speed maps' errors on the medium box.
+- **Why:** step 1 of docs/PLAN-skull-speed.md, the gate that decides whether CT-only work is worth doing.
+- **Evals:** none (a diagnostic). Unit tests in `tests/unit/head/test_ablations.py` and `tests/unit/recon/test_metrics.py`.
+- **Files:** `src/neurosim/head/ablations.py`, `src/neurosim/recon/metrics.py`, `scripts/speed_ceiling3d.py`, the two test files, `ROADMAP.md`.
+
+### 2026-12-03 — Plan: a better skull sound-speed map (docs/PLAN-skull-speed.md)
+- **What:** a written plan, no code. Operator rebuilds on subject 0 (scratch scripts; Mac and Adroit job 3504887) swapped the CT-derived medium's maps for the true ones one at a time. True sound speed alone takes the CT-predicted operator's PSF correlation from 0.42 to 0.98; true density or absorption alone leaves it at about 0.4. So the sound-speed map, not absorption or density, causes the operator's shape error. The CT's bone is too slow (2333 vs 2474 m/s mean in true bone) and too thick (13 vs 11 voxels through the probe centre). The plan's first step measures how much of that gap a CT-only map could close at best, `hidden_c` aside. Hand-written correction, a learned CT-to-speed map, and estimation from the ultrasound data follow, each behind a gate fixed in the plan.
+- **Why:** CT-guided reconstruction fails (R^2 0.03) while the same method with the true operator reaches 0.99 (D-034).
+- **Evals:** none added. E-DATA-015 and E-DATA-016 are proposed in the plan, with thresholds.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-03 — Metric panel and diffusion by projection (D-034); why the CT-predicted operator is too dim
 - **What:**
   - `recon.metrics.reconstruction_panel` and its parts: `rank_correlation`, `peak_distance`, `centroid_distance`, `task_change_map`. `recon.control3d.Subject` gains `panel`, `score`, `volumes` and `noise_floor`; `scripts/export_operators3d.py` saves each series' noise floor.
