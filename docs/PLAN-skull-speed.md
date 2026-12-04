@@ -222,3 +222,14 @@ Started before the step-1 result came in; scratch scripts, no operator rebuild. 
 ### Next
 
 Step 5: estimate the speed map, `hidden_c` included, from the ultrasound data, starting from the CT's geometry. The decision is the user's (section 5); nothing is started.
+
+### Step 5, experiment 2: can the data guide a refinement? (criterion fixed before the run, 3 Dec 2026)
+
+Operators along a path from the CT-visible skull to the true one (`scripts/hidden_path3d.py`): `alpha_a` (a × the true `hidden_c`, a = 0, 0.25, 0.5, 0.75, 0.9, 1, 1.1, 1.25) and `sigma_s` (`hidden_c` smoothed by s = 1, 2, 3 mm). Each is scored by the evidence of the subject's images under it (`scripts/score_operators3d.py`), on the noise-free and on the noisy images; all scores from one run on one machine.
+
+**The data can guide a local refinement** if, on the **noisy** images:
+1. the evidence rises monotonically along a = 0, 0.25, 0.5, 0.75, 0.9, 1;
+2. a = 1 beats a = 1.1 and a = 1.25 (the evidence peaks at the truth, not beyond it);
+3. it orders the smoothed maps as the operator does: 1 mm > 2 mm > 3 mm > CT-visible.
+
+If 1 fails between a = 0.5 and 1 on the noisy images, the noise hides the fine structure the operator needs (the blur experiment: about 1 mm), and refinement from these data is not worth building.
