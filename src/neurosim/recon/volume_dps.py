@@ -37,13 +37,6 @@ from neurosim.recon.dps import likelihood_guidance
 GUIDANCES = ("gradient", "projection")
 
 
-def mismatch_sigma(operator: np.ndarray, images: np.ndarray, estimate: np.ndarray) -> float:
-    """Per-pixel rms of `images - operator @ estimate`: the noise level a linear fit with
-    the model operator leaves unexplained (all columns pooled)."""
-    residual = images - operator @ estimate
-    return float(np.sqrt(np.mean(residual**2)))
-
-
 def posterior_reconstruct(
     prior: Prior,
     operator: np.ndarray,
@@ -114,4 +107,4 @@ def posterior_reconstruct(
     return out
 
 
-__all__ = ["GUIDANCES", "mismatch_sigma", "posterior_reconstruct"]
+__all__ = ["GUIDANCES", "posterior_reconstruct"]

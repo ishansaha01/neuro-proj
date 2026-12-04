@@ -18,6 +18,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import h5py
 import numpy as np
 
 from neurosim.recon.metrics import reconstruction_panel, reconstruction_r2
@@ -103,4 +104,24 @@ def load_subject(directory: str | Path) -> Subject:
     )
 
 
-__all__ = ["Subject", "load_subject"]
+def noisy_images(subject: Subject, run_path: str | Path, series: str) -> np.ndarray:
+    """The run's simulated power Doppler images of a series (speckle and electronic noise,
+    `data.trials.statistical_images`), in the units of `Subject.problem`: divided by each
+    voxel's noise floor, minus the floor's own expected power (1 in these units), so their
+    expectation is the noise-free `Y = A X`. (n_voxels, n_images).
+
+    run_path: the `scripts/run_sim3d.py` output of the same config and seed.
+    """
+    meta = json.loads((subject.directory / "meta.json").read_text())
+    with h5py.File(run_path, "r") as run:
+        if (run.attrs["config_hash"] != meta["config_hash"]
+                or int(run.attrs["root_seed"]) != int(meta["seed"])):
+            raise ValueError("the run comes from another config or seed than the subject")
+        power = run["power_doppler"][series][()].astype(np.float64)
+    columns = power.reshape(power.shape[0], -1).T
+    if columns.shape != subject.x_true.shape:
+        raise ValueError(f"run images {columns.shape}, subject {subject.x_true.shape}")
+    return columns / subject.noise_floor(series)[:, None] - 1.0
+
+
+__all__ = ["Subject", "load_subject", "noisy_images"]
