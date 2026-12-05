@@ -476,6 +476,32 @@ Experiment 7 passed, so the refinement is rerun on the noisy images with `--nois
 
 The Fisher count of experiment 6 used one noise variance and is to be recomputed with this model if 8a works.
 
+**Result (Adroit jobs 3509341 and 3509342, A40, commit d3b20cb, 1.8 h and 1.9 h): 8a works (0.942); both evidence checks miss narrowly.** A first submission (3509240, 3509241) crashed on a device mismatch, fixed in d3b20cb.
+
+| | Operator PSF correlation | Speckle-noise evidence per image | Fitted `b` | `hidden_c` correlation with truth | RMS error [m/s] |
+|---|---|---|---|---|---|
+| Start (CT-visible) | 0.468 | 3299 | 0.730 | — (zero field) | 260 |
+| After ray update 1 (frozen) | 0.825 | 3544 | | 0.71 | 180 |
+| After ray update 2 (frozen) | 0.933 | 3577 | | 0.82 | 143 |
+| **8a final** (re-traced) | **0.942** | **3580** | 0.585 | 0.83 | 141 |
+| 8b final (re-traced; fitted on 60 images) | 0.942 | 3587 | 0.578 | 0.82 | 142 |
+| True skull | 1 | 3576 | 0.585 | 1 | 0 |
+| Experiment 4 final (one noise level) | 0.602 | | | 0.39 | 294 |
+
+- **8a works: 0.942**, above the 0.79 mark and just under the 1 mm level of experiment 4's scale (0.958). The same settings with one noise variance reached 0.602. The estimate's RMS error (141 m/s) is about half the field's own RMS (260 m/s); experiment 4's (294) was larger than it.
+- **Every update helps.** The operator match rises at each ray update (0.825, 0.933, 0.942) instead of turning back as in experiment 4, and the fitted speckle level `b` falls from 0.73 at the start to 0.585, the value the true skull gives (experiment 7: 0.585; measured on the run: 0.60).
+- **8a's diagnostic misses narrowly.** The final's speckle-noise evidence is 4.0 per image above the true skull's (3579.8 against 3575.7; experiment 4's final led by 107 per image under its own evidence). Under the old one-variance evidence the true skull now leads (1350 against 1323).
+- **8b: the criterion is not met.** On the 60 held-out images the final leads the truth by 4.1 per image (3583.6 against 3579.5). In run A, with one variance, the final led by 74. The lead is the same on held-out images as on fitted ones (4.1 against 4.4), so it is not overfitting. The held-out evidence rises at every update (3307, 3552, 3581, 3585) with no peak to stop at.
+
+Reading: the one-variance noise model was the main reason experiment 4 failed, and the misfit it caused was worth about 0.34 of operator match. What remains is small. A final 0.06 from the true operator scores about 4 per image better than the truth on held-out data, so a small misspecification is left (the 100-component blood prior, or the Gaussian shape of the speckle: experiment 7 measured a skewness of 0.54). It does not move the estimate far.
+
+Next:
+- Reconstructions with 8a's and 8b's operators (Adroit jobs 3509887, Gaussian MAP, and 3509888, diffusion): on experiment 2's path curve, PSF 0.94 lies between σ = 1 mm (0.958, MAP R² 0.70) and a = 0.75 (0.879, 0.63).
+- Run B3 (below), to check run B's reading.
+- The Fisher count with the speckle-noise model, as fixed above, is now due.
+
+**Run B3: run B with the speckle-noise evidence (criterion fixed before the run, 5 Dec 2026).** Run B (noise-free images, one noise variance) stopped at 0.692, and B2 at 0.685; their reading was a local maximum or the frozen rays. 8a passed 0.79 on noisy images with the speckle model, so run B's limit may have been its noise model instead. B3: `--images clean --noise signal`, 3 ray updates of 30 evaluations, otherwise run B. **The noise model was run B's limit** if B3 reaches 0.79. If it stays below 0.79, run B's reading stands for the noise-free images.
+
 ### What a better skull buys in reconstruction (step 2 of the next steps, 5 Dec 2026)
 
 Experiment 4's start and final operators, with experiment 2's path operators as a reference curve, through the existing reconstructions of subject 0. No criterion was fixed beforehand: this measures, it does not gate.

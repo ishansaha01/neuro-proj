@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — D-035 experiment 8: the speckle-noise refinement works (0.942); pre-register run B3
+- **What:** the skull-speed refinement with the signal-dependent noise evidence (Adroit jobs 3509341 and 3509342) reaches an operator PSF correlation of 0.942 (experiment 4, one noise variance: 0.602). That passes the 0.79 mark. The fitted `hidden_c` correlates 0.83 with the truth, with an RMS error of 141 m/s against the field's 260. The operator match rises at every ray update, and the fitted speckle level ends at the true skull's value. Both evidence checks miss narrowly: the final scores 4 per image above the true skull, on fitted and held-out images alike, so a small misspecification remains but no overfitting. Adds the pre-registration of run B3 (run B with the speckle-noise evidence), which checks whether run B's stall at 0.69 came from its noise model. Results and reading in `docs/PLAN-skull-speed.md`.
+- **Why:** experiment 7 showed the one-variance evidence ranked skulls wrongly. This tests whether fixing it fixes the estimate.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — Fix the signal-noise refinement on a GPU
 - **What:** the noise parameters of `scripts/refine_skull_speed3d.py` now live on the CPU with `z`, and their variance moves to the device. On a GPU, L-BFGS failed to gather the gradients of `z` (CPU) and the noise parameters (GPU) into one vector, so experiment 8a crashed after its first evaluation (Adroit job 3509240; 8b, 3509241, was cancelled). Commit 9015277 had moved the parameter to the device; experiments 4 and 5 ran before it and are unaffected.
 - **Why:** to run experiment 8.
