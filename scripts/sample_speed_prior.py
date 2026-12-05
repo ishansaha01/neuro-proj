@@ -36,11 +36,11 @@ from neurosim.data.volume import (
     matrix_transducer,
     medium_grid_3d,
     probe_frame,
+    subject_medium_3d,
 )
-from neurosim.head.ablations import apply_skull_effects, remove_hidden_sound_speed
+from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
-from neurosim.head.plane import sample_frame
 from neurosim.recon.seeding import SAMPLING_STREAM, torch_generator
 from neurosim.recon.speed_prior import (
     ConditionedDenoiser,
@@ -102,7 +102,7 @@ def main(argv: list[str]) -> int:
     head = generate_head(cfg.head, tree)
     frame = probe_frame(head, cfg)
     grid = medium_grid_3d(cfg, matrix_transducer(cfg))
-    true = apply_skull_effects(sample_frame(head, frame, grid, head.materials), cfg.effects)
+    true = subject_medium_3d(head, frame, grid, cfg)
     visible = remove_hidden_sound_speed(true)
     with h5py.File(args.ct_run, "r") as run:
         if int(run.attrs["root_seed"]) != args.seed:

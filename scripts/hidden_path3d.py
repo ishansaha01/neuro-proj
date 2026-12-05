@@ -45,14 +45,14 @@ from neurosim.data.volume import (
     probe_frame,
     roi_grid,
     sequence_3d,
+    subject_medium_3d,
 )
 from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank
 from neurosim.fus.pulse import band_frequencies
 from neurosim.fus.types import RayBank
-from neurosim.head.ablations import apply_skull_effects, remove_hidden_sound_speed
+from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
-from neurosim.head.plane import sample_frame
 
 
 def smooth_in_mask(values: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
@@ -89,9 +89,7 @@ def main(argv: list[str]) -> int:
     head = generate_head(cfg.head, SeedTree(args.seed))
     transducer = matrix_transducer(cfg)
     grid = medium_grid_3d(cfg, transducer)
-    true = apply_skull_effects(
-        sample_frame(head, probe_frame(head, cfg), grid, head.materials), cfg.effects
-    )
+    true = subject_medium_3d(head, probe_frame(head, cfg), grid, cfg)
     visible = remove_hidden_sound_speed(true)
     in_skull = skull_mask(true.labels)
     hidden = true.hidden_c.astype(np.float64)

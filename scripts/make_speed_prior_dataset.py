@@ -41,11 +41,10 @@ from neurosim.data.volume import (
     matrix_transducer,
     medium_grid_3d,
     probe_frame,
+    subject_medium_3d,
     whole_head_ct,
 )
-from neurosim.head.ablations import apply_skull_effects
 from neurosim.head.generate import generate_head
-from neurosim.head.plane import sample_frame
 from neurosim.head.types import Tissue
 
 FIRST_SEED = 20000
@@ -89,8 +88,7 @@ def main(argv: list[str]) -> int:
         for attempt in range(MAX_ATTEMPTS):
             run_cfg = dataclasses.replace(cfg, probe=draw_pose(tree, pose, attempt))
             frame = probe_frame(head, run_cfg)
-            true = apply_skull_effects(sample_frame(head, frame, grid, head.materials),
-                                       cfg.effects)
+            true = subject_medium_3d(head, frame, grid, cfg)
             if np.all(true.labels[:, :, 0] == Tissue.BACKGROUND):  # the array face, z = 0
                 break
         else:

@@ -49,6 +49,7 @@ from neurosim.data.volume import (
     probe_frame,
     roi_grid,
     sequence_3d,
+    subject_medium_3d,
 )
 from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank
 from neurosim.fus.pulse import band_frequencies
@@ -92,7 +93,7 @@ def build_operator(
     transducer = matrix_transducer(cfg)
     frame = probe_frame(head, cfg)
     grid = medium_grid_3d(cfg, transducer)
-    true = apply_skull_effects(sample_frame(head, frame, grid, head.materials), cfg.effects)
+    true = subject_medium_3d(head, frame, grid, cfg)
     if speed_samples is not None:
         draws = np.load(speed_samples)["draws"]
         speed = draws.mean(axis=0) if task == 2 else draws[task - 3]

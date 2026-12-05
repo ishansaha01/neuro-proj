@@ -51,16 +51,16 @@ from neurosim.data.volume import (
     probe_frame,
     roi_grid,
     sequence_3d,
+    subject_medium_3d,
 )
 from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank
 from neurosim.fus.backends.frozen_ray3d import freeze_rays
 from neurosim.fus.beamform3d import make_beamformer_3d
 from neurosim.fus.pulse import band_frequencies
 from neurosim.fus.types import RayBank
-from neurosim.head.ablations import apply_skull_effects, remove_hidden_sound_speed
+from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
-from neurosim.head.plane import sample_frame
 from neurosim.recon.control3d import load_subject, noisy_images
 from neurosim.recon.evidence_torch import log_evidence, prior_tensors
 from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
@@ -107,9 +107,7 @@ def main(argv: list[str]) -> int:
     head = generate_head(cfg.head, SeedTree(args.seed))
     transducer, roi = matrix_transducer(cfg), roi_grid(cfg)
     grid = medium_grid_3d(cfg, transducer)
-    true = apply_skull_effects(
-        sample_frame(head, probe_frame(head, cfg), grid, head.materials), cfg.effects
-    )
+    true = subject_medium_3d(head, probe_frame(head, cfg), grid, cfg)
     visible = remove_hidden_sound_speed(true)
     mask = skull_mask(true.labels)
     micro = cfg.head.microstructure

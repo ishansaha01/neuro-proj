@@ -48,14 +48,14 @@ from neurosim.data.volume import (
     probe_frame,
     roi_grid,
     sequence_3d,
+    subject_medium_3d,
 )
 from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank
 from neurosim.fus.pulse import band_frequencies
 from neurosim.fus.types import RayBank
-from neurosim.head.ablations import apply_skull_effects, remove_hidden_sound_speed
+from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
-from neurosim.head.plane import sample_frame
 from neurosim.recon.metrics import operator_agreement
 
 CASES = ("ct_visible", "true", "exported")
@@ -113,7 +113,7 @@ def main(argv: list[str]) -> int:
     transducer = matrix_transducer(cfg)
     frame = probe_frame(head, cfg)
     grid = medium_grid_3d(cfg, transducer)
-    true = apply_skull_effects(sample_frame(head, frame, grid, head.materials), cfg.effects)
+    true = subject_medium_3d(head, frame, grid, cfg)
     visible = remove_hidden_sound_speed(true)
     medium_ct, _, _ = ct_volume_medium(CtVolume(hu=ct_hu, grid=head.grid), frame, grid, cfg, tree)
     speeds = speed_map_summary(

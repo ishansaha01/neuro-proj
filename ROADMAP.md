@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — One helper for the subject's true medium
+- **What:** the subject's true medium on a grid, `apply_skull_effects(sample_frame(head, frame, grid, head.materials), cfg.effects)`, was written out in six scripts; it is now `data.volume.subject_medium_3d(head, frame, grid, cfg)`, used by all six (`refine_skull_speed3d.py`, `hidden_path3d.py`, `hidden_prior_ensemble3d.py`, `sample_speed_prior.py`, `speed_ceiling3d.py`, `make_speed_prior_dataset.py`). The scripts' outputs do not change. `data.volume.build_volume_scene` keeps its own sampling (it also samples the voxel grid from the same frame).
+- **Why:** CLAUDE.md section 2 (no duplication); found while adding a seventh copy for experiment 6.
+- **Evals:** none affected. Unit suite: 931 passed.
+- **Files:** `src/neurosim/data/volume.py`, the six scripts above, `ROADMAP.md`.
+
 ### 2026-12-05 — D-035 experiment 5: held-out and noise-free refinements, criteria fixed before the runs
 - **What:** `scripts/refine_skull_speed3d.py` gains `--images clean` (fit the noise-free images `A X` in the noisy images' units) and `--hold-out` (fit the even-numbered images; score each ray update's frozen operator, and the start, final and true operators, on the odd-numbered ones too). The evidence scoring is one local function instead of an inline block. The Slurm script of experiments 4 and 5 moves into the repo as `scripts/adroit/refine_speed.slurm` (extra arguments through `EXTRA_ARGS`, 3.5 h limit). `docs/PLAN-skull-speed.md` fixes the criteria of experiment 5 before the runs: is experiment 4's wrong maximum overfitting to the noise draw, the noise itself, the search, or the objective.
 - **Why:** experiment 4's final skull scored above the true one; these two runs tell the causes apart. Run B2 (noise-free, 5 ray updates of 40 evaluations) was added before any result of run B, to tell a budget limit from a local maximum.
