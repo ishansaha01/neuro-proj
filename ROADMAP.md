@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-04 — D-035 first test (experiment 4): partial, 0.602; the evidence prefers a wrong skull
+- **What:** `scripts/refine_skull_speed3d.py` on subject 0 (Adroit job 3507478, commit 3853382, 119 min). Fitted to the 120 noisy images from the idealised CT, the re-traced operator reaches PSF correlation 0.602 (start 0.468; criteria fixed beforehand: 0.79 works, below 0.6 fails), so the result is partial. The final skull's evidence (1457 per image) is above the true skull's (1350), with the same scoring function, and the estimate correlates 0.39 with the true `hidden_c` at an RMS error (294 m/s) above the field's own RMS (260). The second ray update was closer to the truth (0.635, correlation 0.46) than the third. So the data carry information about the field, but the objective's maximum lies away from the truth. Next: the same run on noise-free images, and the Fisher information at the truth. Outputs and log are in `outputs/refine_speed/` (Mac and Adroit).
+- **Why:** the first test of D-035.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-04 — D-035 refinement: fits a 20 GB GPU, beamformer built once
 - **What:** `recon.forward3d` sizes its frequency chunks to a quarter of the GPU's free memory (the CPU keeps the fixed size), so the demo's refinement fits the 20 GB GPU slices of Adroit's queue as well as an A100. `delay_model_3d` takes an optional `beamformer`, so `scripts/refine_skull_speed3d.py` builds the conventional beamformer's weights once instead of at every ray update, and logs the freeze and factor times of each update. Chunking changes only the rounding.
 - **Why:** the GPU queue had only 20 GB slices free; the A100s were all busy.

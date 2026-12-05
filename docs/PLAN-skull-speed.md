@@ -338,3 +338,26 @@ Built: travel times along frozen rays and their gradient (`fus.backends.frozen_r
 - Correlation of the estimate with the true `hidden_c` in the skull.
 - Evidence of the final operator against the true one's. If the final evidence is at least the truth's while the PSF correlation stays low, the data do not determine the field, and the estimate fits the noise instead.
 - Change of the frozen operator's PSF correlation over the ray updates.
+
+**Result (Adroit job 3507478, A100 40 GB slice, commit 3853382, 119 min): partial, and the evidence prefers a wrong skull.**
+
+| | Operator PSF correlation (re-traced) | Evidence per image (noisy, fine grid) | `hidden_c` correlation with truth |
+|---|---|---|---|
+| Start (CT-visible) | 0.468 | 592 | 0 |
+| After ray update 1 (frozen) | 0.598 | 1384 | 0.33 |
+| After ray update 2 (frozen) | 0.635 | 1486 | 0.46 |
+| **Final** (after update 3, re-traced) | **0.602** | **1457** | 0.39 |
+| True skull | 1 | 1350 | 1 |
+
+- **Primary score: 0.602, partial** (0.6 to 0.79): just above the failure line, well below "works".
+- **The diagnostic fixed beforehand fires.** The final skull's evidence (1457) is above the true skull's (1350), measured with the same function, while its operator stays far from the truth. The estimate's RMS error (294 m/s) is larger than the true field's own RMS (260 m/s), so predicting zero would have been closer. Under this objective, a wrong skull explains the noisy images better than the true one by about 107 per image (13 000 in total), against a prior penalty of about 200 (|z|^2/2 with |z| = 21).
+- **More fitting made the skull worse.** From update 2 to update 3 the evidence rose (1486 to 1513, frozen) while the PSF correlation (0.635 to 0.600) and the correlation with the truth (0.46 to 0.39) fell.
+- **The frozen rays are not the cause:** the final score is re-traced. Re-tracing cost about 34 per image at the first update, as E-FUS-037 suggests.
+
+Reading: the data do carry information about `hidden_c` (correlation 0.46 at best, against 0 for prior draws). But the objective has a maximum away from the truth, so maximising it harder moves away. Experiment 2 only showed that the evidence peaks at the truth along one path the truth defined. Likely causes, to be told apart next:
+1. **Noise.** With 120 noisy images the per-pixel noise is large (fitted sigma about 0.17 in noise-floor units; per-image MAP R^2 is about 0.01 even with the true operator), and thousands of skull parameters can fit part of it.
+2. **A misspecified likelihood.** The evidence assumes Gaussian noise of one variance and a Gaussian blood prior with 100 components. The run's noise is speckle, whose variance grows with the signal (`recon.likelihood`). A flexible operator can reshape itself to fit what the Gaussian model gets wrong.
+
+**Next, one run each, criteria fixed before running:**
+- The same refinement on the noise-free images (`Subject.problem`). If it reaches the truth, noise is the limit, and the fix is pooling or more images. If it does not, the objective itself is wrong for the skull.
+- The Fisher information of the evidence at the true skull, to count how many combinations of `hidden_c` the 120 images determine.
