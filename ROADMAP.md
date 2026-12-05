@@ -284,7 +284,7 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ### 2026-12-05 — D-035 experiment 5: held-out and noise-free refinements, criteria fixed before the runs
 - **What:** `scripts/refine_skull_speed3d.py` gains `--images clean` (fit the noise-free images `A X` in the noisy images' units) and `--hold-out` (fit the even-numbered images; score each ray update's frozen operator, and the start, final and true operators, on the odd-numbered ones too). The evidence scoring is one local function instead of an inline block. The Slurm script of experiments 4 and 5 moves into the repo as `scripts/adroit/refine_speed.slurm` (extra arguments through `EXTRA_ARGS`, 3.5 h limit). `docs/PLAN-skull-speed.md` fixes the criteria of experiment 5 before the runs: is experiment 4's wrong maximum overfitting to the noise draw, the noise itself, the search, or the objective.
-- **Why:** experiment 4's final skull scored above the true one; these two runs tell the causes apart.
+- **Why:** experiment 4's final skull scored above the true one; these two runs tell the causes apart. Run B2 (noise-free, 5 ray updates of 40 evaluations) was added before any result of run B, to tell a budget limit from a local maximum.
 - **Evals:** none.
 - **Files:** `scripts/refine_skull_speed3d.py`, `scripts/adroit/refine_speed.slurm`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
 

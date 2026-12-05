@@ -377,3 +377,5 @@ Two runs of `scripts/refine_skull_speed3d.py` on subject 0 with experiment 4's s
 - **The objective is wrong** if the final's evidence is at least the truth's even without noise: the Gaussian blood prior or the single gain lets a wrong skull explain exact data better.
 
 The PSF correlation of run A is not compared with a threshold: with half the images the fit has less data than experiment 4. If run B fails numerically (the noise variance it fits can shrink until the Cholesky factorisation fails), that is reported as the result.
+
+**Run B2, noise-free with a larger budget (added before any result of run B, 5 Dec 2026):** run B with 5 ray updates of 40 evaluations (`RAY_UPDATES=5 EVALUATIONS=40`, about 4 h). If run B ends with the truth's evidence above the final's but below 0.79, B2 tells whether a larger budget closes the gap: **budget is the limit** if B2 reaches 0.79, **a local maximum or the frozen rays** if it does not.
