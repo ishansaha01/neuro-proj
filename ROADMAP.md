@@ -282,6 +282,17 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-04 — D-035: the differentiable chain from hidden speed to evidence; experiment 4 criteria
+- **What:**
+  - `fus.operators3d.operator_factors_3d`: the arrays `psf_operator_3d` multiplies, exported (as `fus.operators.operator_factors` in 2D).
+  - `recon.forward3d`: the dense 3D power Doppler operator in torch, differentiable in the bank's delays; frequency chunks are recomputed in the backward pass. Equal to `data.volume.dense_pd_operator` within 2e-4 of its peak; gradient equal to a central difference within 1e-6.
+  - `recon.evidence_torch`: the evidence of `recon.volume_inverse.log_evidences` with the data gain, by Cholesky, differentiable in the operator and the noise level (equal within 1e-10).
+  - `recon.skull_speed3d`: frozen travel times as a torch function (backward = the frozen-ray adjoint), and the Gaussian hidden-speed prior as filtered white noise. The filter is the simulator's own (`head.fields.grid_random_field`, checked equal). The scale follows from the CT-visible skull and r2, as in `head.microstructure.hidden_sound_speed`. The unknown lives on the medium grid (0.5 mm) inside the skull; its effective resolution is set by the prior's 3 mm correlation length, and it matches the grid of `recon.speed_prior`.
+  - `scripts/refine_skull_speed3d.py`: the first test of D-035 on subject 0. Its criteria are fixed in docs/PLAN-skull-speed.md (step 5, experiment 4) before the run.
+- **Why:** D-035.
+- **Evals:** none added (the unit tests check agreement with the existing numpy code; the physics is that of the evals already covering it).
+- **Files:** the modules and script above, `tests/unit/recon/test_forward3d.py`, `test_evidence_torch.py`, `test_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-04 — D-035: the skull's hidden speed from the data; travel times along frozen rays and their gradient; eval E-FUS-037 (failing)
 - **What:**
   - D-035 (decided by the user): estimate `hidden_c` on a 1 mm skull grid from the subject's images, with the physics in the loop: the evidence of all images (blood volume integrated out) as the likelihood, a prior over the speed, rays frozen and updated in an outer loop, the operator in torch.

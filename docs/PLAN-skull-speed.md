@@ -323,3 +323,18 @@ As the criterion says, the surrogate needs its rays updated during the refinemen
 ### Step 5 under D-035: frozen-ray travel times (4 Dec 2026)
 
 Built: travel times along frozen rays and their gradient (`fus.backends.frozen_ray3d`; ROADMAP change log of 4 Dec). Eval E-FUS-037 finds the frozen-ray error is not purely second order: on a tilted slab, 43 to 49 % of the delay change the tracer makes is missed at first order, though the prediction correlates 0.90 with it. That is good enough for gradient steps with ray updates in between. The cause, probably the tracer's own paths not being least-time paths, is left open. Next: the operator in torch with automatic differentiation, checked against `dense_pd_operator`, then the evidence in torch.
+
+### Step 5, experiment 4: estimate `hidden_c` from the data (D-035 first test; criteria fixed before the run, 4 Dec 2026)
+
+`scripts/refine_skull_speed3d.py`, subject 0. Start: the CT-visible medium (idealised CT: true speed minus `hidden_c`, true density, absorption and skull outline). Data: the run's 120 noisy `skull_das` images. Unknown: the hidden speed inside the skull, through the Gaussian prior with the simulator's correlation length and r2 (an oracle on the statistics, not the field). Objective: 120 × log evidence per image − |z|²/2, noise level fitted along. Three ray updates; L-BFGS with at most 30 evaluations between them. Fixed before the run.
+
+**Primary score:** PSF correlation of the final medium's re-traced operator with `op_skull_das`. Reference points: CT-visible 0.468, true `hidden_c` smoothed by 2 mm 0.790, by 1 mm 0.958.
+- **Works:** at least 0.79. The data recover structure of `hidden_c` finer than 2 mm, which the CT cannot give.
+- **Strong:** at least 0.958, the 1 mm level.
+- **Fails:** below 0.6, the step-1 gate: little of the gap closed.
+- Between 0.6 and 0.79: partial. The next checks are more evaluations or ray updates, and the identifiability count of D-035.
+
+**Diagnostics, not gates:**
+- Correlation of the estimate with the true `hidden_c` in the skull.
+- Evidence of the final operator against the true one's. If the final evidence is at least the truth's while the PSF correlation stays low, the data do not determine the field, and the estimate fits the noise instead.
+- Change of the frozen operator's PSF correlation over the ray updates.
