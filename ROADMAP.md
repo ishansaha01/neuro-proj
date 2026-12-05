@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — D-035 experiment 5, run B2: a larger budget does not help
+- **What:** run B2 (noise-free, 5 ray updates of 40 evaluations; Adroit job 3508959) ends at PSF correlation 0.685 (run B: 0.692), its correlation with `hidden_c` falling from 0.62 to 0.52 while its evidence rises (13 464 against the truth's 25 000). Pre-registered reading: a local maximum or the frozen rays, not the budget. Table in `docs/PLAN-skull-speed.md`.
+- **Why:** run B2's criterion, fixed before run B's result.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — D-035 experiment 7 passes; experiment 8 set up (refinement with signal-dependent noise)
 - **What:** experiment 7 (Adroit job 3509022): with the noise variance `a + b ybar^2` the true skull's evidence (3576 per image) is above experiment 4's final skull's (3468) and the start's (3299), and peaks at the truth along experiment 2's path; all three criteria hold (with one variance the final skull led by 107). The fitted `b` at the truth (0.585) matches the run's measured speckle (0.60). `scripts/refine_skull_speed3d.py` gains `--noise signal` (`a`, `b` fitted along with `z`; every score also gets the signal-noise evidence); the history records `noise_parameters` instead of `sigma`. Experiment 8's criteria are fixed in `docs/PLAN-skull-speed.md` before its runs.
 - **Why:** experiment 7's pre-registered consequence of passing.

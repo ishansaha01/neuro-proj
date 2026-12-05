@@ -408,6 +408,19 @@ Run B, noise-free:
 - **The search is the limit.** The true skull's evidence is far above the final's (25 000 against 12 822), and the PSF correlation stays below 0.79 (0.692). Without noise the objective ranks the truth first, but the fit stops on a lower maximum: after the first update its evidence still rises while its PSF correlation, its correlation with `hidden_c` and its RMS error all get worse (the field's extremes grow, as in experiment 4).
 - Noise costs about 0.1 of PSF correlation at the first update (0.711 against 0.592 for run A and 0.598 for experiment 4).
 
+Run B2, noise-free with 5 ray updates of 40 evaluations (Adroit job 3508959, commit 29cf40a, 3.3 h):
+
+| After ray update | PSF correlation | `hidden_c` correlation | RMS error [m/s] | Evidence (frozen) |
+|---|---|---|---|---|
+| 1 | 0.700 | 0.62 | 235 | 12 679 |
+| 2 | 0.679 | 0.57 | 316 | 13 126 |
+| 3 | 0.687 | 0.57 | 308 | 13 156 |
+| 4 | 0.682 | 0.52 | 332 | 13 409 |
+| 5 | 0.686 | 0.52 | 323 | 13 646 |
+| **Final** (re-traced) | **0.685** | 0.52 | 323 | 13 464 (true: 25 000) |
+
+- **A local maximum or the frozen rays, not the budget:** B2 does not reach 0.79 (0.685, below run B's 0.692). More evaluations raise the evidence while the field moves away from the truth.
+
 Reading: two separate problems. With noise, the evidence ranks skulls wrongly (experiment 7 tests a likelihood whose noise grows with the signal). Without noise, the search from the CT-visible skull stops on a wrong maximum near 0.70; run B2 (larger budget) and experiment 6 (how many directions the images set) bear on it.
 
 **Run B2, noise-free with a larger budget (added before any result of run B, 5 Dec 2026):** run B with 5 ray updates of 40 evaluations (`RAY_UPDATES=5 EVALUATIONS=40`, about 4 h). If run B ends with the truth's evidence above the final's but below 0.79, B2 tells whether a larger budget closes the gap: **budget is the limit** if B2 reaches 0.79, **a local maximum or the frozen rays** if it does not.
