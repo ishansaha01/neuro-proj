@@ -6,12 +6,24 @@ import numpy as np
 import pytest
 import torch
 
+from neurosim.common.constants import C_REF
 from neurosim.common.grid import Grid3D
 from neurosim.common.seeding import SeedTree
 from neurosim.fus.backends.frozen_ray3d import freeze_rays, travel_times
 from neurosim.fus.backends.phantoms import slab_volume
+from neurosim.fus.config import BeamformingConfig
+from neurosim.fus.pulse import band_frequencies
+from neurosim.fus.types import PlaneWaveSequence, RayBank
 from neurosim.head.fields import grid_random_field
-from neurosim.recon.skull_speed3d import FrozenTravelTimes, gaussian_hidden_speed
+from neurosim.recon.evidence_torch import image_moments, prior_tensors
+from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
+from neurosim.recon.skull_speed3d import (
+    FrozenTravelTimes,
+    HiddenSpeedFisher,
+    gaussian_hidden_speed,
+    lanczos,
+)
+from neurosim.recon.volume_inverse import gaussian_prior
 
 from tests.unit.fus.backends.test_bent_ray3d import ARRAY, BONE, CFG, GRID, ROI, SOFT
 
@@ -55,3 +67,62 @@ def test_the_prior_field_has_unit_variance_per_unit_noise_and_is_zero_outside_th
     values = np.concatenate([f[mask] for f in fields])
     assert np.std(values) / prior.std == pytest.approx(1.0, abs=0.08)
     assert all(np.all(f[~mask] == 0.0) for f in fields)
+
+
+def test_fisher_products_equal_the_fisher_information_of_finite_differences():
+    """In the span of three directions, `V^T F V` from products equals the Fisher matrix of
+    the Gaussian image model built from central differences of its mean and covariance."""
+    medium = slab_volume(GRID, SOFT, BONE, 9.3 * GRID.spacing, 7 * GRID.spacing, alpha_power=1.1)
+    rays, bank = freeze_rays(medium, ARRAY, ROI, CFG)
+    voxels = Grid3D((3, 2, 3), 0.75e-3, (-0.75e-3, -0.5e-3, 10.0e-3))
+    model = delay_model_3d(bank, RayBank.homogeneous(ARRAY, ROI, C_REF),
+                           band_frequencies(ARRAY, 24, 20.0), voxels,
+                           PlaneWaveSequence((-6.0, 0.0, 6.0), 500.0, 20, (4.0, 0.0, -4.0)),
+                           BeamformingConfig(), dtype=torch.complex128)
+    rng = np.random.default_rng(5)
+    speed = medium.sound_speed.astype(np.float64)
+    mask = speed > 2000.0
+    varied = speed + mask * rng.normal(scale=150.0, size=speed.shape)  # sets the prior's std
+    prior = gaussian_hidden_speed(varied, mask, GRID.spacing, 1.5e-3, 0.5)
+    evidence_prior = prior_tensors(gaussian_prior(rng.gamma(2.0, 1.0, (40, voxels.n_voxels)), 4), "cpu")
+    straight = rays.path_length / C_REF
+    scale = torch.from_numpy(rng.uniform(0.5, 2.0, voxels.n_voxels))
+    with torch.no_grad():
+        base = pd_operator_3d(model, torch.from_numpy(travel_times(rays, 1.0 / speed) - straight))
+    image_mean, variance, n_images = 0.3, 1e-3 * float((base * scale[:, None]).mean()) ** 2, 7
+    fisher = HiddenSpeedFisher(rays, model, prior, speed, straight, scale, evidence_prior,
+                               1e-3, image_mean, variance, n_images)
+    directions = rng.normal(size=(3, speed.size))
+
+    def moments(theta: np.ndarray):
+        changed = speed + prior.field(torch.from_numpy((theta @ directions).reshape(speed.shape))).numpy()
+        residual = torch.from_numpy(travel_times(rays, 1.0 / changed) - straight)
+        with torch.no_grad():
+            return image_moments(pd_operator_3d(model, residual) * scale[:, None], evidence_prior,
+                                 1e-3, torch.tensor(image_mean, dtype=torch.float64),
+                                 torch.tensor(variance, dtype=torch.float64))
+
+    step = 1e-4
+    derivatives = []
+    for i in range(3):
+        ahead, behind = moments(step * np.eye(3)[i]), moments(-step * np.eye(3)[i])
+        derivatives.append([(a - b) / (2 * step) for a, b in zip(ahead, behind)])
+    mean, covariance = moments(np.zeros(3))
+    inverse = torch.linalg.inv(covariance)
+    explicit = np.array([[float(n_images * (dm_i @ inverse @ dm_j
+                                            + 0.5 * torch.trace(inverse @ ds_i @ inverse @ ds_j)))
+                          for dm_j, ds_j in derivatives] for dm_i, ds_i in derivatives])
+    from_products = directions @ np.stack([fisher(d) for d in directions]).T
+    np.testing.assert_allclose(from_products, explicit, rtol=2e-5, atol=2e-5 * np.abs(explicit).max())
+    assert np.abs(explicit).max() > 0.0
+
+
+def test_lanczos_finds_the_largest_eigenvalues_of_a_low_rank_matrix():
+    rng = np.random.default_rng(6)
+    factor = rng.normal(size=(200, 12)) * np.logspace(2, -1, 12)
+    matrix = factor @ factor.T
+    values, vectors, bounds = lanczos(lambda v: matrix @ v, rng.normal(size=200), 20)
+    expected = np.sort(np.linalg.eigvalsh(matrix))[::-1]
+    np.testing.assert_allclose(values[:12], expected[:12], rtol=1e-8)
+    np.testing.assert_allclose(vectors[0] @ matrix @ vectors[0], expected[0], rtol=1e-8)
+    assert bounds[0] < 1e-6 * expected[0]

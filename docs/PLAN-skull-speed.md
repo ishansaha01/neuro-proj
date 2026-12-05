@@ -379,3 +379,13 @@ Two runs of `scripts/refine_skull_speed3d.py` on subject 0 with experiment 4's s
 The PSF correlation of run A is not compared with a threshold: with half the images the fit has less data than experiment 4. If run B fails numerically (the noise variance it fits can shrink until the Cholesky factorisation fails), that is reported as the result.
 
 **Run B2, noise-free with a larger budget (added before any result of run B, 5 Dec 2026):** run B with 5 ray updates of 40 evaluations (`RAY_UPDATES=5 EVALUATIONS=40`, about 4 h). If run B ends with the truth's evidence above the final's but below 0.79, B2 tells whether a larger budget closes the gap: **budget is the limit** if B2 reaches 0.79, **a local maximum or the frozen rays** if it does not.
+
+### Step 5, experiment 6: how many combinations of `hidden_c` do the images determine? (reading fixed before the run, 5 Dec 2026)
+
+The Fisher information of the subject's 120 noisy `skull_das` images in the white noise `z` of the Gaussian hidden-speed prior, at the true medium with its rays frozen there and the noise variance at the evidence's best (`scripts/fisher_skull_speed3d.py`, `recon.skull_speed3d.HiddenSpeedFisher`). In `z` the prior is `N(0, I)`, so each eigenvalue above 1 is a combination of the hidden speed that the images set better than the prior. The 100 largest eigenvalues come from 100 Lanczos steps (one product costs about one refinement evaluation: about 2 h on an A100). Counted: Ritz values above 1 whose residual bound is under 1 % of the value, `N1`.
+
+- **`N1` below 10:** the images set only a few global patterns of the field. Fitting `z` freely (experiment 4) cannot work; the field has to come from a prior (the learned speed prior of D-035).
+- **`N1` from 10 to 100:** the images set a coarse field. The refinement should fit the leading Fisher directions only, with the prior for the rest.
+- **`N1` at 100, the Lanczos budget (a lower bound):** the images carry many combinations; experiment 4's wrong maximum then comes from the objective (read with experiment 5), not from a lack of information.
+
+The leading eigenvectors are saved as hidden-speed maps (`modes.npy`) to see which scales and places the images inform. The Fisher information holds the noise variance fixed and uses the evidence's Gaussian model; if experiment 5 finds the likelihood misspecified, the counts are those of that model.

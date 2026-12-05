@@ -12,7 +12,7 @@ from neurosim.data.volume import dense_pd_operator
 from neurosim.fus.config import BeamformingConfig
 from neurosim.fus.pulse import band_frequencies
 from neurosim.fus.types import MatrixTransducer, PlaneWaveSequence, RayBank
-from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
+from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d, pd_operator_jvp_3d
 
 ARRAY = MatrixTransducer(n_x=6, n_y=5, pitch=1.0e-3, element_size=0.9e-3,
                          center_frequency=2.0e6, fractional_bandwidth=0.6)
@@ -86,6 +86,23 @@ def test_the_gradient_matches_a_central_difference(setup):
         behind = (weights * pd_operator_3d(model, residual - step * direction)).sum()
     numeric = float((ahead - behind) / (2 * step))
     assert float((gradient * direction).sum()) == pytest.approx(numeric, rel=1e-6)
+
+
+def test_the_directional_derivative_matches_a_central_difference(setup):
+    bank, homogeneous = setup
+    model = delay_model_3d(bank, homogeneous, FREQS, VOXELS, SEQUENCE, BEAMFORMING,
+                           dtype=torch.complex128)
+    residual = _residual(bank, torch.float64)
+    direction = torch.from_numpy(np.random.default_rng(4).normal(
+        scale=1e-8, size=(ARRAY.n_elements, ROI.n_voxels)))
+    operator, derivative = pd_operator_jvp_3d(model, residual, direction)
+    np.testing.assert_allclose(operator.numpy(), pd_operator_3d(model, residual).numpy(), rtol=1e-12)
+    step = 1e-3
+    numeric = (pd_operator_3d(model, residual + step * direction)
+               - pd_operator_3d(model, residual - step * direction)) / (2 * step)
+    np.testing.assert_allclose(derivative.numpy(), numeric.numpy(), rtol=0,
+                               atol=1e-6 * float(numeric.abs().max()))
+    assert float(numeric.abs().max()) > 1e-3 * float(operator.abs().max())
 
 
 def test_a_wrong_number_of_elements_is_refused(setup):

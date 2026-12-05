@@ -17,6 +17,9 @@ contracts them,
     H = |A|^2,
 
 the dense operator of `data.volume.dense_pd_operator` (unit tests check the two agree).
+`pd_operator_jvp_3d` also gives its directional derivative in the delays,
+`dH = 2 Re(conj(A) dA)`, by forward-mode differentiation of each chunk (for the Fisher
+information of `recon.skull_speed3d`).
 
 Memory: the factors (8 GB for the demo in complex64), plus per chunk of frequencies three
 (n_pix, n_src) complex arrays per frequency; chunks are recomputed in the backward pass, so
@@ -141,6 +144,21 @@ def _chunk_frequencies(greens: torch.Tensor, n_pix: int, n_src: int) -> int:
     return max(1, values // (3 * n_pix * n_src))
 
 
+def _frequency_chunks(model: DelayModel3D, share: int = 1) -> list[tuple[int, int]]:
+    """Frequency ranges of the chunks; `share`: how many copies of a chunk's intermediates
+    are kept at once (2 for forward-mode derivatives)."""
+    nf, _, n_src = model.greens.shape
+    per_chunk = max(1, _chunk_frequencies(model.greens, model.rx_weights.shape[2], n_src) // share)
+    return [(start, min(start + per_chunk, nf)) for start in range(0, nf, per_chunk)]
+
+
+def _source_residual(model: DelayModel3D, delay_residual: torch.Tensor) -> torch.Tensor:
+    """Delays at the sources, (n_elements, n_src), from those at the ROI nodes."""
+    if delay_residual.shape[0] != model.greens.shape[1]:
+        raise ValueError(f"{delay_residual.shape[0]} elements, the model has {model.greens.shape[1]}")
+    return (delay_residual[:, model.nodes] * model.node_weights).sum(dim=1)
+
+
 def pd_operator_3d(model: DelayModel3D, delay_residual: torch.Tensor) -> torch.Tensor:
     """Dense power Doppler operator `H = |A|^2` for the given delays.
 
@@ -150,15 +168,10 @@ def pd_operator_3d(model: DelayModel3D, delay_residual: torch.Tensor) -> torch.T
 
     Returns a real tensor, shape (n_pix, n_src), differentiable in `delay_residual`.
     """
-    if delay_residual.shape[0] != model.greens.shape[1]:
-        raise ValueError(f"{delay_residual.shape[0]} elements, the model has {model.greens.shape[1]}")
-    residual = (delay_residual[:, model.nodes] * model.node_weights).sum(dim=1)  # (n_el, n_src)
-    nf, _, n_src = model.greens.shape
-    n_pix = model.rx_weights.shape[2]
-    per_chunk = _chunk_frequencies(model.greens, n_pix, n_src)
-    psf = torch.zeros((n_pix, n_src), dtype=model.greens.dtype, device=model.greens.device)
-    for start in range(0, nf, per_chunk):
-        stop = min(start + per_chunk, nf)
+    residual = _source_residual(model, delay_residual)
+    psf = torch.zeros(model.rx_weights.shape[2], model.greens.shape[2], dtype=model.greens.dtype,
+                      device=model.greens.device)
+    for start, stop in _frequency_chunks(model):
         if residual.requires_grad:
             psf = psf + checkpoint(_chunk_psf, model, residual, start, stop, use_reentrant=False)
         else:
@@ -166,4 +179,22 @@ def pd_operator_3d(model: DelayModel3D, delay_residual: torch.Tensor) -> torch.T
     return psf.real.square() + psf.imag.square()
 
 
-__all__ = ["DelayModel3D", "delay_model_3d", "pd_operator_3d"]
+def pd_operator_jvp_3d(
+    model: DelayModel3D, delay_residual: torch.Tensor, tangent: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """`pd_operator_3d(model, delay_residual)` and its derivative along `tangent` [s] (same
+    shape as `delay_residual`): `(H, dH)`, real tensors of shape (n_pix, n_src)."""
+    residual = _source_residual(model, delay_residual.detach())
+    direction = _source_residual(model, tangent)
+    psf = torch.zeros(model.rx_weights.shape[2], model.greens.shape[2], dtype=model.greens.dtype,
+                      device=model.greens.device)
+    d_psf = torch.zeros_like(psf)
+    for start, stop in _frequency_chunks(model, share=2):
+        value, derivative = torch.func.jvp(
+            lambda r, start=start, stop=stop: _chunk_psf(model, r, start, stop),
+            (residual,), (direction,))
+        psf, d_psf = psf + value, d_psf + derivative
+    return psf.real.square() + psf.imag.square(), 2.0 * (psf.conj() * d_psf).real
+
+
+__all__ = ["DelayModel3D", "delay_model_3d", "pd_operator_3d", "pd_operator_jvp_3d"]

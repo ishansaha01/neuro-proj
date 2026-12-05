@@ -36,6 +36,7 @@ STREAMS: tuple[str, ...] = (
     "decoding_folds",
     "spontaneous_fluctuations",
     "noise_lab",
+    "fisher_lanczos",
 )
 
 # SeedSequence consumes spawn-key entries as 32-bit words and splits larger
