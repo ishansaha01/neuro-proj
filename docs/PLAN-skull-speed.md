@@ -389,3 +389,16 @@ The Fisher information of the subject's 120 noisy `skull_das` images in the whit
 - **`N1` at 100, the Lanczos budget (a lower bound):** the images carry many combinations; experiment 4's wrong maximum then comes from the objective (read with experiment 5), not from a lack of information.
 
 The leading eigenvectors are saved as hidden-speed maps (`modes.npy`) to see which scales and places the images inform. The Fisher information holds the noise variance fixed and uses the evidence's Gaussian model; if experiment 5 finds the likelihood misspecified, the counts are those of that model.
+
+### Step 5, experiment 7: an evidence whose noise grows with the signal (criterion fixed before the run, 5 Dec 2026)
+
+**Why.** Run A of experiment 5 gave its first held-out score before its end: after one ray update the fitted skull scored 1382.5 per image on the 60 images it never saw, against 1347.2 for the true skull on the same images (`operator_evidence`, fine grid, Mac). So the wrong skull explains unseen images better too: not overfitting to the noise draw, a misspecified likelihood (cause 2 of experiment 4). The run's noise confirms it: noise minus the noise-free image `A X`, per voxel over the 120 images, has variance `0.0056 + 0.60 s^2` in noise-floor units (`s` the voxel's mean noise-free signal; standard deviation 0.07 at the dimmest fifth of voxels, 0.38 at the brightest), skewness 0.54: speckle, whose variance grows with the signal. The evidence assumes one variance for every voxel (about 0.17^2).
+
+**Change.** Per-voxel noise variance `v_p = a + b ybar_p^2`, `ybar_p` the voxel's mean over the images (from the data only, so an operator cannot shape it), `a` and `b` maximised with the evidence as `v` was. The evidence stays Gaussian and exact (Cholesky).
+
+**Criterion, on the run's 120 noisy images, subject 0, every operator scored the same way on the Mac:**
+1. the true skull's evidence is above experiment 4's final skull's (the ranking the present evidence gets wrong);
+2. it is above experiment 4's start (the CT-visible skull);
+3. along experiment 2's path it rises monotonically over a = 0, 0.25, 0.5, 0.75, 0.9, 1 and a = 1 beats a = 1.1 and 1.25.
+
+**Passes** if all three hold: rerun the refinement on the noisy images with it (experiment 4's settings). **If 1 fails**, a Gaussian likelihood with this variance is not enough, and the next step is the speckle likelihood (`recon.likelihood`).

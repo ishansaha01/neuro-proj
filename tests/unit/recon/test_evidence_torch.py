@@ -6,7 +6,12 @@ import numpy as np
 import pytest
 import torch
 
-from neurosim.recon.evidence_torch import log_evidence, prior_tensors
+from neurosim.recon.evidence_torch import (
+    fit_signal_noise,
+    log_evidence,
+    prior_tensors,
+    signal_noise_variance,
+)
 from neurosim.recon.volume_inverse import gaussian_prior, log_evidences, operator_gain
 
 
@@ -59,3 +64,38 @@ def test_the_gradient_matches_a_central_difference():
         numeric_v = (at(0.0, step) - at(0.0, -step)) / (2 * step)
     assert float((grad_b * direction).sum()) == pytest.approx(numeric_b, rel=1e-5)
     assert float(grad_v) == pytest.approx(numeric_v, rel=1e-5)
+
+
+def test_one_variance_per_pixel_equal_to_a_constant_is_the_constant():
+    operator, images, prior = _problem(4)
+    tensors = prior_tensors(prior, "cpu")
+    variance = torch.tensor(0.003, dtype=torch.float64)
+    args = (torch.from_numpy(operator), torch.from_numpy(images), tensors, 1e-3)
+    assert float(log_evidence(*args, variance.expand(operator.shape[0]).clone())) == pytest.approx(
+        float(log_evidence(*args, variance)), rel=1e-12)
+
+
+def test_the_signal_noise_fit_recovers_signal_dependent_noise():
+    """Images whose noise variance is a + b mean^2: the fit beats every single variance and
+    finds a and b within a factor of two."""
+    rng = np.random.default_rng(5)
+    n_pix, n_vox, n_img = 60, 40, 400
+    prior = gaussian_prior(rng.gamma(2.0, 1.0, size=(200, n_vox)), 6)
+    operator = rng.uniform(0.0, 1.0, size=(n_pix, n_vox)) ** 4
+    x = rng.multivariate_normal(prior.mean, prior.components @ prior.components.T
+                                + prior.floor * np.eye(n_vox), size=n_img).T
+    clean = operator @ x * 1e-3
+    variance = 1e-4 + 0.3 * clean.mean(axis=1, keepdims=True) ** 2
+    images = clean + rng.normal(size=clean.shape) * np.sqrt(variance)
+    tensors = prior_tensors(prior, "cpu")
+    fit = fit_signal_noise(torch.from_numpy(operator), torch.from_numpy(images), tensors, 1e-3)
+    constant = max(float(log_evidence(torch.from_numpy(operator), torch.from_numpy(images), tensors,
+                                      1e-3, torch.tensor(v, dtype=torch.float64)))
+                   for v in np.logspace(-5, 0, 101) * float(images.var()))
+    assert fit.log_evidence > constant
+    assert 0.15 < fit.speckle < 0.6
+    assert 0.5e-4 < fit.electronic < 2e-4
+    pixel_mean = torch.from_numpy(images).mean(dim=1)
+    np.testing.assert_allclose(
+        signal_noise_variance(pixel_mean, torch.tensor(1e-4), torch.tensor(0.3)).numpy(),
+        1e-4 + 0.3 * pixel_mean.numpy() ** 2)
