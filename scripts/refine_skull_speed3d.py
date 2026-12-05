@@ -22,6 +22,9 @@ Two diagnostics of why the evidence can prefer a wrong skull (docs/PLAN-skull-sp
 experiment 5): `--images clean` fits the noise-free images `A X` instead of the run's noisy
 ones; `--hold-out` fits the even-numbered images only and scores every ray update's frozen
 operator, and the final scores, on the odd-numbered ones too (held-out evidence).
+`--noise signal` (experiment 8) uses the noise variance `a + b ybar^2` that grows with each
+voxel's mean image (`recon.evidence_torch.signal_noise_variance`), `a` and `b` fitted along,
+and adds that model's evidence (`fit_signal_noise`) to every score.
 
 Scale (demo): the frozen rays hold 1.65 GB, the operator's factors 8 GB on the device; one
 evaluation is two frozen-ray passes on the CPU (about 7 s each on 16 cores) and one operator
@@ -62,7 +65,13 @@ from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
 from neurosim.recon.control3d import load_subject, noisy_images
-from neurosim.recon.evidence_torch import log_evidence, prior_tensors
+from neurosim.recon.evidence_torch import (
+    NOISE_STARTS,
+    fit_signal_noise,
+    log_evidence,
+    prior_tensors,
+    signal_noise_variance,
+)
 from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
 from neurosim.recon.metrics import operator_agreement
 from neurosim.recon.skull_speed3d import FrozenTravelTimes, gaussian_hidden_speed
@@ -92,6 +101,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--images", choices=("noisy", "clean"), default="noisy")
     parser.add_argument("--hold-out", action="store_true",
                         help="fit the even-numbered images, score on the odd-numbered ones too")
+    parser.add_argument("--noise", choices=("constant", "signal"), default="constant",
+                        help="one noise variance, or one growing with the signal")
     args = parser.parse_args(argv)
     start = time.time()
     cfg = from_dict(VolumeRunConfig, load_yaml(args.config))
@@ -125,23 +136,38 @@ def main(argv: list[str]) -> int:
     images_np = all_images[:, ::2] if args.hold_out else all_images
     held_out_np = all_images[:, 1::2] if args.hold_out else None
     prior_np = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
+    prior_t = prior_tensors(prior_np, device)
     truth = subject.operator(f"op_{SERIES}")
 
     def evidence_of(operator: np.ndarray, images: np.ndarray) -> dict:
         """Log evidence per image on the fine noise grid (`operator_evidence`)."""
         fit = operator_evidence(operator.astype(np.float64) / floor[:, None], images, prior_np,
                                 subject.cell_volume, GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
-        return {"log_evidence_per_image": fit.log_evidence,
-                "evidence_at_grid_edge": fit.at_grid_edge}
+        score = {"log_evidence_per_image": fit.log_evidence,
+                 "evidence_at_grid_edge": fit.at_grid_edge}
+        if args.noise == "signal":
+            signal = fit_signal_noise(torch.from_numpy(operator.astype(np.float64) / floor[:, None])
+                                      .to(device), torch.from_numpy(images).to(device), prior_t,
+                                      subject.cell_volume)
+            score["signal_noise"] = dataclasses.asdict(signal)
+        return score
+
     images = torch.from_numpy(images_np).to(device)
     floor_t = torch.from_numpy(floor.astype(np.float64)).to(device)
-    prior_t = prior_tensors(prior_np, device)
     n_images = images_np.shape[1]
     visible_speed = torch.from_numpy(visible.sound_speed.astype(np.float64))
 
     z = torch.zeros(grid.shape, dtype=torch.float64, requires_grad=True)
-    log_variance = torch.tensor(float(np.log(np.var(images_np))), dtype=torch.float64,
-                                requires_grad=True)
+    pixel_mean = images.mean(dim=1)
+    start_noise = NOISE_STARTS[0] if args.noise == "signal" else (float(np.var(images_np)),)
+    noise_logs = torch.tensor(np.log(start_noise), dtype=torch.float64, device=device,
+                              requires_grad=True)
+
+    def noise_variance() -> torch.Tensor:
+        if args.noise == "signal":
+            return signal_noise_variance(pixel_mean, *noise_logs.exp())
+        return noise_logs.exp()[0]
+
     history: list[dict] = []
     updates: list[dict] = []
 
@@ -164,10 +190,10 @@ def main(argv: list[str]) -> int:
             residual = (FrozenTravelTimes.apply(slowness, rays) - straight).to(device, torch.float32)
             operator = pd_operator_3d(model, residual)
             evidence = log_evidence(operator.double() / floor_t[:, None], images, prior_t,
-                                    subject.cell_volume, log_variance.exp())
+                                    subject.cell_volume, noise_variance())
             return -(n_images * evidence) + 0.5 * z.square().sum(), evidence, operator
 
-        optimizer = torch.optim.LBFGS([z, log_variance], max_iter=args.evaluations,
+        optimizer = torch.optim.LBFGS([z, noise_logs], max_iter=args.evaluations,
                                       max_eval=args.evaluations, history_size=10,
                                       line_search_fn="strong_wolfe")
 
@@ -178,7 +204,7 @@ def main(argv: list[str]) -> int:
             loss.backward()
             history.append({"update": update, "loss": float(loss), "evidence": float(evidence),
                             "z_norm": float(z.detach().norm()),
-                            "sigma": float(log_variance.detach().exp().sqrt()),
+                            "noise_parameters": noise_logs.detach().exp().tolist(),
                             "seconds": time.time() - t})
             print(json.dumps(history[-1]), flush=True)
             return loss

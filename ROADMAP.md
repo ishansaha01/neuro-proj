@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — D-035 experiment 7 passes; experiment 8 set up (refinement with signal-dependent noise)
+- **What:** experiment 7 (Adroit job 3509022): with the noise variance `a + b ybar^2` the true skull's evidence (3576 per image) is above experiment 4's final skull's (3468) and the start's (3299), and peaks at the truth along experiment 2's path; all three criteria hold (with one variance the final skull led by 107). The fitted `b` at the truth (0.585) matches the run's measured speckle (0.60). `scripts/refine_skull_speed3d.py` gains `--noise signal` (`a`, `b` fitted along with `z`; every score also gets the signal-noise evidence); the history records `noise_parameters` instead of `sigma`. Experiment 8's criteria are fixed in `docs/PLAN-skull-speed.md` before its runs.
+- **Why:** experiment 7's pre-registered consequence of passing.
+- **Evals:** none.
+- **Files:** `scripts/refine_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — D-035 experiment 5, runs A and B: not overfitting (a misspecified likelihood), and the search stops near 0.70 without noise
 - **What:** results of `scripts/refine_skull_speed3d.py --hold-out` (Adroit job 3508899) and `--images clean` (3508900), commit 440235a. Run A: the final skull scores 1421 per image on 60 held-out noisy images, the true skull 1347, so a wrong skull explains unseen images better (not overfitting; the likelihood is misspecified); held-out evidence rises past the best update (PSF 0.652 at update 2, final 0.612), so it is no stopping rule. Run B: on noise-free images the true skull's evidence (25 000) is far above the final's (12 822), but the PSF correlation stops at 0.692 (0.711 after the first update, then slowly worse): the objective is right, the search stops on a lower maximum. Tables in `docs/PLAN-skull-speed.md`.
 - **Why:** experiment 5's criteria, fixed before the runs.

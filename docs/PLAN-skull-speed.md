@@ -434,3 +434,31 @@ The leading eigenvectors are saved as hidden-speed maps (`modes.npy`) to see whi
 3. along experiment 2's path it rises monotonically over a = 0, 0.25, 0.5, 0.75, 0.9, 1 and a = 1 beats a = 1.1 and 1.25.
 
 **Passes** if all three hold: rerun the refinement on the noisy images with it (experiment 4's settings). **If 1 fails**, a Gaussian likelihood with this variance is not enough, and the next step is the speckle likelihood (`recon.likelihood`).
+
+**Result (Adroit job 3509022, A40, commit f012c88, `scripts/rank_noise_models3d.py`): passes.** Log evidence per image of the 120 noisy images:
+
+| Operator | PSF corr | One noise variance | Signal-dependent noise | Fitted `b` |
+|---|---|---|---|---|
+| a = 0 (CT-visible; experiment 4's start) | 0.468 | 592 | 3299 | 0.730 |
+| a = 0.25 | 0.564 | 738 | 3361 | 0.692 |
+| a = 0.5 | 0.697 | 939 | 3443 | 0.650 |
+| a = 0.75 | 0.879 | 1170 | 3536 | 0.607 |
+| a = 0.9 | 0.975 | 1297 | 3571 | 0.589 |
+| **a = 1 (true)** | 1 | 1350 | **3576** | 0.585 |
+| a = 1.1 | 0.976 | 1343 | 3558 | 0.592 |
+| a = 1.25 | 0.883 | 1220 | 3501 | 0.619 |
+| **Experiment 4's final** | 0.602 | **1457** | 3468 | 0.627 |
+
+1. The true skull is above experiment 4's final skull: 3576 against 3468 (with one variance the final led by 107). **Holds.**
+2. Above the start: 3576 against 3299. **Holds.**
+3. Monotone from a = 0 to 1 (3299, 3361, 3443, 3536, 3571, 3576), and a = 1 beats 1.1 (3558) and 1.25 (3501). **Holds.**
+
+The fitted `a` is 0.0050 to 0.0051 for every operator and `b` at the true skull is 0.585, against the run's measured noise `0.0056 + 0.60 s^2`. Wrong operators raise `b` (to 0.73 for the CT-visible skull): the model reads their misfit as extra speckle. The new model fits the images far better than one variance (3576 against 1350 per image for the true skull).
+
+### Step 5, experiment 8: the refinement with signal-dependent noise (criteria fixed before the runs, 5 Dec 2026)
+
+Experiment 7 passed, so the refinement is rerun on the noisy images with `--noise signal` (`a` and `b` fitted along with `z`). Two runs at once on Adroit, each about 2 h:
+- **8a:** experiment 4's settings (all 120 noisy images, 3 ray updates of 30 evaluations). Primary score, as experiment 4: PSF correlation of the re-traced final operator. **Works** at 0.79 or more, **partial** from 0.6 to 0.79, **fails** below 0.6. Diagnostic: the true skull's signal-noise evidence at least the final's (the objective's maximum is not elsewhere). Reference: run B, noise-free, stopped at 0.692 on a lower maximum of a correct objective; reaching it would mean the noise is no longer the limit, the search is.
+- **8b:** the same with `--hold-out`. **The misspecification is fixed** if the true skull's signal-noise evidence on the 60 held-out images is above the final's (in run A, with one variance, the final led by 74).
+
+The Fisher count of experiment 6 used one noise variance and is to be recomputed with this model if 8a works.
