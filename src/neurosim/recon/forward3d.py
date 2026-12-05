@@ -20,7 +20,9 @@ the dense operator of `data.volume.dense_pd_operator` (unit tests check the two 
 
 Memory: the factors (8 GB for the demo in complex64), plus per chunk of frequencies three
 (n_pix, n_src) complex arrays per frequency; chunks are recomputed in the backward pass, so
-a gradient keeps one chunk's intermediates at a time. Cost of one assembly: about
+a gradient keeps one chunk's intermediates at a time. On a GPU the chunk is sized to a
+quarter of the free memory (`_chunk_frequencies`), so the demo also fits a 20 GB GPU; the
+chunking changes only the rounding. Cost of one assembly: about
 `nf * n_pix * n_src * (n_elements + n_transmits)` complex multiply-adds, twice that more
 for the gradient.
 """
@@ -36,14 +38,18 @@ import torch
 from torch.utils.checkpoint import checkpoint
 
 from neurosim.common.grid import Grid3D
+from neurosim.fus.beamform3d import Beamformer3D
 from neurosim.fus.config import BeamformingConfig
 from neurosim.fus.greens3d import trilinear_weights
 from neurosim.fus.operators3d import operator_factors_3d
 from neurosim.fus.types import PlaneWaveSequence, RayBank
 
-# Complex values of the (n_pix, n_src) intermediates kept at once (three per frequency); 3e8
-# complex64 values are 2.4 GB.
+# Complex values of the (n_pix, n_src) intermediates kept at once (three per frequency) on
+# the CPU; 3e8 complex64 values are 2.4 GB.
 _CHUNK_VALUES = 300_000_000
+# Fraction of a GPU's free memory one chunk's intermediates may use; the backward pass of a
+# chunk holds a few times its forward intermediates.
+_GPU_MEMORY_FRACTION = 0.25
 
 
 @dataclass(frozen=True)
@@ -86,6 +92,7 @@ def delay_model_3d(
     sequence: PlaneWaveSequence,
     beamforming: BeamformingConfig,
     dtype: torch.dtype = torch.complex64,
+    beamformer: Beamformer3D | None = None,
 ) -> DelayModel3D:
     """The fixed tensors of the dense operator from the voxels (as sources) to the voxels
     (as pixels), data through `bank` with its delays replaced by the input, beamformed with
@@ -93,11 +100,13 @@ def delay_model_3d(
 
     bank: amplitudes and absorption of the medium (its delays are not used).
     dtype: `torch.complex64`, or `torch.complex128` for gradient checks.
+    beamformer: `fus.beamform3d.make_beamformer_3d` of `voxels`, `model_bank`, `freqs`,
+        `sequence` and `beamforming`, to reuse its weights across banks; None = compute it.
     """
     sources = voxels.coords().reshape(-1, 3)
     undelayed = dataclasses.replace(bank, delay_residual=np.zeros_like(bank.delay_residual))
     factors = operator_factors_3d(undelayed, model_bank, freqs, voxels, sources, sequence,
-                                  beamforming)
+                                  beamforming, beamformer)
     nodes, weights = trilinear_weights(bank.roi, sources)
     real = torch.float32 if dtype == torch.complex64 else torch.float64
     return DelayModel3D(
@@ -123,6 +132,15 @@ def _chunk_psf(model: DelayModel3D, residual: torch.Tensor, start: int, stop: in
                         transmit, receive)
 
 
+def _chunk_frequencies(greens: torch.Tensor, n_pix: int, n_src: int) -> int:
+    """Frequencies per chunk: `_CHUNK_VALUES` on the CPU, a share of the free memory on a GPU."""
+    values = _CHUNK_VALUES
+    if greens.device.type == "cuda":
+        free, _ = torch.cuda.mem_get_info(greens.device)
+        values = int(_GPU_MEMORY_FRACTION * free) // greens.element_size()
+    return max(1, values // (3 * n_pix * n_src))
+
+
 def pd_operator_3d(model: DelayModel3D, delay_residual: torch.Tensor) -> torch.Tensor:
     """Dense power Doppler operator `H = |A|^2` for the given delays.
 
@@ -137,7 +155,7 @@ def pd_operator_3d(model: DelayModel3D, delay_residual: torch.Tensor) -> torch.T
     residual = (delay_residual[:, model.nodes] * model.node_weights).sum(dim=1)  # (n_el, n_src)
     nf, _, n_src = model.greens.shape
     n_pix = model.rx_weights.shape[2]
-    per_chunk = max(1, _CHUNK_VALUES // (3 * n_pix * n_src))
+    per_chunk = _chunk_frequencies(model.greens, n_pix, n_src)
     psf = torch.zeros((n_pix, n_src), dtype=model.greens.dtype, device=model.greens.device)
     for start in range(0, nf, per_chunk):
         stop = min(start + per_chunk, nf)

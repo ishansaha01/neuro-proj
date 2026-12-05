@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-04 — D-035 refinement: fits a 20 GB GPU, beamformer built once
+- **What:** `recon.forward3d` sizes its frequency chunks to a quarter of the GPU's free memory (the CPU keeps the fixed size), so the demo's refinement fits the 20 GB GPU slices of Adroit's queue as well as an A100. `delay_model_3d` takes an optional `beamformer`, so `scripts/refine_skull_speed3d.py` builds the conventional beamformer's weights once instead of at every ray update, and logs the freeze and factor times of each update. Chunking changes only the rounding.
+- **Why:** the GPU queue had only 20 GB slices free; the A100s were all busy.
+- **Evals:** none affected. Unit tests unchanged and passing.
+- **Files:** `src/neurosim/recon/forward3d.py`, `scripts/refine_skull_speed3d.py`, `ROADMAP.md`.
+
 ### 2026-12-04 — D-035: the differentiable chain from hidden speed to evidence; experiment 4 criteria
 - **What:**
   - `fus.operators3d.operator_factors_3d`: the arrays `psf_operator_3d` multiplies, exported (as `fus.operators.operator_factors` in 2D).

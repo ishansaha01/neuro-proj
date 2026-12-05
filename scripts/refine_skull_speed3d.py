@@ -49,6 +49,7 @@ from neurosim.data.volume import (
 )
 from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank
 from neurosim.fus.backends.frozen_ray3d import freeze_rays
+from neurosim.fus.beamform3d import make_beamformer_3d
 from neurosim.fus.pulse import band_frequencies
 from neurosim.fus.types import RayBank
 from neurosim.head.ablations import apply_skull_effects, remove_hidden_sound_speed
@@ -110,6 +111,7 @@ def main(argv: list[str]) -> int:
                              cfg.frequencies.truncation_db)
     homogeneous = RayBank.homogeneous(transducer, roi, C_REF)
     voxels, sequence = cfg.voxels.grid(), sequence_3d(cfg)
+    beamformer = make_beamformer_3d(voxels, homogeneous, freqs, sequence, cfg.beamforming)
 
     floor = subject.noise_floor(SERIES)
     images_np = noisy_images(subject, args.run, SERIES)
@@ -134,10 +136,12 @@ def main(argv: list[str]) -> int:
     for update in range(args.ray_updates):
         t0 = time.time()
         rays, bank = freeze_rays(medium_of(z), transducer, roi, cfg.bent_ray)
-        model = delay_model_3d(bank, homogeneous, freqs, voxels, sequence,
-                               cfg.beamforming).to(device)
+        t1 = time.time()
+        model = delay_model_3d(bank, homogeneous, freqs, voxels, sequence, cfg.beamforming,
+                               beamformer=beamformer).to(device)
         straight = torch.from_numpy(rays.path_length / C_REF)
-        setup_seconds = time.time() - t0
+        setup_seconds = {"freeze": t1 - t0, "factors": time.time() - t1}
+        print(json.dumps({"update": update, "setup_seconds": setup_seconds}), flush=True)
 
         def objective() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
             slowness = 1.0 / (visible_speed + prior_hidden.field(z))
@@ -184,7 +188,8 @@ def main(argv: list[str]) -> int:
     operators = {"true": truth}
     for name, medium in (("start", visible), ("final", final)):
         bank = bent_ray3d_bank(medium, transducer, roi, cfg.bent_ray)
-        model = delay_model_3d(bank, homogeneous, freqs, voxels, sequence, cfg.beamforming).to(device)
+        model = delay_model_3d(bank, homogeneous, freqs, voxels, sequence, cfg.beamforming,
+                               beamformer=beamformer).to(device)
         residual = torch.from_numpy(bank.delay_residual.reshape(transducer.n_elements, -1)).to(device)
         with torch.no_grad():
             operator = pd_operator_3d(model, residual).cpu().numpy().astype(np.float64)
