@@ -378,6 +378,38 @@ Two runs of `scripts/refine_skull_speed3d.py` on subject 0 with experiment 4's s
 
 The PSF correlation of run A is not compared with a threshold: with half the images the fit has less data than experiment 4. If run B fails numerically (the noise variance it fits can shrink until the Cholesky factorisation fails), that is reported as the result.
 
+**Results (Adroit jobs 3508899 and 3508900, commit 440235a, 1.8 h each).**
+
+Run A, held-out (fit on the 60 even-numbered noisy images):
+
+| | PSF correlation | Evidence, fitted images | Evidence, held-out images |
+|---|---|---|---|
+| Start (CT-visible) | 0.468 | 603 | 581 |
+| After ray update 1 (frozen) | 0.592 | 1396 | 1383 |
+| After ray update 2 (frozen) | **0.652** | 1482 | 1469 |
+| After ray update 3 (frozen) | 0.603 | 1522 | **1509** |
+| **Final** (re-traced) | **0.612** | 1428 | **1421** |
+| True skull | 1 | 1354 | **1347** |
+
+- **Not overfitting.** The final skull's held-out evidence (1421) is above the true skull's (1347) on images it never saw, by 74 per image; every ray update's was too. A wrong skull explains any noisy images of this subject better than the true one: the likelihood is misspecified (cause 2 of experiment 4).
+- **Held-out evidence does not pick the best update.** It rises through update 3 (1509), while the PSF correlation peaks at update 2 (0.652). It is no stopping rule.
+
+Run B, noise-free:
+
+| | PSF correlation | `hidden_c` correlation | RMS error [m/s] | Evidence per image |
+|---|---|---|---|---|
+| Start | 0.468 | 0 | 260 | 5134 |
+| After ray update 1 | **0.711** | 0.63 | 222 | 12 482 |
+| After ray update 2 | 0.702 | 0.62 | 277 | 13 028 |
+| After ray update 3 | 0.698 | 0.59 | 297 | 13 125 |
+| **Final** (re-traced) | **0.692** | 0.59 | 297 | 12 822 |
+| True skull | 1 | 1 | 0 | **25 000** |
+
+- **The search is the limit.** The true skull's evidence is far above the final's (25 000 against 12 822), and the PSF correlation stays below 0.79 (0.692). Without noise the objective ranks the truth first, but the fit stops on a lower maximum: after the first update its evidence still rises while its PSF correlation, its correlation with `hidden_c` and its RMS error all get worse (the field's extremes grow, as in experiment 4).
+- Noise costs about 0.1 of PSF correlation at the first update (0.711 against 0.592 for run A and 0.598 for experiment 4).
+
+Reading: two separate problems. With noise, the evidence ranks skulls wrongly (experiment 7 tests a likelihood whose noise grows with the signal). Without noise, the search from the CT-visible skull stops on a wrong maximum near 0.70; run B2 (larger budget) and experiment 6 (how many directions the images set) bear on it.
+
 **Run B2, noise-free with a larger budget (added before any result of run B, 5 Dec 2026):** run B with 5 ray updates of 40 evaluations (`RAY_UPDATES=5 EVALUATIONS=40`, about 4 h). If run B ends with the truth's evidence above the final's but below 0.79, B2 tells whether a larger budget closes the gap: **budget is the limit** if B2 reaches 0.79, **a local maximum or the frozen rays** if it does not.
 
 ### Step 5, experiment 6: how many combinations of `hidden_c` do the images determine? (reading fixed before the run, 5 Dec 2026)

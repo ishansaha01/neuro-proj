@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — D-035 experiment 5, runs A and B: not overfitting (a misspecified likelihood), and the search stops near 0.70 without noise
+- **What:** results of `scripts/refine_skull_speed3d.py --hold-out` (Adroit job 3508899) and `--images clean` (3508900), commit 440235a. Run A: the final skull scores 1421 per image on 60 held-out noisy images, the true skull 1347, so a wrong skull explains unseen images better (not overfitting; the likelihood is misspecified); held-out evidence rises past the best update (PSF 0.652 at update 2, final 0.612), so it is no stopping rule. Run B: on noise-free images the true skull's evidence (25 000) is far above the final's (12 822), but the PSF correlation stops at 0.692 (0.711 after the first update, then slowly worse): the objective is right, the search stops on a lower maximum. Tables in `docs/PLAN-skull-speed.md`.
+- **Why:** experiment 5's criteria, fixed before the runs.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — Reconstructions with any skull_das operator; Adroit wrappers for scoring
 - **What:** `scripts/recon3d_dps.py` gains `--operators name=path ...` (each operator scored with the CT-guided row's recipe: one gain from the data, the Gaussian update at the D-033 mismatch level; the recipe is one local function shared with the CT row) and `--out`; volumes go next to the results file. `scripts/adroit/recon3d_dps.slurm` passes further arguments through and sets `PYTHONPATH` to the submitting checkout (it lacked the required `--prior-data`, so it could not run as written). New `scripts/adroit/score_operators.slurm` runs `scripts/score_operators3d.py` on CPUs.
 - **Why:** to measure what a better skull estimate buys in reconstruction (experiment 4's start and final operators, and experiment 2's path as a reference curve), on Adroit.
