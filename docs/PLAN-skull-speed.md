@@ -319,3 +319,7 @@ As the criterion says, the surrogate needs its rays updated during the refinemen
 1. ~~How far do rays move per step?~~ Done above: about three ray updates.
 2. **A differentiable operator** around the current rays, as planned, with ray updates in an outer loop.
 3. **Refinement** of a `hidden_c` field on a 1 mm skull grid by maximising the evidence, then with the learned prior.
+
+### Step 5 under D-035: frozen-ray travel times (4 Dec 2026)
+
+Built: travel times along frozen rays and their gradient (`fus.backends.frozen_ray3d`; ROADMAP change log of 4 Dec). Eval E-FUS-037 finds the frozen-ray error is not purely second order: on a tilted slab, 43 to 49 % of the delay change the tracer makes is missed at first order, though the prediction correlates 0.90 with it. That is good enough for gradient steps with ray updates in between. The cause, probably the tracer's own paths not being least-time paths, is left open. Next: the operator in torch with automatic differentiation, checked against `dense_pd_operator`, then the evidence in torch.

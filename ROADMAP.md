@@ -266,9 +266,35 @@ All images of one sample share their noise draws (common random numbers): on the
 
 (3) The CT-predicted operator is 135 to 218 times too dim. A single factor of the operator is estimated from the data (`operator_gain`: the mean image over the operator's prediction for the prior's mean volume, within 10 % of the best factor), and CT-guided methods may use the calibrated operator. Why the CT-derived skull attenuates about 22 dB more than the true one is a simulator question in its own right, opened as a ROADMAP item.
 
+**D-035 — Estimate the skull's hidden speed by posterior sampling with the physics in the loop.** *Decided 4 Dec by the user, choosing among three routes after step 5's first experiments (docs/PLAN-skull-speed.md, section 7).*
+The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated from the subject's own ultrasound images. The other routes are set aside. A map learned from CT to speed cannot predict this part: in the simulator it is drawn independently of the porosity, and ten exact prior draws all scored below leaving it out. A network trained to read the speed off the data directly is set aside for now, because it needs thousands of simulated subjects and cannot show when it is wrong.
+- **Unknown:** `hidden_c` on a 1 mm grid inside the skull of the acoustic box. Experiment 1 showed the operator needs it at about 1 mm.
+- **Likelihood:** the marginal likelihood (evidence) of all of a subject's images, with the blood volume integrated out under the Gaussian prior (`recon.volume_inverse`), which experiment 2 showed peaks at the true skull. The blood volume is not sampled jointly with the speed at first. With the run's noise each image's blood volume is nearly unconstrained (per-image R^2 about 0.01 even with the true operator), and in blind deconvolution the joint maximum over image and blur prefers wrong blurs while integrating the image out does not (Levin, Weiss, Durand and Freeman, CVPR 2009 and 2011). The blood volume is reconstructed afterwards from the speed samples with the existing diffusion by projection (D-034). The joint form of blind posterior sampling (BlindDPS: Chung et al., CVPR 2023) is kept as a later comparison.
+- **Forward model:**
+  - Rays are frozen in the current medium and updated in an outer loop, about three times from the CT-visible skull (experiment 3).
+  - Along frozen rays travel time is linear in the slowness. The delays and their gradient are computed without a matrix, by integrating along the rays and by the adjoint (spreading along the same rays), with the tracer's own stepping.
+  - Amplitudes and absorption stay at the frozen rays' values: with the true ones the operator gains only 0.02 in PSF correlation.
+  - The operator is assembled in torch with automatic differentiation, on a GPU. Only the medium's Green's functions depend on the speed; the beamformer weights and the reference Green's function are fixed.
+- **Prior on `hidden_c`:** first a Gaussian field with the simulator's statistics (correlation length and RMS: an oracle on the statistics, not on the field). Then the learned conditional diffusion prior (`recon.speed_prior`), with the evidence's gradient as guidance.
+- **First test:** subject 0, with criteria fixed before the run, and the Fisher information of the evidence at the true skull to count how many combinations of `hidden_c` the data determine.
+
 ---
 
 ## 3. Change log
+
+### 2026-12-04 — D-035: the skull's hidden speed from the data; travel times along frozen rays and their gradient; eval E-FUS-037 (failing)
+- **What:**
+  - D-035 (decided by the user): estimate `hidden_c` on a 1 mm skull grid from the subject's images, with the physics in the loop: the evidence of all images (blood volume integrated out) as the likelihood, a prior over the speed, rays frozen and updated in an outer loop, the operator in torch.
+  - `fus.backends.frozen_ray3d`: `freeze_rays` keeps the eikonal fields of a medium's bank (1.65 GB for the demo); `travel_times` integrates any slowness along those rays; `travel_time_gradient` is its adjoint, the gradient of a weighted sum of travel times with respect to every node's slowness; `frozen_bank` puts the frozen delays into the medium's bank. Demo timings (Mac): freezing 78 s, travel times 6.9 s, gradient 7.3 s. With the freezing medium's own slowness it gives back the bank's delays exactly, and with the true skull along CT-visible rays it reproduces experiment 3 (105.35 ns RMS).
+  - `fus.backends.bent_ray3d`: the ray step is now one function, `_advance`, used by the tracer and by the frozen rays, so both walk the same rays; `grid_bounds` and `ray_steps` replace the step settings computed inline; `trace_bent_rays3d` and `bent_ray3d_bank` take an optional `keep_field`. The bank is bit-identical to before (checked on a slab with 1.2 us of delay).
+  - **E-FUS-037 fails.** Along rays frozen in a tilted slab, a hidden-speed-like change (RMS 9 to 74 m/s) gives a mean error that is positive and grows as the square of the change (0.7, 2.5, 8.7, 33 ns), as Fermat's principle predicts. The spread around it, though, is first order: fitted exponent 1.23 against 1.6 to 2.4. Diagnosis:
+    - The spread does not shrink on a 0.25 mm grid. It is the same for rays along grid axes or diagonals and for oblique ones, so it is not the eikonal artefact of D-026.
+    - The likely cause is that the tracer's re-traced travel time is not stationary with respect to its own path. E-FUS-036, also failing, finds its times up to 0.085 period from the least-time value. To verify.
+  - **In practice:** the change of delays that frozen rays predict correlates 0.90 with the tracer's own change at every size, with an error of 43 to 49 % of it. Gradient steps go the right way, and each ray update makes the model exact again. This is enough to build the refinement on; the cause stays an open item.
+  - The registry row of E-FUS-037 was added with the generator's own row function: the result files of the other evals are not on this machine, and regenerating the whole file would have marked them "not built".
+- **Why:** D-035 needs travel times and their gradient for any candidate skull without re-tracing every time.
+- **Evals:** E-FUS-037 added (failing). E-FUS-029, 030 and 036 rely on the refactored tracer; its output is unchanged.
+- **Files:** `src/neurosim/fus/backends/frozen_ray3d.py`, `src/neurosim/fus/backends/bent_ray3d.py`, `tests/unit/fus/backends/test_frozen_ray3d.py`, `evals/fus/test_e_fus_037_frozen_ray_second_order.py`, `evals/REGISTRY.md`, `ROADMAP.md`, `docs/PLAN-skull-speed.md`.
 
 ### 2026-12-03 — Skull-speed plan, step 5: frozen rays are not accurate enough; prior draws do not help
 - **What:**
