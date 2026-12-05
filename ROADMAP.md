@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — D-035 experiment 5: held-out and noise-free refinements, criteria fixed before the runs
+- **What:** `scripts/refine_skull_speed3d.py` gains `--images clean` (fit the noise-free images `A X` in the noisy images' units) and `--hold-out` (fit the even-numbered images; score each ray update's frozen operator, and the start, final and true operators, on the odd-numbered ones too). The evidence scoring is one local function instead of an inline block. The Slurm script of experiments 4 and 5 moves into the repo as `scripts/adroit/refine_speed.slurm` (extra arguments through `EXTRA_ARGS`, 3.5 h limit). `docs/PLAN-skull-speed.md` fixes the criteria of experiment 5 before the runs: is experiment 4's wrong maximum overfitting to the noise draw, the noise itself, the search, or the objective.
+- **Why:** experiment 4's final skull scored above the true one; these two runs tell the causes apart.
+- **Evals:** none.
+- **Files:** `scripts/refine_skull_speed3d.py`, `scripts/adroit/refine_speed.slurm`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-04 — D-035 first test (experiment 4): partial, 0.602; the evidence prefers a wrong skull
 - **What:** `scripts/refine_skull_speed3d.py` on subject 0 (Adroit job 3507478, commit 3853382, 119 min). Fitted to the 120 noisy images from the idealised CT, the re-traced operator reaches PSF correlation 0.602 (start 0.468; criteria fixed beforehand: 0.79 works, below 0.6 fails), so the result is partial. The final skull's evidence (1457 per image) is above the true skull's (1350), with the same scoring function, and the estimate correlates 0.39 with the true `hidden_c` at an RMS error (294 m/s) above the field's own RMS (260). The second ray update was closer to the truth (0.635, correlation 0.46) than the third. So the data carry information about the field, but the objective's maximum lies away from the truth. Next: the same run on noise-free images, and the Fisher information at the truth. Outputs and log are in `outputs/refine_speed/` (Mac and Adroit).
 - **Why:** the first test of D-035.

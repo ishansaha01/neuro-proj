@@ -18,6 +18,11 @@ with `op_skull_das` (`recon.metrics.operator_agreement`) and the evidences of th
 starting and the true operators computed on the fine grid (`recon.volume_inverse.
 operator_evidence`). Writes `result.json` (history, scores, provenance) and `hidden.npy`.
 
+Two diagnostics of why the evidence can prefer a wrong skull (docs/PLAN-skull-speed.md,
+experiment 5): `--images clean` fits the noise-free images `A X` instead of the run's noisy
+ones; `--hold-out` fits the even-numbered images only and scores every ray update's frozen
+operator, and the final scores, on the odd-numbered ones too (held-out evidence).
+
 Scale (demo): the frozen rays hold 1.65 GB, the operator's factors 8 GB on the device; one
 evaluation is two frozen-ray passes on the CPU (about 7 s each on 16 cores) and one operator
 assembly with its gradient on the GPU.
@@ -84,6 +89,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--ray-updates", type=int, default=3)
     parser.add_argument("--evaluations", type=int, default=30)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--images", choices=("noisy", "clean"), default="noisy")
+    parser.add_argument("--hold-out", action="store_true",
+                        help="fit the even-numbered images, score on the odd-numbered ones too")
     args = parser.parse_args(argv)
     start = time.time()
     cfg = from_dict(VolumeRunConfig, load_yaml(args.config))
@@ -114,9 +122,19 @@ def main(argv: list[str]) -> int:
     beamformer = make_beamformer_3d(voxels, homogeneous, freqs, sequence, cfg.beamforming)
 
     floor = subject.noise_floor(SERIES)
-    images_np = noisy_images(subject, args.run, SERIES)
+    all_images = (noisy_images(subject, args.run, SERIES) if args.images == "noisy"
+                  else subject.images(SERIES) / floor[:, None])
+    images_np = all_images[:, ::2] if args.hold_out else all_images
+    held_out_np = all_images[:, 1::2] if args.hold_out else None
     prior_np = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
     truth = subject.operator(f"op_{SERIES}")
+
+    def evidence_of(operator: np.ndarray, images: np.ndarray) -> dict:
+        """Log evidence per image on the fine noise grid (`operator_evidence`)."""
+        fit = operator_evidence(operator.astype(np.float64) / floor[:, None], images, prior_np,
+                                subject.cell_volume, GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
+        return {"log_evidence_per_image": fit.log_evidence,
+                "evidence_at_grid_edge": fit.at_grid_edge}
     images = torch.from_numpy(images_np).to(device)
     floor_t = torch.from_numpy(floor.astype(np.float64)).to(device)
     prior_t = prior_tensors(prior_np, device)
@@ -178,6 +196,8 @@ def main(argv: list[str]) -> int:
             "hidden_correlation": float(np.corrcoef(hidden_now[mask], true.hidden_c[mask])[0, 1]),
             "hidden_rms_error": float(np.sqrt(np.mean((hidden_now[mask] - true.hidden_c[mask]) ** 2))),
         })
+        if held_out_np is not None:
+            updates[-1]["held_out"] = evidence_of(operator.cpu().numpy(), held_out_np)
         print(json.dumps(updates[-1]), flush=True)
         del model
         if device.type == "cuda":
@@ -198,10 +218,9 @@ def main(argv: list[str]) -> int:
         operators[name] = operator
         np.save(out / f"op_{name}.npy", operator.astype(np.float32))
     for name, operator in operators.items():
-        fit = operator_evidence(operator.astype(np.float64) / floor[:, None], images_np, prior_np,
-                                subject.cell_volume, GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
-        scores.setdefault(name, {})["log_evidence_per_image"] = fit.log_evidence
-        scores[name]["evidence_at_grid_edge"] = fit.at_grid_edge
+        scores.setdefault(name, {}).update(evidence_of(operator, images_np))
+        if held_out_np is not None:
+            scores[name]["held_out"] = evidence_of(operator, held_out_np)
     hidden = prior_hidden.field(z.detach()).numpy()
     np.save(out / "hidden.npy", hidden.astype(np.float32))
     result = {

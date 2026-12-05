@@ -361,3 +361,19 @@ Reading: the data do carry information about `hidden_c` (correlation 0.46 at bes
 **Next, one run each, criteria fixed before running:**
 - The same refinement on the noise-free images (`Subject.problem`). If it reaches the truth, noise is the limit, and the fix is pooling or more images. If it does not, the objective itself is wrong for the skull.
 - The Fisher information of the evidence at the true skull, to count how many combinations of `hidden_c` the 120 images determine.
+
+### Step 5, experiment 5: overfitting or a wrong objective? (criteria fixed before the runs, 5 Dec 2026)
+
+Two runs of `scripts/refine_skull_speed3d.py` on subject 0 with experiment 4's settings (3 ray updates, 30 evaluations each), run at the same time on Adroit (`scripts/adroit/refine_speed.slurm`). Estimate per run: about 2 h on an A100, as experiment 4 (119 min), plus about 2 min per held-out scoring.
+
+**Run A, held-out (`--hold-out`):** fit on the 60 even-numbered noisy images (30 per label), score on the 60 odd-numbered ones as well. The held-out evidence of the frozen operator is recorded after each ray update, and of the start, final and true operators at the end (`operator_evidence`, fine noise grid).
+- **Overfitting** if the final skull's held-out evidence is below the true skull's. The fit then explains this noise draw and not the skull, and cause 1 of experiment 4 holds.
+- **Held-out evidence picks the best update** if the update with the highest held-out evidence also has the highest PSF correlation of the three (within 0.01). Then it is a stopping rule that needs no truth.
+- **Not overfitting** if the final skull beats the truth on the held-out images too. A wrong skull then explains any noisy images of this subject better than the true one, which points to the likelihood (cause 2).
+
+**Run B, noise-free (`--images clean`):** fit the 120 noise-free images `A X` (same units as the noisy ones).
+- **Noise is the limit** if the true skull's evidence is above the final's and the PSF correlation reaches 0.79 (experiment 4's "works").
+- **The search is the limit** if the true skull's evidence is above the final's but the PSF correlation stays below 0.79: the objective is right, and the frozen rays, the evaluation budget or a local maximum stop it.
+- **The objective is wrong** if the final's evidence is at least the truth's even without noise: the Gaussian blood prior or the single gain lets a wrong skull explain exact data better.
+
+The PSF correlation of run A is not compared with a threshold: with half the images the fit has less data than experiment 4. If run B fails numerically (the noise variance it fits can shrink until the Cholesky factorisation fails), that is reported as the result.
