@@ -1,0 +1,13 @@
+# Plumbing-only 3D run for the workspace (2 cores, 7 GB): coarse head, small voxel cube.
+head:
+  grid:
+    spacing: 2.0e-3
+    region: full
+voxels:
+  shape: [7, 7, 7]
+  spacing: 1.0e-3
+  first_depth: 13.0e-3
+medium_spacing: 1.0e-3
+trials:
+  n_images: 120
+  image_interval: 1.0

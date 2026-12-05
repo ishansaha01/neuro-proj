@@ -1,0 +1,308 @@
+{
+ "f2mhz_seed0.h5": {
+  "frequency_mhz": 2.0,
+  "ct_error_ns": 190.79358123086277,
+  "ct_error_periods": 0.3815871624617255,
+  "ct_focus_error_ns": 141.985750387915,
+  "ct_focus_error_periods": 0.28397150077583,
+  "uncorrected_loss_db": -33.27262309803483,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 0.2638021013446653,
+    "rest_map_correlation": 0.0906833324889005,
+    "response_r2": -0.08265400754497532,
+    "response_r2_filtered": 0.3139873387302017
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 0.46405962621643343,
+    "rest_map_correlation": 0.03518087864697125,
+    "response_r2": 0.053367439549630524,
+    "response_r2_filtered": 0.5889478759320534
+   },
+   "skull_true": {
+    "blood_to_noise_median": 0.8345879718874045,
+    "rest_map_correlation": 0.8947444292716317,
+    "response_r2": 0.00466911848984175,
+    "response_r2_filtered": 0.6560530666202168
+   },
+   "clean_das": {
+    "blood_to_noise_median": 544.8358616486734,
+    "rest_map_correlation": 0.9474640878482974,
+    "response_r2": -0.06662334091365274,
+    "response_r2_filtered": 0.47300601237368534
+   }
+  }
+ },
+ "f2mhz_seed1.h5": {
+  "frequency_mhz": 2.0,
+  "ct_error_ns": 292.72600778226143,
+  "ct_error_periods": 0.5854520155645229,
+  "ct_focus_error_ns": 242.55905250062244,
+  "ct_focus_error_periods": 0.48511810500124486,
+  "uncorrected_loss_db": -37.306192123708925,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 0.07337719773167847,
+    "rest_map_correlation": 0.13803126166811333,
+    "response_r2": -0.048757184192768754,
+    "response_r2_filtered": 0.45866659668390886
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 0.1363551792138173,
+    "rest_map_correlation": -0.0036420140923750875,
+    "response_r2": -0.1585767232407489,
+    "response_r2_filtered": 0.033986373228375166
+   },
+   "skull_true": {
+    "blood_to_noise_median": 0.3500909147030805,
+    "rest_map_correlation": 0.8482394438368077,
+    "response_r2": -0.0550582657441967,
+    "response_r2_filtered": 0.14131718699846274
+   },
+   "clean_das": {
+    "blood_to_noise_median": 601.0179278010173,
+    "rest_map_correlation": 0.8987341587021034,
+    "response_r2": 0.01868737227582762,
+    "response_r2_filtered": 0.5191515749912395
+   }
+  }
+ },
+ "f2mhz_seed2.h5": {
+  "frequency_mhz": 2.0,
+  "ct_error_ns": 142.8424889542378,
+  "ct_error_periods": 0.28568497790847563,
+  "ct_focus_error_ns": 112.67119263792075,
+  "ct_focus_error_periods": 0.2253423852758415,
+  "uncorrected_loss_db": -33.95995199976505,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 0.2511204156988941,
+    "rest_map_correlation": 0.028470002327417077,
+    "response_r2": 0.0101969599366325,
+    "response_r2_filtered": 0.64156683636011
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 0.2934540263156361,
+    "rest_map_correlation": -0.02377631578254423,
+    "response_r2": -0.03432834591418121,
+    "response_r2_filtered": 0.5314141124095815
+   },
+   "skull_true": {
+    "blood_to_noise_median": 0.7110659041281255,
+    "rest_map_correlation": 0.9020434540058656,
+    "response_r2": 0.04057589330126243,
+    "response_r2_filtered": 0.6154731149017544
+   },
+   "clean_das": {
+    "blood_to_noise_median": 533.3491677859599,
+    "rest_map_correlation": 0.9014793456407214,
+    "response_r2": -0.04292265110345528,
+    "response_r2_filtered": 0.524256872809339
+   }
+  }
+ },
+ "f1mhz_seed0.h5": {
+  "frequency_mhz": 1.0,
+  "ct_error_ns": 192.88910879281931,
+  "ct_error_periods": 0.1928891087928193,
+  "ct_focus_error_ns": 150.0405010857577,
+  "ct_focus_error_periods": 0.15004050108575773,
+  "uncorrected_loss_db": -22.14210794264425,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 13.656524821043364,
+    "rest_map_correlation": 0.11518707499772544,
+    "response_r2": -0.01606698581666155,
+    "response_r2_filtered": 0.45458510480071435
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 19.4643161267363,
+    "rest_map_correlation": 0.01570755945226796,
+    "response_r2": 0.043333529224939604,
+    "response_r2_filtered": 0.5927893694560125
+   },
+   "skull_true": {
+    "blood_to_noise_median": 29.525173534527653,
+    "rest_map_correlation": 0.8619332843771345,
+    "response_r2": -0.032996341807246754,
+    "response_r2_filtered": 0.6200742087437922
+   },
+   "clean_das": {
+    "blood_to_noise_median": 2002.4976456535862,
+    "rest_map_correlation": 0.9256159918084133,
+    "response_r2": -0.06264413345638187,
+    "response_r2_filtered": 0.21568449104050513
+   }
+  }
+ },
+ "f1mhz_seed1.h5": {
+  "frequency_mhz": 1.0,
+  "ct_error_ns": 301.5928669955251,
+  "ct_error_periods": 0.3015928669955251,
+  "ct_focus_error_ns": 260.2204818739426,
+  "ct_focus_error_periods": 0.26022048187394264,
+  "uncorrected_loss_db": -25.086928628809986,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 6.0530982672557885,
+    "rest_map_correlation": 0.18373317435926836,
+    "response_r2": -0.062253612005562564,
+    "response_r2_filtered": 0.25786135227658635
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 9.039266522796165,
+    "rest_map_correlation": -0.020020758712292686,
+    "response_r2": -0.060884480612711345,
+    "response_r2_filtered": 0.21630474120222687
+   },
+   "skull_true": {
+    "blood_to_noise_median": 17.340045551502026,
+    "rest_map_correlation": 0.8212239221658698,
+    "response_r2": 0.01494143220907096,
+    "response_r2_filtered": 0.6195151305658133
+   },
+   "clean_das": {
+    "blood_to_noise_median": 2174.8737069155777,
+    "rest_map_correlation": 0.8982249824097721,
+    "response_r2": 0.11702624299648423,
+    "response_r2_filtered": 0.6357423400113479
+   }
+  }
+ },
+ "f1mhz_seed2.h5": {
+  "frequency_mhz": 1.0,
+  "ct_error_ns": 144.65535686075623,
+  "ct_error_periods": 0.14465535686075623,
+  "ct_focus_error_ns": 117.23973292130044,
+  "ct_focus_error_periods": 0.11723973292130044,
+  "uncorrected_loss_db": -22.441482545797797,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 13.052743652930229,
+    "rest_map_correlation": 0.006440154815205514,
+    "response_r2": -0.02401638561271824,
+    "response_r2_filtered": 0.4866036010116538
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 14.069223329219366,
+    "rest_map_correlation": -0.02516714785362001,
+    "response_r2": -0.037954826386356944,
+    "response_r2_filtered": 0.41743893735142057
+   },
+   "skull_true": {
+    "blood_to_noise_median": 25.691194016195254,
+    "rest_map_correlation": 0.8743722313924133,
+    "response_r2": 0.022518320385910617,
+    "response_r2_filtered": 0.44589464657532085
+   },
+   "clean_das": {
+    "blood_to_noise_median": 2034.047031222427,
+    "rest_map_correlation": 0.8951637026253465,
+    "response_r2": -0.004653981278256003,
+    "response_r2_filtered": 0.7094674706231099
+   }
+  }
+ },
+ "f1mhz_rayleigh_seed0.h5": {
+  "frequency_mhz": 1.0,
+  "ct_error_ns": 192.88910879281931,
+  "ct_error_periods": 0.1928891087928193,
+  "ct_focus_error_ns": 150.0405010857577,
+  "ct_focus_error_periods": 0.15004050108575773,
+  "uncorrected_loss_db": -22.14210794264425,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 0.8616685258022031,
+    "rest_map_correlation": 0.11551386970853247,
+    "response_r2": -0.011875102828517115,
+    "response_r2_filtered": 0.45730830186680116
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 1.2281153364928685,
+    "rest_map_correlation": 0.015631440057174647,
+    "response_r2": 0.031459148695415884,
+    "response_r2_filtered": 0.5824224692985236
+   },
+   "skull_true": {
+    "blood_to_noise_median": 1.8629125690964183,
+    "rest_map_correlation": 0.8621159681180939,
+    "response_r2": -0.03412581319933006,
+    "response_r2_filtered": 0.62272584699494
+   },
+   "clean_das": {
+    "blood_to_noise_median": 126.3490593796848,
+    "rest_map_correlation": 0.9256030999039612,
+    "response_r2": -0.06277924004198598,
+    "response_r2_filtered": 0.21392760359724194
+   }
+  }
+ },
+ "f1mhz_rayleigh_seed1.h5": {
+  "frequency_mhz": 1.0,
+  "ct_error_ns": 301.5928669955251,
+  "ct_error_periods": 0.3015928669955251,
+  "ct_focus_error_ns": 260.2204818739426,
+  "ct_focus_error_periods": 0.26022048187394264,
+  "uncorrected_loss_db": -25.086928628809986,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 0.38192468825308895,
+    "rest_map_correlation": 0.18480538671950042,
+    "response_r2": -0.06107408211739185,
+    "response_r2_filtered": 0.18758902753673057
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 0.5703391462857976,
+    "rest_map_correlation": -0.020215080650779815,
+    "response_r2": -0.060621094963994926,
+    "response_r2_filtered": 0.20041175807314826
+   },
+   "skull_true": {
+    "blood_to_noise_median": 1.0940828800657858,
+    "rest_map_correlation": 0.8205516299636382,
+    "response_r2": 0.021644493630725292,
+    "response_r2_filtered": 0.6057554275056127
+   },
+   "clean_das": {
+    "blood_to_noise_median": 137.22525470970137,
+    "rest_map_correlation": 0.8981869858630381,
+    "response_r2": 0.1177358482466655,
+    "response_r2_filtered": 0.6371159776131347
+   }
+  }
+ },
+ "f1mhz_rayleigh_seed2.h5": {
+  "frequency_mhz": 1.0,
+  "ct_error_ns": 144.65535686075623,
+  "ct_error_periods": 0.14465535686075623,
+  "ct_focus_error_ns": 117.23973292130044,
+  "ct_focus_error_periods": 0.11723973292130044,
+  "uncorrected_loss_db": -22.441482545797797,
+  "series": {
+   "skull_das": {
+    "blood_to_noise_median": 0.8235724690144067,
+    "rest_map_correlation": 0.005969253273410244,
+    "response_r2": -0.020176055767308743,
+    "response_r2_filtered": 0.49732527167453777
+   },
+   "skull_ct": {
+    "blood_to_noise_median": 0.8877079778873875,
+    "rest_map_correlation": -0.02516963314845899,
+    "response_r2": -0.03816705217095029,
+    "response_r2_filtered": 0.4034633412887879
+   },
+   "skull_true": {
+    "blood_to_noise_median": 1.6210048047631567,
+    "rest_map_correlation": 0.873483985009697,
+    "response_r2": 0.02393164916066204,
+    "response_r2_filtered": 0.4395568031732422
+   },
+   "clean_das": {
+    "blood_to_noise_median": 128.3396853991167,
+    "rest_map_correlation": 0.8951691623438354,
+    "response_r2": -0.004371576091046325,
+    "response_r2_filtered": 0.7096866667720602
+   }
+  }
+ }
+}

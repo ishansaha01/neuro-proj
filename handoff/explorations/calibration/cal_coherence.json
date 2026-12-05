@@ -1,0 +1,87 @@
+{
+ "3": {
+  "common": {
+   "nominal_ns": 81.21166151698628,
+   "calibrated_ns": 153.42925952578082,
+   "ratio": 1.8892515761876079
+  },
+  "node": {
+   "nominal_ns": 63.632134422665594,
+   "calibrated_ns": 82.25620712698522,
+   "ratio": 1.2926834511099754
+  },
+  "criterion_gain": 0.15488076210021973,
+  "image_correlation_nominal": 0.22365611277986913,
+  "image_correlation_calibrated": -0.2713778698331707,
+  "image_correlation_true": 0.1758676510690843,
+  "evaluations": 40
+ },
+ "4": {
+  "common": {
+   "nominal_ns": 96.718940502244,
+   "calibrated_ns": 277.14406529468033,
+   "ratio": 2.865458035990895
+  },
+  "node": {
+   "nominal_ns": 60.348059664476494,
+   "calibrated_ns": 134.5166384616678,
+   "ratio": 2.229013479630567
+  },
+  "criterion_gain": 0.2806367874145508,
+  "image_correlation_nominal": 0.13589762977109707,
+  "image_correlation_calibrated": -0.426303714286094,
+  "image_correlation_true": 0.2966774536423815,
+  "evaluations": 45
+ },
+ "5": {
+  "common": {
+   "nominal_ns": 91.71340204315861,
+   "calibrated_ns": 200.78135860813808,
+   "ratio": 2.1892259379240357
+  },
+  "node": {
+   "nominal_ns": 53.95055240270617,
+   "calibrated_ns": 123.21075132390773,
+   "ratio": 2.2837718213563174
+  },
+  "criterion_gain": 0.19022142887115479,
+  "image_correlation_nominal": 0.19408584636565276,
+  "image_correlation_calibrated": 0.20484763268122586,
+  "image_correlation_true": 0.3187474488955646,
+  "evaluations": 45
+ },
+ "6": {
+  "common": {
+   "nominal_ns": 99.69410769620744,
+   "calibrated_ns": 83.97555757163329,
+   "ratio": 0.8423322051041126
+  },
+  "node": {
+   "nominal_ns": 70.81482876884093,
+   "calibrated_ns": 56.96949619100933,
+   "ratio": 0.8044854048432911
+  },
+  "criterion_gain": 0.1475597620010376,
+  "image_correlation_nominal": 0.10379708651162932,
+  "image_correlation_calibrated": -0.06842866895980682,
+  "image_correlation_true": -0.050243736445050764,
+  "evaluations": 39
+ },
+ "7": {
+  "common": {
+   "nominal_ns": 71.27672567164502,
+   "calibrated_ns": 236.65691317211406,
+   "ratio": 3.3202551175307398
+  },
+  "node": {
+   "nominal_ns": 45.58147567579358,
+   "calibrated_ns": 111.92788828575401,
+   "ratio": 2.455556487066395
+  },
+  "criterion_gain": 0.19150245189666748,
+  "image_correlation_nominal": -0.24531949925878882,
+  "image_correlation_calibrated": -0.10089880220809644,
+  "image_correlation_true": -0.19477099548106058,
+  "evaluations": 51
+ }
+}

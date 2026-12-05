@@ -299,6 +299,12 @@ For 1, `scripts/adroit/recon3d_control.slurm` exports a subject's operators and 
 
 ## 3. Change log
 
+### 2026-12-04 — Handoff: `HANDOFF.md` and the day's scratch scripts
+- **What:** `HANDOFF.md` at the repository root (state of the work, what to run on the cluster, the findings of 4 Dec, and the next steps in order), and `handoff/` with the scratch scripts, configs and outputs behind the four exploration entries below and the reduced runs of the three code entries. The entries below say those scripts were "not in the repository" and "handed to the user": from this commit they are in `handoff/explorations/` on this branch.
+- **Why:** the user asked for everything to be put on a branch with a detailed account, for a teammate to take over.
+- **To know:** `handoff/` is not package code and is outside the rules of `CLAUDE.md` section 2 (no tests, scratch quality). It can be deleted before a merge.
+- **Evals:** none. **Files:** `HANDOFF.md`, `handoff/`, `ROADMAP.md`.
+
 ### 2026-12-04 — Exploration: 1 MHz against 2 MHz on three 2D demo scenes
 - **What:** the 2D counterpart of test 2 of D-036, run where a scene takes 2 to 4 minutes on one core. `configs/run_demo.yaml` at 2 MHz (128 elements) and at 1 MHz with 64 elements (the same 49 mm aperture at half-wavelength pitch), seeds 0, 1, 2; and the 1 MHz runs again with `electronic_snr_db` 8 instead of 20 (the 12 dB of D-037). Configs, scoring scripts and outputs are not in the repository (handed to the user, `in-progress/`). **No repository code changed.** Three scenes and one noise draw each: an orientation, not a result.
 - **Quantities that do not depend on the noise draw** (seeds 0, 1, 2; 2 MHz → 1 MHz):

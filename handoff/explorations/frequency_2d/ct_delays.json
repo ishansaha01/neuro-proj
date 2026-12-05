@@ -1,0 +1,26 @@
+{
+ "f2mhz_seed0.h5": {
+  "ct_delays": 0.6895191883741721,
+  "true_delays": 0.8511459070040034
+ },
+ "f2mhz_seed1.h5": {
+  "ct_delays": 0.2686931766746273,
+  "true_delays": 0.6001110107269741
+ },
+ "f2mhz_seed2.h5": {
+  "ct_delays": 0.6034868650109251,
+  "true_delays": 0.7452603023015354
+ },
+ "f1mhz_seed0.h5": {
+  "ct_delays": 0.5770472263101474,
+  "true_delays": 0.7901824580812185
+ },
+ "f1mhz_seed1.h5": {
+  "ct_delays": 0.3756985301431819,
+  "true_delays": 0.6289388574157893
+ },
+ "f1mhz_seed2.h5": {
+  "ct_delays": 0.5621446392457635,
+  "true_delays": 0.7107311072669715
+ }
+}

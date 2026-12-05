@@ -1,0 +1,980 @@
+{
+ "/home/claude/work/out/seed0/run3d.h5": {
+  "noise_free": {
+   "skull_das": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176266,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "skull_ct": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "skull_true": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "clean_das": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   }
+  },
+  "noisy": [
+   {
+    "skull_das": {
+     "single image, PCA10": -0.013025028537639871,
+     "trailing mean, PCA10 (preset)": 0.5473391978554925,
+     "two-stage, PCA10 + 5 taps": 0.5591342533979857,
+     "lagged PCA2 of singles": -0.12344246204497167,
+     "lagged PCA2, basis of means": 0.29336865909453447,
+     "lagged PCA3 of singles": -0.27802668487917437,
+     "lagged PCA3, basis of means": 0.286463434504863,
+     "lagged PCA5 of singles": -0.3690950694646844,
+     "lagged PCA5, basis of means": 0.19236438778722154
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.11387364549713186,
+     "trailing mean, PCA10 (preset)": 0.8112249901962689,
+     "two-stage, PCA10 + 5 taps": 0.8005881910140604,
+     "lagged PCA2 of singles": 0.3980668933585022,
+     "lagged PCA2, basis of means": 0.6812816903159734,
+     "lagged PCA3 of singles": 0.47009028930887264,
+     "lagged PCA3, basis of means": 0.7135091336047409,
+     "lagged PCA5 of singles": 0.403651239384478,
+     "lagged PCA5, basis of means": 0.684373186017615
+    },
+    "skull_true": {
+     "single image, PCA10": 0.3412623968523919,
+     "trailing mean, PCA10 (preset)": 0.6736705654217614,
+     "two-stage, PCA10 + 5 taps": 0.6749830362759586,
+     "lagged PCA2 of singles": 0.34372120542087947,
+     "lagged PCA2, basis of means": 0.6667851377084829,
+     "lagged PCA3 of singles": 0.36891836020195334,
+     "lagged PCA3, basis of means": 0.6259110373587644,
+     "lagged PCA5 of singles": 0.4739647799800507,
+     "lagged PCA5, basis of means": 0.5893225106504115
+    },
+    "clean_das": {
+     "single image, PCA10": 0.23015514547591676,
+     "trailing mean, PCA10 (preset)": 0.851537397850867,
+     "two-stage, PCA10 + 5 taps": 0.8510604003038638,
+     "lagged PCA2 of singles": 0.3107281746978796,
+     "lagged PCA2, basis of means": 0.6054938067236547,
+     "lagged PCA3 of singles": 0.4311989552707959,
+     "lagged PCA3, basis of means": 0.6360590866773697,
+     "lagged PCA5 of singles": 0.567324545485705,
+     "lagged PCA5, basis of means": 0.6803094140591006
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": -0.05280739206907281,
+     "trailing mean, PCA10 (preset)": 0.6807215019953975,
+     "two-stage, PCA10 + 5 taps": 0.6815072224619959,
+     "lagged PCA2 of singles": -0.12319207177561897,
+     "lagged PCA2, basis of means": 0.08346901893533232,
+     "lagged PCA3 of singles": -0.16497320098228996,
+     "lagged PCA3, basis of means": 0.22422260529568638,
+     "lagged PCA5 of singles": -0.3702597360124844,
+     "lagged PCA5, basis of means": 0.06896465116500905
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.13539596481806826,
+     "trailing mean, PCA10 (preset)": 0.8221366881078336,
+     "two-stage, PCA10 + 5 taps": 0.8157990284139565,
+     "lagged PCA2 of singles": 0.08799218443479895,
+     "lagged PCA2, basis of means": 0.48415856388911704,
+     "lagged PCA3 of singles": 0.18678969344606566,
+     "lagged PCA3, basis of means": 0.46467607243550335,
+     "lagged PCA5 of singles": 0.20381699728697944,
+     "lagged PCA5, basis of means": 0.5941160063255573
+    },
+    "skull_true": {
+     "single image, PCA10": 0.07086054837012112,
+     "trailing mean, PCA10 (preset)": 0.7668650495769658,
+     "two-stage, PCA10 + 5 taps": 0.7531535511670204,
+     "lagged PCA2 of singles": -0.060433551466622326,
+     "lagged PCA2, basis of means": 0.14404519850619224,
+     "lagged PCA3 of singles": -0.1307336660150773,
+     "lagged PCA3, basis of means": 0.07098707254549197,
+     "lagged PCA5 of singles": -0.2911770542212131,
+     "lagged PCA5, basis of means": 0.05603250772339863
+    },
+    "clean_das": {
+     "single image, PCA10": 0.2745471151574759,
+     "trailing mean, PCA10 (preset)": 0.8297759075562807,
+     "two-stage, PCA10 + 5 taps": 0.8139656661237291,
+     "lagged PCA2 of singles": 0.29478920760471994,
+     "lagged PCA2, basis of means": 0.7601726797623232,
+     "lagged PCA3 of singles": 0.4928252462506113,
+     "lagged PCA3, basis of means": 0.7623883192859033,
+     "lagged PCA5 of singles": 0.49136336147252824,
+     "lagged PCA5, basis of means": 0.7232912430064264
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.0600549701832801,
+     "trailing mean, PCA10 (preset)": 0.6388168338234242,
+     "two-stage, PCA10 + 5 taps": 0.6487013401139671,
+     "lagged PCA2 of singles": -0.033836944786605816,
+     "lagged PCA2, basis of means": 0.3671035856398399,
+     "lagged PCA3 of singles": -0.05649935467921252,
+     "lagged PCA3, basis of means": 0.30387484255256625,
+     "lagged PCA5 of singles": -0.02026776748727044,
+     "lagged PCA5, basis of means": 0.3280555882763465
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.10929001422574369,
+     "trailing mean, PCA10 (preset)": 0.8312620433960075,
+     "two-stage, PCA10 + 5 taps": 0.8228827709297502,
+     "lagged PCA2 of singles": -0.021276911673079768,
+     "lagged PCA2, basis of means": 0.5562933519633217,
+     "lagged PCA3 of singles": -0.08898707142819995,
+     "lagged PCA3, basis of means": 0.5603399650621881,
+     "lagged PCA5 of singles": -0.01763545697462532,
+     "lagged PCA5, basis of means": 0.7268655298911206
+    },
+    "skull_true": {
+     "single image, PCA10": 0.18447458244010706,
+     "trailing mean, PCA10 (preset)": 0.6855707084953282,
+     "two-stage, PCA10 + 5 taps": 0.6837838709851375,
+     "lagged PCA2 of singles": 0.49089230182357857,
+     "lagged PCA2, basis of means": 0.6604242812000851,
+     "lagged PCA3 of singles": 0.42203565664497145,
+     "lagged PCA3, basis of means": 0.6384140841146753,
+     "lagged PCA5 of singles": 0.4038589844806806,
+     "lagged PCA5, basis of means": 0.650746806848433
+    },
+    "clean_das": {
+     "single image, PCA10": 0.07177723781175538,
+     "trailing mean, PCA10 (preset)": 0.6687211204687038,
+     "two-stage, PCA10 + 5 taps": 0.6607261808798435,
+     "lagged PCA2 of singles": 0.26623812335235086,
+     "lagged PCA2, basis of means": 0.19065084823539724,
+     "lagged PCA3 of singles": 0.2908130931681765,
+     "lagged PCA3, basis of means": 0.324717002456808,
+     "lagged PCA5 of singles": 0.23103613469191986,
+     "lagged PCA5, basis of means": 0.4485208615520808
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.1500723740019012,
+     "trailing mean, PCA10 (preset)": 0.6806862404237404,
+     "two-stage, PCA10 + 5 taps": 0.6643433059757446,
+     "lagged PCA2 of singles": 0.23519337788301797,
+     "lagged PCA2, basis of means": 0.5455957955148616,
+     "lagged PCA3 of singles": 0.2499810596004941,
+     "lagged PCA3, basis of means": 0.5546920241461797,
+     "lagged PCA5 of singles": 0.2703303220671177,
+     "lagged PCA5, basis of means": 0.5195346217497678
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.17977401312261843,
+     "trailing mean, PCA10 (preset)": 0.7249045504628449,
+     "two-stage, PCA10 + 5 taps": 0.7403299222602141,
+     "lagged PCA2 of singles": 0.09589675556766375,
+     "lagged PCA2, basis of means": 0.49146962942740136,
+     "lagged PCA3 of singles": 0.09119861728194989,
+     "lagged PCA3, basis of means": 0.5052402346284859,
+     "lagged PCA5 of singles": -0.06837876659254372,
+     "lagged PCA5, basis of means": 0.5369316385326877
+    },
+    "skull_true": {
+     "single image, PCA10": 0.2614138046083345,
+     "trailing mean, PCA10 (preset)": 0.822185758191735,
+     "two-stage, PCA10 + 5 taps": 0.8105584236462632,
+     "lagged PCA2 of singles": 0.5431410329395225,
+     "lagged PCA2, basis of means": 0.7046309319640629,
+     "lagged PCA3 of singles": 0.5009222954457921,
+     "lagged PCA3, basis of means": 0.6806871622780917,
+     "lagged PCA5 of singles": 0.5152534573153849,
+     "lagged PCA5, basis of means": 0.7313621504419208
+    },
+    "clean_das": {
+     "single image, PCA10": 0.18072179078393857,
+     "trailing mean, PCA10 (preset)": 0.5865646433767306,
+     "two-stage, PCA10 + 5 taps": 0.5777492251260243,
+     "lagged PCA2 of singles": 0.38954731792141095,
+     "lagged PCA2, basis of means": 0.4888270236683534,
+     "lagged PCA3 of singles": 0.33466909090427466,
+     "lagged PCA3, basis of means": 0.4532043519083825,
+     "lagged PCA5 of singles": 0.1795606947983137,
+     "lagged PCA5, basis of means": 0.45364509403919273
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.21443802659089328,
+     "trailing mean, PCA10 (preset)": 0.7939001491937361,
+     "two-stage, PCA10 + 5 taps": 0.787674949327352,
+     "lagged PCA2 of singles": -0.08825566915986505,
+     "lagged PCA2, basis of means": 0.5708820168982753,
+     "lagged PCA3 of singles": 0.008019917638748097,
+     "lagged PCA3, basis of means": 0.6432910990161214,
+     "lagged PCA5 of singles": 0.17227782439427786,
+     "lagged PCA5, basis of means": 0.5804233643132621
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.06781080614134416,
+     "trailing mean, PCA10 (preset)": 0.6370217792977231,
+     "two-stage, PCA10 + 5 taps": 0.6106704651757537,
+     "lagged PCA2 of singles": 0.05275462889159943,
+     "lagged PCA2, basis of means": 0.2978870384118616,
+     "lagged PCA3 of singles": 0.050025584875844964,
+     "lagged PCA3, basis of means": 0.33206177450237306,
+     "lagged PCA5 of singles": 0.164501359164701,
+     "lagged PCA5, basis of means": 0.3314525041563713
+    },
+    "skull_true": {
+     "single image, PCA10": 0.2693486298070146,
+     "trailing mean, PCA10 (preset)": 0.8052660141730497,
+     "two-stage, PCA10 + 5 taps": 0.8021721091676974,
+     "lagged PCA2 of singles": 0.41179794076017406,
+     "lagged PCA2, basis of means": 0.712983665363897,
+     "lagged PCA3 of singles": 0.6174543227670843,
+     "lagged PCA3, basis of means": 0.719198144053061,
+     "lagged PCA5 of singles": 0.5617568736566927,
+     "lagged PCA5, basis of means": 0.6617957264264713
+    },
+    "clean_das": {
+     "single image, PCA10": 0.19551890938213623,
+     "trailing mean, PCA10 (preset)": 0.8378980224782117,
+     "two-stage, PCA10 + 5 taps": 0.832423431334264,
+     "lagged PCA2 of singles": 0.5631063630082203,
+     "lagged PCA2, basis of means": 0.7586318160504557,
+     "lagged PCA3 of singles": 0.5893911320816849,
+     "lagged PCA3, basis of means": 0.7814622461042154,
+     "lagged PCA5 of singles": 0.4945584434026826,
+     "lagged PCA5, basis of means": 0.7832311498867066
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.1363707696204196,
+     "trailing mean, PCA10 (preset)": 0.6702493400990897,
+     "two-stage, PCA10 + 5 taps": 0.6560570373131529,
+     "lagged PCA2 of singles": 0.1914928425558612,
+     "lagged PCA2, basis of means": 0.4558831122757484,
+     "lagged PCA3 of singles": 0.09243033991248228,
+     "lagged PCA3, basis of means": 0.4422806951979731,
+     "lagged PCA5 of singles": 0.08213835748041531,
+     "lagged PCA5, basis of means": 0.3322462164035812
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.15610145571985756,
+     "trailing mean, PCA10 (preset)": 0.5269000913821076,
+     "two-stage, PCA10 + 5 taps": 0.5198437261842244,
+     "lagged PCA2 of singles": 0.2735678305481978,
+     "lagged PCA2, basis of means": 0.4200204185646499,
+     "lagged PCA3 of singles": 0.2834251772037709,
+     "lagged PCA3, basis of means": 0.4069027036020485,
+     "lagged PCA5 of singles": 0.10543255792109008,
+     "lagged PCA5, basis of means": 0.33112213029889437
+    },
+    "skull_true": {
+     "single image, PCA10": 0.30783127014004497,
+     "trailing mean, PCA10 (preset)": 0.7850077981662188,
+     "two-stage, PCA10 + 5 taps": 0.7917909910417511,
+     "lagged PCA2 of singles": 0.4906739910286697,
+     "lagged PCA2, basis of means": 0.6331897184434625,
+     "lagged PCA3 of singles": 0.4246760737532923,
+     "lagged PCA3, basis of means": 0.6016119601022878,
+     "lagged PCA5 of singles": 0.4285009059076673,
+     "lagged PCA5, basis of means": 0.6204310046128673
+    },
+    "clean_das": {
+     "single image, PCA10": 0.30151855729342913,
+     "trailing mean, PCA10 (preset)": 0.7149301041145053,
+     "two-stage, PCA10 + 5 taps": 0.7391988420786815,
+     "lagged PCA2 of singles": 0.49671241944564226,
+     "lagged PCA2, basis of means": 0.7074934047197925,
+     "lagged PCA3 of singles": 0.5216405629761194,
+     "lagged PCA3, basis of means": 0.7329640932336261,
+     "lagged PCA5 of singles": 0.45349875397896877,
+     "lagged PCA5, basis of means": 0.7191181967869842
+    }
+   }
+  ]
+ },
+ "/home/claude/work/out_box_delays/seed0/run3d.h5": {
+  "noise_free": {
+   "skull_das": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "skull_ct": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176266,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "skull_true": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "clean_das": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   }
+  },
+  "noisy": [
+   {
+    "skull_das": {
+     "single image, PCA10": -0.055364797702230684,
+     "trailing mean, PCA10 (preset)": 0.49435952967691354,
+     "two-stage, PCA10 + 5 taps": 0.4706340524101785,
+     "lagged PCA2 of singles": 0.08817195221272989,
+     "lagged PCA2, basis of means": 0.05732780447707375,
+     "lagged PCA3 of singles": 0.13669736017818634,
+     "lagged PCA3, basis of means": 0.13504327787852155,
+     "lagged PCA5 of singles": 0.05102308132452882,
+     "lagged PCA5, basis of means": 0.0802972021039603
+    },
+    "skull_ct": {
+     "single image, PCA10": -0.09541346894574931,
+     "trailing mean, PCA10 (preset)": 0.6860058476948849,
+     "two-stage, PCA10 + 5 taps": 0.6629376133920998,
+     "lagged PCA2 of singles": -0.15076707838027592,
+     "lagged PCA2, basis of means": 0.05714448109015624,
+     "lagged PCA3 of singles": -0.29553101234921875,
+     "lagged PCA3, basis of means": -0.007353922000266522,
+     "lagged PCA5 of singles": -0.21712315022199768,
+     "lagged PCA5, basis of means": 0.5250826761287782
+    },
+    "skull_true": {
+     "single image, PCA10": 0.12465806196739182,
+     "trailing mean, PCA10 (preset)": 0.5378677365929891,
+     "two-stage, PCA10 + 5 taps": 0.5329393120228376,
+     "lagged PCA2 of singles": -0.021610149166003456,
+     "lagged PCA2, basis of means": 0.3687902710584329,
+     "lagged PCA3 of singles": 0.05425401831168708,
+     "lagged PCA3, basis of means": 0.32927936738732366,
+     "lagged PCA5 of singles": 0.061847860639877905,
+     "lagged PCA5, basis of means": 0.3388506590470346
+    },
+    "clean_das": {
+     "single image, PCA10": 0.2370215350879611,
+     "trailing mean, PCA10 (preset)": 0.8030757491872691,
+     "two-stage, PCA10 + 5 taps": 0.7903119878797137,
+     "lagged PCA2 of singles": 0.1052668527314724,
+     "lagged PCA2, basis of means": 0.6773514068006533,
+     "lagged PCA3 of singles": 0.268803700018004,
+     "lagged PCA3, basis of means": 0.7379563714556372,
+     "lagged PCA5 of singles": 0.5238869568303676,
+     "lagged PCA5, basis of means": 0.7437694245749383
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": -0.05274449073258225,
+     "trailing mean, PCA10 (preset)": 0.3014697460710656,
+     "two-stage, PCA10 + 5 taps": 0.2594198380086089,
+     "lagged PCA2 of singles": -0.18801936591551072,
+     "lagged PCA2, basis of means": -0.13489844973843002,
+     "lagged PCA3 of singles": -0.22443431127950886,
+     "lagged PCA3, basis of means": -0.14240724161421503,
+     "lagged PCA5 of singles": -0.46621971062360745,
+     "lagged PCA5, basis of means": -0.09574902214029746
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.07158246837675919,
+     "trailing mean, PCA10 (preset)": 0.5182466531467835,
+     "two-stage, PCA10 + 5 taps": 0.5182371065091917,
+     "lagged PCA2 of singles": -0.02656637803855788,
+     "lagged PCA2, basis of means": 0.09877032165363009,
+     "lagged PCA3 of singles": 0.09219193623071154,
+     "lagged PCA3, basis of means": 0.16317038989449828,
+     "lagged PCA5 of singles": -0.10524659094695799,
+     "lagged PCA5, basis of means": 0.2427504262020982
+    },
+    "skull_true": {
+     "single image, PCA10": 0.07385744423890572,
+     "trailing mean, PCA10 (preset)": 0.7567885862312136,
+     "two-stage, PCA10 + 5 taps": 0.7554517332228066,
+     "lagged PCA2 of singles": 0.06947959368482737,
+     "lagged PCA2, basis of means": 0.3456241740504583,
+     "lagged PCA3 of singles": -0.06886372500282234,
+     "lagged PCA3, basis of means": 0.4348531653739186,
+     "lagged PCA5 of singles": -0.09904537512345724,
+     "lagged PCA5, basis of means": 0.5535867415620399
+    },
+    "clean_das": {
+     "single image, PCA10": 0.1266644761906197,
+     "trailing mean, PCA10 (preset)": 0.7579612562707905,
+     "two-stage, PCA10 + 5 taps": 0.7518598406240855,
+     "lagged PCA2 of singles": 0.4446819431300626,
+     "lagged PCA2, basis of means": 0.6918090301856307,
+     "lagged PCA3 of singles": 0.49330639853747416,
+     "lagged PCA3, basis of means": 0.723952753307477,
+     "lagged PCA5 of singles": 0.5404665591711444,
+     "lagged PCA5, basis of means": 0.7007806628395672
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.22722917317348834,
+     "trailing mean, PCA10 (preset)": 0.7866962251832044,
+     "two-stage, PCA10 + 5 taps": 0.7857468872228581,
+     "lagged PCA2 of singles": -0.03660240167952744,
+     "lagged PCA2, basis of means": 0.17807239422014454,
+     "lagged PCA3 of singles": -0.0712767658567024,
+     "lagged PCA3, basis of means": 0.17963787984947077,
+     "lagged PCA5 of singles": -0.009916344925837484,
+     "lagged PCA5, basis of means": 0.5180778090033863
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.0839850011258072,
+     "trailing mean, PCA10 (preset)": 0.568783979365811,
+     "two-stage, PCA10 + 5 taps": 0.5527915709559705,
+     "lagged PCA2 of singles": -0.02030621196304172,
+     "lagged PCA2, basis of means": 0.30510834781096663,
+     "lagged PCA3 of singles": 0.020909381623663292,
+     "lagged PCA3, basis of means": 0.38174192216528524,
+     "lagged PCA5 of singles": -0.12265632209137078,
+     "lagged PCA5, basis of means": 0.3120480313295638
+    },
+    "skull_true": {
+     "single image, PCA10": 0.22049672269302956,
+     "trailing mean, PCA10 (preset)": 0.7607567816821886,
+     "two-stage, PCA10 + 5 taps": 0.751483198755518,
+     "lagged PCA2 of singles": 0.1246701508780198,
+     "lagged PCA2, basis of means": 0.6236225628962391,
+     "lagged PCA3 of singles": 0.3425589263750771,
+     "lagged PCA3, basis of means": 0.5865219672293138,
+     "lagged PCA5 of singles": 0.263081140323125,
+     "lagged PCA5, basis of means": 0.6076349830824996
+    },
+    "clean_das": {
+     "single image, PCA10": 0.05747460024658335,
+     "trailing mean, PCA10 (preset)": 0.5689796664915779,
+     "two-stage, PCA10 + 5 taps": 0.537527114676869,
+     "lagged PCA2 of singles": 0.21397798884552233,
+     "lagged PCA2, basis of means": 0.4590007636472636,
+     "lagged PCA3 of singles": 0.16933677029050942,
+     "lagged PCA3, basis of means": 0.4085141229352224,
+     "lagged PCA5 of singles": 0.03329574765687393,
+     "lagged PCA5, basis of means": 0.3744099073299141
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.008195242931734348,
+     "trailing mean, PCA10 (preset)": 0.5890717050936609,
+     "two-stage, PCA10 + 5 taps": 0.5664522104064871,
+     "lagged PCA2 of singles": -0.007415386305801075,
+     "lagged PCA2, basis of means": 0.058324400136441024,
+     "lagged PCA3 of singles": -0.08803675937878674,
+     "lagged PCA3, basis of means": 0.028151738454158193,
+     "lagged PCA5 of singles": -0.09129128854625446,
+     "lagged PCA5, basis of means": -0.12010554646460525
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.014380488418520465,
+     "trailing mean, PCA10 (preset)": 0.5734869723241347,
+     "two-stage, PCA10 + 5 taps": 0.5572055493284276,
+     "lagged PCA2 of singles": 0.0026811113914518847,
+     "lagged PCA2, basis of means": 0.12092437809553136,
+     "lagged PCA3 of singles": 0.03310234646672361,
+     "lagged PCA3, basis of means": 0.11275541581181625,
+     "lagged PCA5 of singles": -0.07618649606886785,
+     "lagged PCA5, basis of means": 0.15744725286008843
+    },
+    "skull_true": {
+     "single image, PCA10": 0.0789826322915711,
+     "trailing mean, PCA10 (preset)": 0.7857928861741323,
+     "two-stage, PCA10 + 5 taps": 0.7745272427803735,
+     "lagged PCA2 of singles": 0.10649648088905961,
+     "lagged PCA2, basis of means": 0.3085435010480968,
+     "lagged PCA3 of singles": -0.0022429345905796705,
+     "lagged PCA3, basis of means": 0.5004103969803837,
+     "lagged PCA5 of singles": -0.3577219925094788,
+     "lagged PCA5, basis of means": 0.5369212045341765
+    },
+    "clean_das": {
+     "single image, PCA10": 0.22940947724615013,
+     "trailing mean, PCA10 (preset)": 0.8075290319728059,
+     "two-stage, PCA10 + 5 taps": 0.7964228883784499,
+     "lagged PCA2 of singles": 0.07792087809820247,
+     "lagged PCA2, basis of means": 0.5934227815957844,
+     "lagged PCA3 of singles": 0.2578042873843527,
+     "lagged PCA3, basis of means": 0.5450337549218196,
+     "lagged PCA5 of singles": 0.22953172539479727,
+     "lagged PCA5, basis of means": 0.5824394290479065
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.08399096128907224,
+     "trailing mean, PCA10 (preset)": 0.4609833979496283,
+     "two-stage, PCA10 + 5 taps": 0.42248368061132113,
+     "lagged PCA2 of singles": 0.12077653274648403,
+     "lagged PCA2, basis of means": 0.33451510500056447,
+     "lagged PCA3 of singles": 0.04021650176541214,
+     "lagged PCA3, basis of means": 0.26387789189829947,
+     "lagged PCA5 of singles": 0.10412917544326639,
+     "lagged PCA5, basis of means": 0.18997625874631763
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.12110067550547676,
+     "trailing mean, PCA10 (preset)": 0.7228704476133847,
+     "two-stage, PCA10 + 5 taps": 0.7147102501636802,
+     "lagged PCA2 of singles": 0.04798167348218474,
+     "lagged PCA2, basis of means": 0.534003623622327,
+     "lagged PCA3 of singles": 0.09387397728569924,
+     "lagged PCA3, basis of means": 0.5176252728873532,
+     "lagged PCA5 of singles": 0.0340266875078844,
+     "lagged PCA5, basis of means": 0.4784314989489957
+    },
+    "skull_true": {
+     "single image, PCA10": 0.23819296321030037,
+     "trailing mean, PCA10 (preset)": 0.8355390127271051,
+     "two-stage, PCA10 + 5 taps": 0.8292807912322102,
+     "lagged PCA2 of singles": 0.04824832876524765,
+     "lagged PCA2, basis of means": 0.47678522739282736,
+     "lagged PCA3 of singles": 0.4214499163268405,
+     "lagged PCA3, basis of means": 0.5618220953448336,
+     "lagged PCA5 of singles": 0.37370492573770586,
+     "lagged PCA5, basis of means": 0.7254518012376345
+    },
+    "clean_das": {
+     "single image, PCA10": 0.09662275299346723,
+     "trailing mean, PCA10 (preset)": 0.7060828358269329,
+     "two-stage, PCA10 + 5 taps": 0.7029863796255291,
+     "lagged PCA2 of singles": 0.049460707655277214,
+     "lagged PCA2, basis of means": 0.280103142026222,
+     "lagged PCA3 of singles": 0.13616822953441587,
+     "lagged PCA3, basis of means": 0.2436324076887495,
+     "lagged PCA5 of singles": 0.20358040493683816,
+     "lagged PCA5, basis of means": 0.37996403197608597
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.034469506312716836,
+     "trailing mean, PCA10 (preset)": 0.777141493334145,
+     "two-stage, PCA10 + 5 taps": 0.7680334278043128,
+     "lagged PCA2 of singles": 0.13130346886138766,
+     "lagged PCA2, basis of means": 0.31147909109074,
+     "lagged PCA3 of singles": 0.19549473875290058,
+     "lagged PCA3, basis of means": 0.41204932865358623,
+     "lagged PCA5 of singles": 0.21520925481802922,
+     "lagged PCA5, basis of means": 0.45377967232884364
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.1463342574550962,
+     "trailing mean, PCA10 (preset)": 0.789344742571412,
+     "two-stage, PCA10 + 5 taps": 0.7748191304853977,
+     "lagged PCA2 of singles": 0.30752878695980157,
+     "lagged PCA2, basis of means": 0.3809949948912771,
+     "lagged PCA3 of singles": 0.32149096896821006,
+     "lagged PCA3, basis of means": 0.6158253010060178,
+     "lagged PCA5 of singles": 0.41289223064249614,
+     "lagged PCA5, basis of means": 0.6032360742934537
+    },
+    "skull_true": {
+     "single image, PCA10": 0.15760149588879024,
+     "trailing mean, PCA10 (preset)": 0.8071340199990485,
+     "two-stage, PCA10 + 5 taps": 0.801504236231856,
+     "lagged PCA2 of singles": 0.16608983918178255,
+     "lagged PCA2, basis of means": 0.6096907714033082,
+     "lagged PCA3 of singles": 0.3544105899409047,
+     "lagged PCA3, basis of means": 0.6414595677901165,
+     "lagged PCA5 of singles": 0.40616810898468314,
+     "lagged PCA5, basis of means": 0.6635024716698088
+    },
+    "clean_das": {
+     "single image, PCA10": 0.21079185498509734,
+     "trailing mean, PCA10 (preset)": 0.8600978362953066,
+     "two-stage, PCA10 + 5 taps": 0.859653048451789,
+     "lagged PCA2 of singles": 0.1755396503485095,
+     "lagged PCA2, basis of means": 0.7293968898836836,
+     "lagged PCA3 of singles": 0.3397555610392541,
+     "lagged PCA3, basis of means": 0.7452719744388012,
+     "lagged PCA5 of singles": 0.4005900230736289,
+     "lagged PCA5, basis of means": 0.7577313323182495
+    }
+   }
+  ]
+ },
+ "/home/claude/work/out_box_1mhz/seed0/run3d.h5": {
+  "noise_free": {
+   "skull_das": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176267,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "skull_ct": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176266,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "skull_true": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176266,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   },
+   "clean_das": {
+    "single image, PCA10": 1.0,
+    "trailing mean, PCA10 (preset)": 0.8762405003176266,
+    "two-stage, PCA10 + 5 taps": 1.0,
+    "lagged PCA2 of singles": 1.0,
+    "lagged PCA2, basis of means": 1.0,
+    "lagged PCA3 of singles": 1.0,
+    "lagged PCA3, basis of means": 1.0,
+    "lagged PCA5 of singles": 1.0,
+    "lagged PCA5, basis of means": 1.0
+   }
+  },
+  "noisy": [
+   {
+    "skull_das": {
+     "single image, PCA10": -0.06294999161361559,
+     "trailing mean, PCA10 (preset)": 0.6419303569949282,
+     "two-stage, PCA10 + 5 taps": 0.6157845360206244,
+     "lagged PCA2 of singles": 0.10604747435590234,
+     "lagged PCA2, basis of means": 0.316603259463887,
+     "lagged PCA3 of singles": 0.03323758463052773,
+     "lagged PCA3, basis of means": 0.24445089377611617,
+     "lagged PCA5 of singles": 0.1298445478484881,
+     "lagged PCA5, basis of means": 0.23223040708852405
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.12646459901196272,
+     "trailing mean, PCA10 (preset)": 0.6496267128185838,
+     "two-stage, PCA10 + 5 taps": 0.6302504836363648,
+     "lagged PCA2 of singles": 0.06897522117841204,
+     "lagged PCA2, basis of means": 0.16969208721884588,
+     "lagged PCA3 of singles": 0.050091101222053624,
+     "lagged PCA3, basis of means": 0.07062197981800777,
+     "lagged PCA5 of singles": -0.07504867300910578,
+     "lagged PCA5, basis of means": 0.21204770441889897
+    },
+    "skull_true": {
+     "single image, PCA10": 0.05873388355128917,
+     "trailing mean, PCA10 (preset)": 0.775524083414392,
+     "two-stage, PCA10 + 5 taps": 0.7561535231559473,
+     "lagged PCA2 of singles": 0.0457267107528857,
+     "lagged PCA2, basis of means": 0.1950178271146784,
+     "lagged PCA3 of singles": 0.0855040667498056,
+     "lagged PCA3, basis of means": 0.17413914719136803,
+     "lagged PCA5 of singles": -0.03336269883475551,
+     "lagged PCA5, basis of means": 0.1397618350347336
+    },
+    "clean_das": {
+     "single image, PCA10": 0.18984491606304676,
+     "trailing mean, PCA10 (preset)": 0.7616999112945293,
+     "two-stage, PCA10 + 5 taps": 0.7466392504556776,
+     "lagged PCA2 of singles": 0.15967926642892682,
+     "lagged PCA2, basis of means": 0.636677809728827,
+     "lagged PCA3 of singles": 0.2886889763377418,
+     "lagged PCA3, basis of means": 0.6309766840677934,
+     "lagged PCA5 of singles": 0.3464357165186721,
+     "lagged PCA5, basis of means": 0.6487904429928091
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": -0.10238848834893877,
+     "trailing mean, PCA10 (preset)": 0.65240209045139,
+     "two-stage, PCA10 + 5 taps": 0.6315673407098301,
+     "lagged PCA2 of singles": 0.11714592891198905,
+     "lagged PCA2, basis of means": -0.14869633004644722,
+     "lagged PCA3 of singles": 0.07570438445006089,
+     "lagged PCA3, basis of means": -0.09991033995879994,
+     "lagged PCA5 of singles": -0.07629323177580649,
+     "lagged PCA5, basis of means": 0.3282152389364271
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.07757659262336625,
+     "trailing mean, PCA10 (preset)": 0.6798838714075088,
+     "two-stage, PCA10 + 5 taps": 0.6509167306098411,
+     "lagged PCA2 of singles": 0.007166599930508055,
+     "lagged PCA2, basis of means": 0.39831728034446245,
+     "lagged PCA3 of singles": 0.035618348086057905,
+     "lagged PCA3, basis of means": 0.4565553316795177,
+     "lagged PCA5 of singles": 0.1333368572311321,
+     "lagged PCA5, basis of means": 0.36924564076029065
+    },
+    "skull_true": {
+     "single image, PCA10": 0.15718455986770763,
+     "trailing mean, PCA10 (preset)": 0.6195175781646842,
+     "two-stage, PCA10 + 5 taps": 0.6474314292202339,
+     "lagged PCA2 of singles": -0.07360344258925022,
+     "lagged PCA2, basis of means": 0.32306409765802835,
+     "lagged PCA3 of singles": -0.09361217232970342,
+     "lagged PCA3, basis of means": 0.30006823058984167,
+     "lagged PCA5 of singles": 0.010404495589595553,
+     "lagged PCA5, basis of means": 0.31138432831585616
+    },
+    "clean_das": {
+     "single image, PCA10": 0.07283065193510474,
+     "trailing mean, PCA10 (preset)": 0.7411101404417715,
+     "two-stage, PCA10 + 5 taps": 0.7244009376710383,
+     "lagged PCA2 of singles": 0.22527742448706822,
+     "lagged PCA2, basis of means": 0.6127751214805659,
+     "lagged PCA3 of singles": 0.2676991776394789,
+     "lagged PCA3, basis of means": 0.6142399708473467,
+     "lagged PCA5 of singles": 0.31983968419558895,
+     "lagged PCA5, basis of means": 0.6276450919699887
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": -0.043264913128847615,
+     "trailing mean, PCA10 (preset)": 0.6365581861002287,
+     "two-stage, PCA10 + 5 taps": 0.6245793658758023,
+     "lagged PCA2 of singles": 0.015276642399790874,
+     "lagged PCA2, basis of means": 0.29975314945650355,
+     "lagged PCA3 of singles": -0.02670661386942985,
+     "lagged PCA3, basis of means": 0.30509617265342603,
+     "lagged PCA5 of singles": -0.1831192835431572,
+     "lagged PCA5, basis of means": 0.14181094277794581
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.14842837517458418,
+     "trailing mean, PCA10 (preset)": 0.7757069382534268,
+     "two-stage, PCA10 + 5 taps": 0.7709620252572594,
+     "lagged PCA2 of singles": 0.4366072188466684,
+     "lagged PCA2, basis of means": 0.612811347716266,
+     "lagged PCA3 of singles": 0.40796394089493326,
+     "lagged PCA3, basis of means": 0.6145308802592719,
+     "lagged PCA5 of singles": 0.3343407554789509,
+     "lagged PCA5, basis of means": 0.582818281509467
+    },
+    "skull_true": {
+     "single image, PCA10": 0.055595006544783,
+     "trailing mean, PCA10 (preset)": 0.7323551928742004,
+     "two-stage, PCA10 + 5 taps": 0.7279995531904422,
+     "lagged PCA2 of singles": -0.07170857584070256,
+     "lagged PCA2, basis of means": 0.37710991747826617,
+     "lagged PCA3 of singles": -0.09304847177713138,
+     "lagged PCA3, basis of means": 0.4220046368291752,
+     "lagged PCA5 of singles": -0.021664901087807387,
+     "lagged PCA5, basis of means": 0.4898847125894865
+    },
+    "clean_das": {
+     "single image, PCA10": 0.1295441418432064,
+     "trailing mean, PCA10 (preset)": 0.8179496960803521,
+     "two-stage, PCA10 + 5 taps": 0.8109382914572243,
+     "lagged PCA2 of singles": 0.16886365743669385,
+     "lagged PCA2, basis of means": 0.6397975731993477,
+     "lagged PCA3 of singles": 0.31615685694798645,
+     "lagged PCA3, basis of means": 0.6470521413788906,
+     "lagged PCA5 of singles": 0.3680714020063389,
+     "lagged PCA5, basis of means": 0.6648927747594053
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": -0.02314092650985855,
+     "trailing mean, PCA10 (preset)": 0.4434732569936035,
+     "two-stage, PCA10 + 5 taps": 0.40105440678727067,
+     "lagged PCA2 of singles": -0.08140617219073243,
+     "lagged PCA2, basis of means": 0.0197254510319802,
+     "lagged PCA3 of singles": -0.16241673967799564,
+     "lagged PCA3, basis of means": 0.08453805361466915,
+     "lagged PCA5 of singles": -0.277839627135801,
+     "lagged PCA5, basis of means": 0.06341717900679666
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.09604647042106429,
+     "trailing mean, PCA10 (preset)": 0.5985744264240443,
+     "two-stage, PCA10 + 5 taps": 0.5957614689051172,
+     "lagged PCA2 of singles": 0.08824115562049673,
+     "lagged PCA2, basis of means": 0.30467244256440884,
+     "lagged PCA3 of singles": 0.2392397201239571,
+     "lagged PCA3, basis of means": 0.41379298277930354,
+     "lagged PCA5 of singles": 0.19972339387099347,
+     "lagged PCA5, basis of means": 0.367730956703631
+    },
+    "skull_true": {
+     "single image, PCA10": 0.14299293385491862,
+     "trailing mean, PCA10 (preset)": 0.6815636623325714,
+     "two-stage, PCA10 + 5 taps": 0.6810773898073568,
+     "lagged PCA2 of singles": 0.2112882830338514,
+     "lagged PCA2, basis of means": 0.4293869809986387,
+     "lagged PCA3 of singles": 0.2242392965347183,
+     "lagged PCA3, basis of means": 0.4811080943456755,
+     "lagged PCA5 of singles": 0.10158575048340412,
+     "lagged PCA5, basis of means": 0.4226527849378424
+    },
+    "clean_das": {
+     "single image, PCA10": 0.17529646906657537,
+     "trailing mean, PCA10 (preset)": 0.7570501687172784,
+     "two-stage, PCA10 + 5 taps": 0.7580399327974248,
+     "lagged PCA2 of singles": 0.4557163152280188,
+     "lagged PCA2, basis of means": 0.697578438778331,
+     "lagged PCA3 of singles": 0.4429936021579097,
+     "lagged PCA3, basis of means": 0.6846888833980463,
+     "lagged PCA5 of singles": 0.3976574375487807,
+     "lagged PCA5, basis of means": 0.7107348444590396
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": 0.023482064391076918,
+     "trailing mean, PCA10 (preset)": 0.476544651013336,
+     "two-stage, PCA10 + 5 taps": 0.42172164619547403,
+     "lagged PCA2 of singles": -0.09760495485148435,
+     "lagged PCA2, basis of means": 0.05717740348367939,
+     "lagged PCA3 of singles": -0.16887655664848755,
+     "lagged PCA3, basis of means": -0.0906773890348962,
+     "lagged PCA5 of singles": -0.11797914469005621,
+     "lagged PCA5, basis of means": -0.2635664047438959
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.28061842812981086,
+     "trailing mean, PCA10 (preset)": 0.6686957617172498,
+     "two-stage, PCA10 + 5 taps": 0.656216210945674,
+     "lagged PCA2 of singles": -0.017018942146390215,
+     "lagged PCA2, basis of means": 0.4756265703100788,
+     "lagged PCA3 of singles": 0.23648418851540332,
+     "lagged PCA3, basis of means": 0.5546328578269348,
+     "lagged PCA5 of singles": 0.21891988240889304,
+     "lagged PCA5, basis of means": 0.4699773198657504
+    },
+    "skull_true": {
+     "single image, PCA10": -0.02376630799912305,
+     "trailing mean, PCA10 (preset)": 0.6714951091276296,
+     "two-stage, PCA10 + 5 taps": 0.6587497365961947,
+     "lagged PCA2 of singles": -0.12789800993948908,
+     "lagged PCA2, basis of means": 0.3795918481262901,
+     "lagged PCA3 of singles": -0.15605396311778352,
+     "lagged PCA3, basis of means": 0.36331775468206484,
+     "lagged PCA5 of singles": -0.3472245420489659,
+     "lagged PCA5, basis of means": 0.23973222240812286
+    },
+    "clean_das": {
+     "single image, PCA10": 0.07735021465020708,
+     "trailing mean, PCA10 (preset)": 0.5875615610148596,
+     "two-stage, PCA10 + 5 taps": 0.5782556596810722,
+     "lagged PCA2 of singles": 0.07896204894123593,
+     "lagged PCA2, basis of means": 0.3619727031793366,
+     "lagged PCA3 of singles": 0.14438553091762418,
+     "lagged PCA3, basis of means": 0.4023553701297845,
+     "lagged PCA5 of singles": 0.12220572788779116,
+     "lagged PCA5, basis of means": 0.41161561654350953
+    }
+   },
+   {
+    "skull_das": {
+     "single image, PCA10": -0.030473031933565098,
+     "trailing mean, PCA10 (preset)": 0.48159704155414573,
+     "two-stage, PCA10 + 5 taps": 0.4316869788911236,
+     "lagged PCA2 of singles": -0.13471041992016874,
+     "lagged PCA2, basis of means": 0.006982615049607621,
+     "lagged PCA3 of singles": -0.1927405908182651,
+     "lagged PCA3, basis of means": -0.058152770404535925,
+     "lagged PCA5 of singles": -0.22791443420407997,
+     "lagged PCA5, basis of means": -0.22419822130189293
+    },
+    "skull_ct": {
+     "single image, PCA10": 0.03930558077111501,
+     "trailing mean, PCA10 (preset)": 0.5921322204621627,
+     "two-stage, PCA10 + 5 taps": 0.5776923563928007,
+     "lagged PCA2 of singles": -0.13978074231613746,
+     "lagged PCA2, basis of means": 0.4352113289525883,
+     "lagged PCA3 of singles": -0.08672982958419762,
+     "lagged PCA3, basis of means": 0.43512947397516133,
+     "lagged PCA5 of singles": -0.04946655924473542,
+     "lagged PCA5, basis of means": 0.36834386514264594
+    },
+    "skull_true": {
+     "single image, PCA10": 0.19397972613401737,
+     "trailing mean, PCA10 (preset)": 0.734047826350817,
+     "two-stage, PCA10 + 5 taps": 0.7308434000128672,
+     "lagged PCA2 of singles": 0.39364187131483785,
+     "lagged PCA2, basis of means": 0.6237938460882202,
+     "lagged PCA3 of singles": 0.39522095867173435,
+     "lagged PCA3, basis of means": 0.5662091999049239,
+     "lagged PCA5 of singles": 0.30290691404003356,
+     "lagged PCA5, basis of means": 0.5108598465661911
+    },
+    "clean_das": {
+     "single image, PCA10": 0.09158627677925435,
+     "trailing mean, PCA10 (preset)": 0.6692727079654498,
+     "two-stage, PCA10 + 5 taps": 0.6508530916393385,
+     "lagged PCA2 of singles": 0.16540573834670935,
+     "lagged PCA2, basis of means": 0.37804297978171564,
+     "lagged PCA3 of singles": 0.26945601083839243,
+     "lagged PCA3, basis of means": 0.3570990603100146,
+     "lagged PCA5 of singles": 0.3497612151697662,
+     "lagged PCA5, basis of means": 0.4215722123861463
+    }
+   }
+  ]
+ }
+}

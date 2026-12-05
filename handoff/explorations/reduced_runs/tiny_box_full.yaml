@@ -1,0 +1,14 @@
+# Plumbing-only: coarse box head, small voxel cube.
+head:
+  grid:
+    spacing: 2.0e-3
+    region: box
+voxels:
+  shape: [7, 7, 7]
+  spacing: 1.0e-3
+  first_depth: 13.0e-3
+medium_spacing: 1.0e-3
+trials:
+  n_images: 120
+  image_interval: 1.0
+

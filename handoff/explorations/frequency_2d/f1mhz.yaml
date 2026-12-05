@@ -1,0 +1,37 @@
+# 1 MHz, same aperture, noise referred to the blood echo as the simulator does
+head:
+  grid:
+    spacing: 0.5e-3
+    region: box
+    box_size: [0.08, 0.08, 0.08]
+    box_center_depth: 0.025
+imaging:
+  transducer:
+    n_elements: 64               # same 49 mm aperture at half-wavelength pitch
+    center_frequency: 1.0e6      # Hz
+  frequencies:
+    n_frequencies: 136           # the 34 mm deep ROI needs at least 132 (fus.window)
+  roi:
+    x_range: [-0.016, 0.016]     # m
+    z_range: [0.0105, 0.0445]    # m
+    spacing: 1.0e-3
+  pixels:
+    shape: [32, 32]
+    spacing: 1.0e-3
+  noise:
+    # 30 dB above the fus default of -10 dB; assumed, to verify. At 2 MHz the skull of this
+    # head costs about 33 dB two-way, so -10 dB leaves the uncorrected blood signal about
+    # 35 dB under the noise floor (nothing to reconstruct), while 20 dB puts it a few dB
+    # under the floor: the regime in which transcranial Doppler is just workable.
+    electronic_snr_db: 20.0
+  fidelity: statistical
+backend:
+  backend: bent_ray           # refracted first arrivals (ROADMAP D-021)
+ct_prior:
+  slab_half_slices: 0            # only the central slice enters the plane's medium
+medium_spacing: 1.0e-4           # m
+source_refinement: 2             # 0.5 mm sub-cells; one sample per 1 mm pixel overstates the
+                                 # clean blood signal 2.2 times, 2 x 2 is within 1 % of 4 x 4
+trials:
+  n_images: 120
+  image_interval: 1.0            # s: 0 to 119 s, three 20 s task blocks and the rests between
