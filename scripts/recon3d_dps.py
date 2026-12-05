@@ -16,8 +16,12 @@ guidance; the gradient guidance of DPS did not fit the data even with the true o
   training volumes (`gaussian_gain`) with the mismatch level of the D-033 rule (the misfit of
   the Tikhonov solution with that operator).
 
+- with ``--operators name=path ...`` (``skull_das`` only): each given operator (raw units, as
+  `scripts/export_operators3d.py` saves them; for example a skull-speed estimate of D-035)
+  in place of the CT-predicted one, with the CT-guided row's recipe.
 All with shared noise across the images of a sample (common random numbers). Results go to
-``dps_methods.json`` and the volumes to ``dps_<series>_<row>.npy`` next to the operators.
+``--out`` (default ``dps_methods.json`` next to the operators) and the volumes to
+``dps_<series>_<row>.npy`` next to it.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -61,12 +66,17 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--samples", type=int, default=4)
     parser.add_argument("--series", nargs="+", default=["skull_das", "skull_ct"])
+    parser.add_argument("--operators", nargs="*", default=[], metavar="NAME=PATH",
+                        help="extra skull_das operators, scored like the CT-predicted one")
+    parser.add_argument("--out", help="results file (default dps_methods.json in --dir)")
     args = parser.parse_args(argv)
     subject = load_subject(args.dir)
     prior = load_prior(args.prior)
     gaussian = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
     cfg = DpsConfig(n_steps=args.steps, n_samples=args.samples)
     cell = subject.cell_volume
+    out = Path(args.out) if args.out else subject.directory / "dps_methods.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     results: dict[str, dict[str, dict[str, float]]] = {}
 
     def run(series: str, row: str, operator: np.ndarray, y: np.ndarray, gain: np.ndarray):
@@ -76,7 +86,7 @@ def main(argv: list[str]) -> int:
             torch_generator(SeedTree(0), SAMPLING_STREAM), guidance="projection", gain=gain,
             shared_noise=True, device=args.device,
         )
-        np.save(subject.directory / f"dps_{series}_{row}.npy", volumes)
+        np.save(out.parent / f"dps_{series}_{row}.npy", volumes)
         panel = subject.panel(volumes)
         print(f"  {panel['r2']:+.3f} R2  {panel['map_correlation']:+.3f} map r  "
               f"{panel['rank_correlation']:+.3f} rank r  {panel['half_max_dice']:.2f} Dice  "
@@ -93,15 +103,22 @@ def main(argv: list[str]) -> int:
         rows["oracle: true operator, Tikhonov update"] = run(
             series, "oracle", truth_op, y, tikhonov_gain(decomposition, alpha)
         )
-        b, _ = subject.problem(series, f"pred_{series}")
-        b = b * operator_gain(b * cell, y, gaussian.mean)
-        b_svd = svd(b)
-        sigma = mismatch_sigma(b, y, tikhonov(b_svd, y, gcv_alpha(b_svd, y, GCV_ALPHAS)))
-        rows["CT-guided: calibrated CT operator, Gaussian update"] = run(
-            series, "ct", b, y, gaussian_gain(b * cell, gaussian, sigma**2) * cell
-        )
+
+        def calibrated(row: str, b: np.ndarray) -> dict[str, float]:
+            """The CT-guided recipe with model operator `b` (noise-floor units)."""
+            b = b * operator_gain(b * cell, y, gaussian.mean)
+            b_svd = svd(b)
+            sigma = mismatch_sigma(b, y, tikhonov(b_svd, y, gcv_alpha(b_svd, y, GCV_ALPHAS)))
+            return run(series, row, b, y, gaussian_gain(b * cell, gaussian, sigma**2) * cell)
+
+        rows["CT-guided: calibrated CT operator, Gaussian update"] = calibrated(
+            "ct", subject.problem(series, f"pred_{series}")[0])
+        if series == "skull_das":
+            floor = subject.noise_floor(series)[:, None]
+            for name, path in (item.split("=", 1) for item in args.operators):
+                rows[f"{name}: calibrated operator, Gaussian update"] = calibrated(
+                    name, np.load(path).astype(np.float64) / floor)
         results[series] = rows
-    out = subject.directory / "dps_methods.json"
     out.write_text(json.dumps(results, indent=1), encoding="utf-8")
     return 0
 

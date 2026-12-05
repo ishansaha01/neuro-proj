@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — Reconstructions with any skull_das operator; Adroit wrappers for scoring
+- **What:** `scripts/recon3d_dps.py` gains `--operators name=path ...` (each operator scored with the CT-guided row's recipe: one gain from the data, the Gaussian update at the D-033 mismatch level; the recipe is one local function shared with the CT row) and `--out`; volumes go next to the results file. `scripts/adroit/recon3d_dps.slurm` passes further arguments through and sets `PYTHONPATH` to the submitting checkout (it lacked the required `--prior-data`, so it could not run as written). New `scripts/adroit/score_operators.slurm` runs `scripts/score_operators3d.py` on CPUs.
+- **Why:** to measure what a better skull estimate buys in reconstruction (experiment 4's start and final operators, and experiment 2's path as a reference curve), on Adroit.
+- **Evals:** none.
+- **Files:** `scripts/recon3d_dps.py`, `scripts/adroit/{recon3d_dps.slurm,score_operators.slurm}`, `ROADMAP.md`.
+
 ### 2026-12-05 — D-035 experiment 7: an evidence whose noise grows with the signal
 - **What:** `recon.evidence_torch` takes a per-voxel noise variance, with the speckle form `signal_noise_variance` (`a + b ybar^2`, `ybar` the voxel's mean over the images) and `fit_signal_noise` (L-BFGS over `log a`, `log b` from three starts; the signal covariance is built once per operator; the Gaussian log-likelihood is one helper shared with `log_evidence`). `scripts/rank_noise_models3d.py` (`scripts/adroit/rank_noise_models.slurm`) scores operators under the one-variance and the signal-dependent noise models on the same images. `docs/PLAN-skull-speed.md` records why (run A's first held-out score: the fitted skull 1382.5 against the true one's 1347.2 on unseen images; the runs' noise variance `0.0056 + 0.60 s^2`, skewness 0.54) and fixes experiment 7's criterion before the run.
 - **Why:** experiment 4's wrong maximum is not overfitting but a misspecified likelihood: the evidence assumes one noise variance where speckle grows with the signal.
