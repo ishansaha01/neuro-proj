@@ -160,13 +160,14 @@ def main(argv: list[str]) -> int:
     z = torch.zeros(grid.shape, dtype=torch.float64, requires_grad=True)
     pixel_mean = images.mean(dim=1)
     start_noise = NOISE_STARTS[0] if args.noise == "signal" else (float(np.var(images_np)),)
-    noise_logs = torch.tensor(np.log(start_noise), dtype=torch.float64, device=device,
-                              requires_grad=True)
+    # On the CPU with `z`: L-BFGS gathers its parameters' gradients into one vector.
+    noise_logs = torch.tensor(np.log(start_noise), dtype=torch.float64, requires_grad=True)
 
     def noise_variance() -> torch.Tensor:
+        noise = noise_logs.exp().to(device)
         if args.noise == "signal":
-            return signal_noise_variance(pixel_mean, *noise_logs.exp())
-        return noise_logs.exp()[0]
+            return signal_noise_variance(pixel_mean, *noise)
+        return noise[0]
 
     history: list[dict] = []
     updates: list[dict] = []

@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — Fix the signal-noise refinement on a GPU
+- **What:** the noise parameters of `scripts/refine_skull_speed3d.py` now live on the CPU with `z`, and their variance moves to the device. On a GPU, L-BFGS failed to gather the gradients of `z` (CPU) and the noise parameters (GPU) into one vector, so experiment 8a crashed after its first evaluation (Adroit job 3509240; 8b, 3509241, was cancelled). Commit 9015277 had moved the parameter to the device; experiments 4 and 5 ran before it and are unaffected.
+- **Why:** to run experiment 8.
+- **Evals:** none.
+- **Files:** `scripts/refine_skull_speed3d.py`, `ROADMAP.md`.
+
 ### 2026-12-05 — What a better skull buys in reconstruction
 - **What:** experiment 4's operators and experiment 2's path operators through the Gaussian-prior MAP (Adroit job 3509023) and diffusion by projection (3509024). Noise-free, MAP R² rises slowly with PSF correlation (0.41 at 0.468, 0.47 for experiment 4's estimate at 0.602, 0.51 at 0.79) and steeply near the truth (0.70 at 0.958, 0.83 at 0.975); diffusion with the CT-guided recipe goes from 0.058 to 0.129 for experiment 4's estimate but only reaches 0.119 with a near-exact operator, so its recipe limits it. The CT formula's operator (PSF 0.404) gives the MAP 0.595, better than every estimate below PSF 0.88: PSF correlation misses something the reconstruction uses. With noise, single-image MAP scores are the same for every operator (R² about 0.01, the true one included). Tables in `docs/PLAN-skull-speed.md`.
 - **Why:** to measure what a better skull estimate is worth in reconstruction.
