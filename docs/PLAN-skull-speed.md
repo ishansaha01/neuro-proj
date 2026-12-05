@@ -475,3 +475,40 @@ Experiment 7 passed, so the refinement is rerun on the noisy images with `--nois
 - **8b:** the same with `--hold-out`. **The misspecification is fixed** if the true skull's signal-noise evidence on the 60 held-out images is above the final's (in run A, with one variance, the final led by 74).
 
 The Fisher count of experiment 6 used one noise variance and is to be recomputed with this model if 8a works.
+
+### What a better skull buys in reconstruction (step 2 of the next steps, 5 Dec 2026)
+
+Experiment 4's start and final operators, with experiment 2's path operators as a reference curve, through the existing reconstructions of subject 0. No criterion was fixed beforehand: this measures, it does not gate.
+
+**Gaussian-prior MAP** (`scripts/score_operators3d.py`, Adroit job 3509023, commit f012c88; one gain and the noise level from the data):
+
+| Operator | PSF corr | Noise-free R² | map r | Noisy R² | Noisy map r |
+|---|---|---|---|---|---|
+| CT formula (exported) | 0.404 | 0.595 | 0.75 | 0.028 | 0.61 |
+| CT-visible (experiment 4's start) | 0.468 | 0.414 | 0.61 | 0.011 | 0.42 |
+| **Experiment 4's final** | 0.602 | **0.469** | 0.66 | 0.006 | 0.38 |
+| σ = 3 mm | 0.664 | 0.457 | 0.65 | 0.009 | 0.39 |
+| a = 0.5 | 0.697 | 0.464 | 0.65 | 0.009 | 0.40 |
+| σ = 2 mm | 0.790 | 0.506 | 0.69 | 0.009 | 0.38 |
+| a = 0.75 | 0.879 | 0.633 | 0.78 | 0.009 | 0.39 |
+| σ = 1 mm | 0.958 | 0.701 | 0.82 | 0.008 | 0.37 |
+| a = 0.9 | 0.975 | 0.831 | 0.90 | 0.008 | 0.38 |
+| True | 1 | 1.000 | 1.00 | 0.008 | 0.38 |
+
+**Diffusion by projection** (`scripts/recon3d_dps.py --operators`, Adroit job 3509024, A40; noise-free images; each operator with the CT-guided row's recipe):
+
+| Operator | PSF corr | R² | map r | Dice |
+|---|---|---|---|---|
+| CT formula | 0.404 | 0.026 | 0.37 | 0.09 |
+| CT-visible | 0.468 | 0.058 | 0.37 | 0.05 |
+| **Experiment 4's final** | 0.602 | **0.129** | 0.45 | 0.24 |
+| σ = 2 mm | 0.790 | 0.157 | 0.53 | 0.11 |
+| a = 0.75 | 0.879 | 0.178 | 0.57 | 0.26 |
+| σ = 1 mm | 0.958 | 0.119 | 0.41 | 0.05 |
+| Oracle (true operator, Tikhonov update) | 1 | 0.995 | 1.00 | 1.00 |
+
+Reading:
+- **Noise-free, the reconstruction gains little until the operator is nearly exact.** MAP R² rises 0.41 to 0.51 between PSF 0.47 and 0.79, then to 0.70 at 0.958 and 0.83 at 0.975. Experiment 4's estimate gains 0.055; diffusion doubles (0.058 to 0.129).
+- **PSF correlation is not the whole story.** The CT formula's operator has the lowest PSF correlation (0.404) and the best MAP R² below PSF 0.88 (0.595). Something it gets right (the gain pattern over the voxels, perhaps) matters to the MAP and not to the PSF score. To examine.
+- **With noise, single-image MAP reconstructions do not depend on the operator:** R² about 0.01 and map r about 0.38 for every operator, the true one included. The noise, not the skull, limits them; pooled scores and the signal-dependent noise model are needed before a better skull can show there.
+- **The diffusion recipe, not the operator, limits the diffusion rows:** with a near-exact operator (σ = 1 mm) it gets 0.119 against the MAP's 0.70, and it is not monotone in the PSF correlation. The CT-guided recipe (calibrated operator, Gaussian update at the D-033 mismatch level) is what to change; the oracle row uses the Tikhonov update.
