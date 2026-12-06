@@ -47,28 +47,6 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from neurosim.common.config import from_dict, load_yaml
-from neurosim.common.constants import C_REF
-from neurosim.common.io import provenance
-from neurosim.common.seeding import SeedTree
-from neurosim.data.volume import (
-    VolumeRunConfig,
-    matrix_transducer,
-    medium_grid_3d,
-    probe_frame,
-    roi_grid,
-    sequence_3d,
-    subject_medium_3d,
-)
-from neurosim.fus.backends.bent_ray3d import bent_ray3d_bank
-from neurosim.fus.backends.frozen_ray3d import freeze_rays
-from neurosim.fus.beamform3d import make_beamformer_3d
-from neurosim.fus.pulse import band_frequencies
-from neurosim.fus.types import RayBank
-from neurosim.head.ablations import remove_hidden_sound_speed
-from neurosim.head.generate import generate_head
-from neurosim.head.materials import skull_mask
-from neurosim.recon.control3d import load_subject, noisy_images
 from neurosim.recon.evidence_torch import (
     NOISE_STARTS,
     complete_data_log_likelihood,
@@ -77,9 +55,9 @@ from neurosim.recon.evidence_torch import (
     prior_tensors,
     signal_noise_variance,
 )
-from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
 from neurosim.recon.metrics import operator_agreement
-from neurosim.recon.skull_speed3d import FrozenTravelTimes, gaussian_hidden_speed
+from neurosim.recon.skull_fit3d import skull_fit_subject
+from neurosim.recon.skull_speed3d import frozen_operator, gaussian_hidden_speed
 from neurosim.recon.volume_inverse import (
     EVIDENCE_COMPARISON_GRID,
     GAUSSIAN_PRIOR_COMPONENTS,
@@ -87,8 +65,6 @@ from neurosim.recon.volume_inverse import (
     gaussian_prior,
     operator_evidence,
 )
-
-SERIES = "skull_das"
 
 
 def main(argv: list[str]) -> int:
@@ -112,34 +88,17 @@ def main(argv: list[str]) -> int:
                         help="blood-volume model of the fit; subject and known are oracles")
     args = parser.parse_args(argv)
     start = time.time()
-    cfg = from_dict(VolumeRunConfig, load_yaml(args.config))
-    subject = load_subject(args.subject)
-    meta = json.loads((Path(args.subject) / "meta.json").read_text(encoding="utf-8"))
-    run_provenance = provenance(cfg, args.seed)
-    if (meta["config_hash"], meta["seed"]) != (run_provenance["config_hash"], args.seed):
-        raise ValueError("the subject was exported with another config or seed")
+    fit = skull_fit_subject(args.config, args.seed, args.subject)
+    subject, true, visible, mask = fit.subject, fit.true, fit.visible, fit.skull
+    run_provenance, floor, truth = fit.provenance, fit.floor, fit.truth
     device = torch.device(args.device)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    head = generate_head(cfg.head, SeedTree(args.seed))
-    transducer, roi = matrix_transducer(cfg), roi_grid(cfg)
-    grid = medium_grid_3d(cfg, transducer)
-    true = subject_medium_3d(head, probe_frame(head, cfg), grid, cfg)
-    visible = remove_hidden_sound_speed(true)
-    mask = skull_mask(true.labels)
-    micro = cfg.head.microstructure
-    prior_hidden = gaussian_hidden_speed(visible.sound_speed, mask, grid.spacing,
+    micro = fit.cfg.head.microstructure
+    prior_hidden = gaussian_hidden_speed(visible.sound_speed, mask, fit.grid.spacing,
                                          micro.hidden_correlation, micro.porosity_r2)
-    freqs = band_frequencies(transducer, cfg.frequencies.n_frequencies,
-                             cfg.frequencies.truncation_db)
-    homogeneous = RayBank.homogeneous(transducer, roi, C_REF)
-    voxels, sequence = cfg.voxels.grid(), sequence_3d(cfg)
-    beamformer = make_beamformer_3d(voxels, homogeneous, freqs, sequence, cfg.beamforming)
-
-    floor = subject.noise_floor(SERIES)
-    all_images = (noisy_images(subject, args.run, SERIES) if args.images == "noisy"
-                  else subject.images(SERIES) / floor[:, None])
+    all_images = fit.images(args.run, args.images)
     images_np = all_images[:, ::2] if args.hold_out else all_images
     held_out_np = all_images[:, 1::2] if args.hold_out else None
     prior_np = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
@@ -149,7 +108,6 @@ def main(argv: list[str]) -> int:
     true_volumes = subject.truth.reshape(len(subject.truth), -1).T
     true_volumes_t = torch.from_numpy(true_volumes[:, ::2] if args.hold_out
                                       else true_volumes).to(device)
-    truth = subject.operator(f"op_{SERIES}")
 
     def evidence_of(operator: np.ndarray, images: np.ndarray) -> dict:
         """Log evidence per image on the fine noise grid (`operator_evidence`)."""
@@ -169,7 +127,7 @@ def main(argv: list[str]) -> int:
     n_images = images_np.shape[1]
     visible_speed = torch.from_numpy(visible.sound_speed.astype(np.float64))
 
-    z = torch.zeros(grid.shape, dtype=torch.float64, requires_grad=True)
+    z = torch.zeros(fit.grid.shape, dtype=torch.float64, requires_grad=True)
     pixel_mean = images.mean(dim=1)
     start_noise = NOISE_STARTS[0] if args.noise == "signal" else (float(np.var(images_np)),)
     # On the CPU with `z`: L-BFGS gathers its parameters' gradients into one vector.
@@ -185,23 +143,15 @@ def main(argv: list[str]) -> int:
     updates: list[dict] = []
 
     def medium_of(z_now: torch.Tensor):
-        speed = visible_speed + prior_hidden.field(z_now.detach())
-        return dataclasses.replace(visible, sound_speed=speed.numpy().astype(np.float32))
+        return fit.with_speed((visible_speed + prior_hidden.field(z_now.detach())).numpy())
 
     for update in range(args.ray_updates):
-        t0 = time.time()
-        rays, bank = freeze_rays(medium_of(z), transducer, roi, cfg.bent_ray)
-        t1 = time.time()
-        model = delay_model_3d(bank, homogeneous, freqs, voxels, sequence, cfg.beamforming,
-                               beamformer=beamformer).to(device)
-        straight = torch.from_numpy(rays.path_length / C_REF)
-        setup_seconds = {"freeze": t1 - t0, "factors": time.time() - t1}
+        rays, model, straight, setup_seconds = fit.frozen(medium_of(z), device)
         print(json.dumps({"update": update, "setup_seconds": setup_seconds}), flush=True)
 
         def objective() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-            slowness = 1.0 / (visible_speed + prior_hidden.field(z))
-            residual = (FrozenTravelTimes.apply(slowness, rays) - straight).to(device, torch.float32)
-            operator = pd_operator_3d(model, residual)
+            operator = frozen_operator(visible_speed + prior_hidden.field(z), rays, straight,
+                                       model)
             scaled = operator.double() / floor_t[:, None]
             if args.blood == "known":
                 evidence = complete_data_log_likelihood(scaled, images, true_volumes_t,
@@ -249,13 +199,7 @@ def main(argv: list[str]) -> int:
     scores: dict[str, dict] = {}
     operators = {"true": truth}
     for name, medium in (("start", visible), ("final", final)):
-        bank = bent_ray3d_bank(medium, transducer, roi, cfg.bent_ray)
-        model = delay_model_3d(bank, homogeneous, freqs, voxels, sequence, cfg.beamforming,
-                               beamformer=beamformer).to(device)
-        residual = torch.from_numpy(bank.delay_residual.reshape(transducer.n_elements, -1)).to(device)
-        with torch.no_grad():
-            operator = pd_operator_3d(model, residual).cpu().numpy().astype(np.float64)
-        del model
+        operator = fit.operator(medium, device)
         scores[name] = {"operator": operator_agreement(truth, operator)}
         operators[name] = operator
         np.save(out / f"op_{name}.npy", operator.astype(np.float32))

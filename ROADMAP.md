@@ -282,6 +282,34 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 11: the learned speed prior guided by the images; a shared skull-fit setup
+- **What:**
+  - **New script:** `scripts/guide_skull_speed3d.py` (`scripts/adroit/guide_speed.slurm`) samples the conditional speed prior given the CT with a proximal evidence step at every reverse step (DiffPIR).
+  - **New functions:**
+    - `recon.skull_speed3d.proximal_lbfgs`, the proximal step.
+    - `recon.skull_speed3d.frozen_operator`, speed to operator along frozen rays.
+    - `recon.speed_prior.speed_tensor` (differentiable; `to_speed` now uses it).
+    - `recon.speed_prior.load_speed_prior`, moved from `scripts/sample_speed_prior.py`.
+    - `recon.control3d.run_ct`, the run's CT, moved from the same script.
+  - **New module:** `recon.skull_fit3d` holds the subject setup that `refine_skull_speed3d.py` wrote inline: media, geometry, beamformer, images, frozen rays and re-traced operators. The refinement now uses it, unchanged in behaviour.
+  - **Changed hook:** `GaussianDiffusion.sample`'s `project` hook now also receives the timestep. The DDNM projection of `recon.volume_dps` ignores it.
+  - **Pre-registration** of experiment 11. The speed-prior dataset (40 heads) and training are submitted (Adroit 3510682, 3510683).
+- **Why:**
+  - The user asked to queue the proposal's step 3 alongside experiment 10.
+  - The second shared script would otherwise have repeated the refinement's setup and physics chain.
+- **Evals:** none.
+- **Tests:**
+  - `test_skull_speed3d.py`:
+    - The frozen operator equals the operator of the frozen travel times and has a finite gradient.
+    - The proximal step solves a quadratic proximal problem.
+  - `test_diffusion.py`: the projection hook receives every sampling timestep.
+  - All unit tests pass (938).
+- **Files:**
+  - Library: `src/neurosim/recon/{skull_fit3d,skull_speed3d,speed_prior,control3d,diffusion,volume_dps}.py`.
+  - Scripts: `scripts/{guide_skull_speed3d,refine_skull_speed3d,sample_speed_prior}.py`, `scripts/adroit/guide_speed.slurm`.
+  - Tests: `tests/unit/recon/{test_skull_speed3d,test_diffusion}.py`.
+  - Records: `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-06 — Experiment 10: the refinement with the blood volume known (oracle bounds)
 - **What:**
   - `recon.evidence_torch.complete_data_log_likelihood`: the likelihood of images whose blood volumes are known, with the gain from the data as in the evidence.

@@ -87,7 +87,8 @@ def posterior_reconstruct(
             residual = cube(x0) @ b.T - targets
             return -0.5 * residual.square().sum(dim=1) / (sigma * scale) ** 2
 
-        def project(x0: torch.Tensor, targets: torch.Tensor = targets) -> torch.Tensor:
+        def project(x0: torch.Tensor, _timestep: int,
+                    targets: torch.Tensor = targets) -> torch.Tensor:
             cbv = cube(x0)
             cbv = (cbv + (targets - cbv @ b.T) @ update.T).clamp_min(0.0)
             out_x0 = x0.clone()

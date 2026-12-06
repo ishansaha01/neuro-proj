@@ -21,6 +21,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+from neurosim.common.grid import Grid3D
+from neurosim.ct.types import CtVolume
 from neurosim.recon.metrics import reconstruction_panel, reconstruction_r2
 from neurosim.recon.volume_metrics import run_folds
 
@@ -124,4 +126,13 @@ def noisy_images(subject: Subject, run_path: str | Path, series: str) -> np.ndar
     return columns / subject.noise_floor(series)[:, None] - 1.0
 
 
-__all__ = ["Subject", "load_subject", "noisy_images"]
+def run_ct(run_path: str | Path, seed: int, head_grid: Grid3D) -> CtVolume:
+    """The CT of a `scripts/run_sim3d.py` output (its `ct_hu` [HU] on the head's grid), after
+    checking the run's seed."""
+    with h5py.File(run_path, "r") as run:
+        if int(run.attrs["root_seed"]) != seed:
+            raise ValueError("the CT run comes from another seed")
+        return CtVolume(hu=run["ct_hu"][()], grid=head_grid)
+
+
+__all__ = ["Subject", "load_subject", "noisy_images", "run_ct"]

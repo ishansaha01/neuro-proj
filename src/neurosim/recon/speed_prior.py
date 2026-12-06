@@ -27,7 +27,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from neurosim.common.config import field
+from neurosim.common.config import field, from_dict
 from neurosim.common.seeding import SeedTree
 from neurosim.recon.diffusion import DiffusionConfig, GaussianDiffusion
 from neurosim.recon.seeding import TRAINING_STREAM, TrainingDraw, configure_torch, torch_generator
@@ -102,15 +102,21 @@ def to_model(c_true: np.ndarray, c_ct: np.ndarray, cfg: SpeedPriorConfig) -> np.
     return _pad(residual.astype(np.float32), cfg.padded)[:, None]
 
 
+def speed_tensor(x: torch.Tensor, c_ct: torch.Tensor, cfg: SpeedPriorConfig) -> torch.Tensor:
+    """Speed maps [m/s], (N, nx, ny, nz), from model-space residuals (N, 1, *padded) and the
+    CT prior's speed of the box, (nx, ny, nz) or (N, nx, ny, nz); differentiable in `x`, in
+    the dtype of `c_ct`."""
+    nx, ny, nz = c_ct.shape[-3:]
+    return c_ct + cfg.speed_scale * x[:, 0, :nx, :ny, :nz].to(c_ct.dtype)
+
+
 def to_speed(
     x: np.ndarray, c_ct: np.ndarray, cfg: SpeedPriorConfig
 ) -> np.ndarray:
-    """Speed maps [m/s], (N, nx, ny, nz), from model-space residuals (N, 1, *padded) and the
-    CT prior's speed of the box, (nx, ny, nz) or (N, nx, ny, nz)."""
-    nx, ny, nz = np.shape(c_ct)[-3:]
-    return (np.asarray(c_ct, np.float64) + cfg.speed_scale * x[:, 0, :nx, :ny, :nz]).astype(
-        np.float32
-    )
+    """`speed_tensor` on arrays, in float64 and returned as float32."""
+    speed = speed_tensor(torch.from_numpy(np.asarray(x)),
+                         torch.from_numpy(np.asarray(c_ct, np.float64)), cfg)
+    return speed.numpy().astype(np.float32)
 
 
 class ConditionedDenoiser(nn.Module):
@@ -229,6 +235,17 @@ def train_speed_prior(
             break
     ema.conditions = None
     return SpeedPriorResult(ema.eval(), history, step, time.perf_counter() - start)
+
+
+def load_speed_prior(path: str, device: str | torch.device,
+                     ) -> tuple[ConditionedDenoiser, SpeedPriorConfig]:
+    """The averaged weights of a `scripts/train_speed_prior.py` checkpoint, in eval mode and
+    without gradients for its parameters."""
+    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+    cfg = from_dict(SpeedPriorConfig, checkpoint["config"])
+    model = ConditionedDenoiser(UNet(cfg.unet))
+    model.load_state_dict(checkpoint["ema_state"])
+    return model.to(device).eval().requires_grad_(False), cfg
 
 
 def sample_speed_maps(

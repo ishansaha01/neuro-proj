@@ -44,7 +44,7 @@ pd_operator_jvp_3d`), whitened by `S`, then pulled back by the adjoint (reverse 
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -68,6 +68,54 @@ class FrozenTravelTimes(torch.autograd.Function):
     def backward(ctx, grad: torch.Tensor):  # noqa: D102
         gradient = travel_time_gradient(ctx.rays, grad.detach().cpu().numpy().astype(np.float64))
         return torch.from_numpy(gradient).to(grad.device, grad.dtype), None
+
+
+def frozen_operator(speed: torch.Tensor, rays: FrozenRays, straight: torch.Tensor,
+                    model: DelayModel3D) -> torch.Tensor:
+    """Power Doppler operator of a sound speed map, along rays frozen in another medium.
+
+    speed: sound speed on the medium grid [m/s], float64 CPU tensor, differentiable;
+    straight: straight path length over `c_ref` of every ray [s], (n_elements, n_points);
+    model: `recon.forward3d.delay_model_3d` of the frozen rays' bank. Returns `H`
+    (n_pix, n_src) on the model's device, differentiable in `speed`.
+    """
+    times = FrozenTravelTimes.apply(1.0 / speed, rays)
+    residual = (times - straight).to(model.greens.device, torch.float32)
+    return pd_operator_3d(model, residual)
+
+
+def proximal_lbfgs(
+    data_loss: Callable[[torch.Tensor], torch.Tensor],
+    anchor: torch.Tensor,
+    variance: float,
+    evaluations: int,
+    extra: Sequence[torch.Tensor] = (),
+    record: Callable[[float, float], None] | None = None,
+) -> torch.Tensor:
+    """The proximal data step of plug-and-play diffusion sampling (DiffPIR: Zhu et al. 2023,
+    CVPR workshops, eq. 13), by L-BFGS with a strong-Wolfe line search:
+
+        argmin_x  data_loss(x) + |x - anchor|^2 / (2 variance),
+
+    from `x = anchor`, at most `evaluations` evaluations of `data_loss`. The tensors in `extra`
+    (e.g. noise parameters) are optimised along and updated in place. `record(data, total)` is
+    called after every evaluation. Returns `x`, detached, like `anchor`.
+    """
+    x = anchor.detach().clone().requires_grad_(True)
+    optimizer = torch.optim.LBFGS([x, *extra], max_iter=evaluations, max_eval=evaluations,
+                                  history_size=10, line_search_fn="strong_wolfe")
+
+    def closure() -> torch.Tensor:
+        optimizer.zero_grad()
+        data = data_loss(x)
+        total = data + (x - anchor).square().sum() / (2.0 * variance)
+        total.backward()
+        if record is not None:
+            record(float(data), float(total))
+        return total
+
+    optimizer.step(closure)
+    return x.detach()
 
 
 @dataclass(frozen=True)

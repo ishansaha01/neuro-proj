@@ -20,8 +20,10 @@ from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
 from neurosim.recon.skull_speed3d import (
     FrozenTravelTimes,
     HiddenSpeedFisher,
+    frozen_operator,
     gaussian_hidden_speed,
     lanczos,
+    proximal_lbfgs,
 )
 from neurosim.recon.volume_inverse import gaussian_prior
 
@@ -41,6 +43,42 @@ def test_frozen_travel_times_backpropagate_their_adjoint():
     change = (weights * FrozenTravelTimes.apply(slowness.detach() + direction, rays)).sum() - (
         weights * times.detach()).sum()
     assert float((gradient * direction).sum()) == pytest.approx(float(change), rel=1e-10)
+
+
+def test_frozen_operator_is_the_operator_of_the_frozen_travel_times():
+    medium = slab_volume(GRID, SOFT, BONE, 9.3 * GRID.spacing, 7 * GRID.spacing, alpha_power=1.1)
+    rays, bank = freeze_rays(medium, ARRAY, ROI, CFG)
+    voxels = Grid3D((3, 2, 3), 0.75e-3, (-0.75e-3, -0.5e-3, 10.0e-3))
+    model = delay_model_3d(bank, RayBank.homogeneous(ARRAY, ROI, C_REF),
+                           band_frequencies(ARRAY, 24, 20.0), voxels,
+                           PlaneWaveSequence((-6.0, 0.0, 6.0), 500.0, 20, (4.0, 0.0, -4.0)),
+                           BeamformingConfig())
+    speed = medium.sound_speed.astype(np.float64) * np.random.default_rng(2).uniform(
+        0.97, 1.03, GRID.shape)
+    straight = rays.path_length / C_REF
+    speed_t = torch.from_numpy(speed).requires_grad_(True)
+    operator = frozen_operator(speed_t, rays, torch.from_numpy(straight), model)
+    residual = torch.from_numpy(travel_times(rays, 1.0 / speed) - straight).to(torch.float32)
+    with torch.no_grad():
+        expected = pd_operator_3d(model, residual)
+    torch.testing.assert_close(operator.detach(), expected)
+    (gradient,) = torch.autograd.grad(operator.sum(), speed_t)
+    assert torch.isfinite(gradient).all() and gradient.abs().max() > 0
+
+
+def test_the_proximal_step_solves_a_quadratic_proximal_problem():
+    rng = np.random.default_rng(3)
+    a = torch.from_numpy(rng.normal(size=(6, 4)))
+    b = torch.from_numpy(rng.normal(size=6))
+    anchor = torch.from_numpy(rng.normal(size=4))
+    variance = 0.3
+    records = []
+    x = proximal_lbfgs(lambda x: 0.5 * (a @ x - b).square().sum(), anchor, variance, 50,
+                       record=lambda data, total: records.append((data, total)))
+    expected = torch.linalg.solve(a.T @ a + torch.eye(4, dtype=a.dtype) / variance,
+                                  a.T @ b + anchor / variance)
+    torch.testing.assert_close(x, expected, rtol=1e-4, atol=1e-6)  # L-BFGS gradient tolerance
+    assert 0 < len(records) <= 50 and not x.requires_grad
 
 
 def test_the_prior_filter_is_the_simulator_filter_with_its_normalisation():

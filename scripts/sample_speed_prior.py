@@ -23,13 +23,11 @@ import json
 import sys
 from pathlib import Path
 
-import h5py
 import numpy as np
 import torch
 
 from neurosim.common.config import from_dict, load_yaml
 from neurosim.common.seeding import SeedTree
-from neurosim.ct.types import CtVolume
 from neurosim.data.volume import (
     VolumeRunConfig,
     ct_volume_medium,
@@ -42,21 +40,8 @@ from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
 from neurosim.recon.seeding import SAMPLING_STREAM, torch_generator
-from neurosim.recon.speed_prior import (
-    ConditionedDenoiser,
-    SpeedPriorConfig,
-    sample_speed_maps,
-)
-from neurosim.recon.unet import UNet
-
-
-def load_speed_prior(path: str, device: str) -> tuple[ConditionedDenoiser, SpeedPriorConfig]:
-    """The averaged weights of a `scripts/train_speed_prior.py` checkpoint, in eval mode."""
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    cfg = from_dict(SpeedPriorConfig, checkpoint["config"])
-    model = ConditionedDenoiser(UNet(cfg.unet))
-    model.load_state_dict(checkpoint["ema_state"])
-    return model.to(device).eval().requires_grad_(False), cfg
+from neurosim.recon.control3d import run_ct
+from neurosim.recon.speed_prior import load_speed_prior, sample_speed_maps
 
 
 def rms(a: np.ndarray, b: np.ndarray, mask: np.ndarray | None = None) -> float:
@@ -104,11 +89,8 @@ def main(argv: list[str]) -> int:
     grid = medium_grid_3d(cfg, matrix_transducer(cfg))
     true = subject_medium_3d(head, frame, grid, cfg)
     visible = remove_hidden_sound_speed(true)
-    with h5py.File(args.ct_run, "r") as run:
-        if int(run.attrs["root_seed"]) != args.seed:
-            raise ValueError("the CT run comes from another seed")
-        ct = CtVolume(hu=run["ct_hu"][()], grid=head.grid)
-    medium_ct, hu, _ = ct_volume_medium(ct, frame, grid, cfg, tree)
+    medium_ct, hu, _ = ct_volume_medium(run_ct(args.ct_run, args.seed, head.grid), frame, grid,
+                                        cfg, tree)
     generator = torch_generator(tree, SAMPLING_STREAM, 0)
     draws = sample_speed_maps(model, prior_cfg, hu, medium_ct.sound_speed, args.samples,
                               generator, args.steps)

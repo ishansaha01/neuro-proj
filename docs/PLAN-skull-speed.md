@@ -662,3 +662,44 @@ Scores: the final re-traced operator's PSF correlation with `op_skull_das`, and 
 - **The training heads' blood prior limits the fit** if 10a passes the same bar. A blood prior closer to the subject would then help, with or without diffusion.
 
 Reported without a threshold: the noise parameters, the hidden speed's RMS error, and each update's frozen-operator scores.
+
+### Step 5, experiment 11: the learned speed prior, guided by the images (criteria fixed before the run, 6 Dec 2026)
+
+The user asked for step 3 of the proposal to be queued alongside experiment 10. It is the second stage of D-035: the oracle Gaussian prior on `hidden_c` is replaced by the conditional diffusion prior of the speed given the CT (`recon.speed_prior`), and the images guide its sampling.
+
+**The prior** (never trained before; Adroit array 3510682 and job 3510683):
+- 40 training heads (seeds 20000 to 20039), 8 probe poses each (`scripts/make_speed_prior_dataset.py`). These are never evaluation subjects, nor the blood prior's heads.
+- The 4 highest seeds are held out.
+- Trained for at most 110 min on a GPU (`scripts/train_speed_prior.py`). The job then draws 32 unguided samples for subject 0 and 8 for each held-out head (`scripts/sample_speed_prior.py`).
+- The prior learns `c_true − c_ct` given the CT. That is both the CT formula's errors and `hidden_c`. It does not know the simulator's correlation length or r2, and it starts from the CT formula's map, not from the CT-visible speed.
+
+**The guided sampling** (`scripts/guide_skull_speed3d.py`, subject 0, draw 0) is plug-and-play diffusion sampling (DiffPIR, Zhu et al. 2023).
+- **Schedule:** 12 reverse steps.
+- **At each step:**
+  - The denoiser's estimate `x0_hat` is replaced by the proximal maximiser of `n · log evidence − |x − x0_hat|² / (2(1 − ᾱ_t))`. This takes at most 8 L-BFGS evaluations, with the speckle noise fitted along.
+  - The ancestral step then follows.
+- **Evidence:** 8a's: noisy images, the training heads' blood prior, `--noise signal`.
+- **Ray freezing:** rays are frozen at the first step and every 3 steps after, so 4 freezes in all.
+- **Medium:** density, absorption and outline are the true ones, as in 8a.
+- **Assumptions, to verify:**
+  - The proximal variance `1 − ᾱ_t` assumes a unit-variance prior in model space.
+  - 12 × 8 evaluations roughly matches 8a's budget (90).
+
+**Scores** for three maps: the CT formula's (`start`), the denoiser's first estimate (`prior_mean`, the learned prior alone) and the final one. Each is re-traced and scored by:
+- the PSF correlation with `op_skull_das`;
+- the correlation of its hidden part (map minus the CT-visible speed) with `hidden_c`;
+- the speed RMS error in the skull.
+
+**Criteria**, with experiment 9's bands on the final PSF correlation:
+- **Works** at 0.79 or more, **partial** from 0.6 to 0.79, **fails** below 0.6.
+- **The images add to the learned prior** if the final PSF correlation exceeds `prior_mean`'s by at least 0.10.
+
+Reported without a threshold:
+- 8a's 0.942 and 0.826, for comparison. 8a had an oracle prior and the CT-visible start.
+- The CT formula's start.
+- The held-out heads' sample scores (from `sample_speed_prior.py`).
+- The steps' evidence.
+
+Noise-free MAP R² comes from `score_operators3d.py` on `op_start`, `op_prior_mean` and `op_final`.
+
+One draw is run first. A failure is then read against the prior's own held-out quality before anything is changed.
