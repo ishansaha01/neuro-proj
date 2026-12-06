@@ -1,0 +1,230 @@
+{
+ "runs": [
+  "/home/claude/work/out/seed0/run3d.h5",
+  "/home/claude/work/out_box_delays/seed0/run3d.h5",
+  "/home/claude/work/out_box_1mhz/seed0/run3d.h5"
+ ],
+ "draws": 6,
+ "mean": {
+  "as run": {
+   "random, 5 folds": {
+    "single": {
+     "skull_das": -0.033383799168556015,
+     "skull_ct": -0.014461509324337226,
+     "skull_true": 0.013865913522972062,
+     "clean_das": 0.009267144819064673
+    },
+    "filtered": {
+     "skull_das": 0.4994574810372183,
+     "skull_ct": 0.5410734381712161,
+     "skull_true": 0.5847657359252321,
+     "clean_das": 0.6033324842544183
+    }
+   },
+   "random, 3 folds": {
+    "single": {
+     "skull_das": -0.1117964138775889,
+     "skull_ct": -0.07476432763281628,
+     "skull_true": -0.04000261188162166,
+     "clean_das": -0.05692506657560797
+    },
+    "filtered": {
+     "skull_das": 0.4547794054296892,
+     "skull_ct": 0.4970866296212379,
+     "skull_true": 0.5768941474260217,
+     "clean_das": 0.5986490620668796
+    }
+   },
+   "blocks, 3 folds, purged": {
+    "single": {
+     "skull_das": -0.016992118174961053,
+     "skull_ct": -0.021727337630056336,
+     "skull_true": 0.017767585644047734,
+     "clean_das": 0.009119008672600916
+    },
+    "filtered": {
+     "skull_das": 0.0483248895761394,
+     "skull_ct": 0.10630119270135346,
+     "skull_true": 0.16083524397404347,
+     "clean_das": 0.13232465684988728
+    }
+   }
+  },
+  "long acquisition": {
+   "random, 5 folds": {
+    "single": {
+     "skull_das": 0.027896890439901758,
+     "skull_ct": 0.10403640931069875,
+     "skull_true": 0.1618722419145331,
+     "clean_das": 0.16381534016621804
+    },
+    "filtered": {
+     "skull_das": 0.5754517817007537,
+     "skull_ct": 0.6608918914079317,
+     "skull_true": 0.7317139232692426,
+     "clean_das": 0.7333499989037479
+    }
+   },
+   "random, 3 folds": {
+    "single": {
+     "skull_das": -0.022431468124438334,
+     "skull_ct": 0.04930138086464732,
+     "skull_true": 0.07565410536105174,
+     "clean_das": 0.0882624051692078
+    },
+    "filtered": {
+     "skull_das": 0.5352173092122802,
+     "skull_ct": 0.6440543042821117,
+     "skull_true": 0.7217675165729837,
+     "clean_das": 0.7211927710631225
+    }
+   },
+   "blocks, 3 folds, purged": {
+    "single": {
+     "skull_das": 0.017668675086967636,
+     "skull_ct": 0.09690131702052611,
+     "skull_true": 0.13906706489157886,
+     "clean_das": 0.15815013505207087
+    },
+    "filtered": {
+     "skull_das": 0.14922471639863888,
+     "skull_ct": 0.3077831018808164,
+     "skull_true": 0.3487914219194701,
+     "clean_das": 0.3867483950039614
+    }
+   }
+  },
+  "averaged preset": {
+   "random, 5 folds": {
+    "single": {
+     "skull_das": 0.5929428166645297,
+     "skull_ct": 0.6707647992695578,
+     "skull_true": 0.7347164694274233,
+     "clean_das": 0.7411021899907957
+    },
+    "filtered": {
+     "skull_das": 0.6784377525974611,
+     "skull_ct": 0.709416282112976,
+     "skull_true": 0.743692630108031,
+     "clean_das": 0.7575089674414938
+    }
+   },
+   "random, 3 folds": {
+    "single": {
+     "skull_das": 0.5597916002369155,
+     "skull_ct": 0.6615118005657742,
+     "skull_true": 0.725435126843669,
+     "clean_das": 0.7307851415722502
+    },
+    "filtered": {
+     "skull_das": 0.6547319683464112,
+     "skull_ct": 0.6923638582276104,
+     "skull_true": 0.7439614492846671,
+     "clean_das": 0.7508032037436791
+    }
+   },
+   "blocks, 3 folds, purged": {
+    "single": {
+     "skull_das": 0.15630462976399523,
+     "skull_ct": 0.30765962836657845,
+     "skull_true": 0.3494629991700887,
+     "clean_das": 0.38485738452067586
+    },
+    "filtered": {
+     "skull_das": 0.10644665504371563,
+     "skull_ct": 0.19068269410207925,
+     "skull_true": 0.211418904314161,
+     "clean_das": 0.28703213370705183
+    }
+   }
+  },
+  "no noise": {
+   "random, 5 folds": {
+    "single": {
+     "skull_das": 1.0,
+     "skull_ct": 1.0,
+     "skull_true": 1.0,
+     "clean_das": 1.0
+    },
+    "filtered": {
+     "skull_das": 1.0,
+     "skull_ct": 1.0,
+     "skull_true": 1.0,
+     "clean_das": 1.0
+    }
+   },
+   "random, 3 folds": {
+    "single": {
+     "skull_das": 1.0,
+     "skull_ct": 1.0,
+     "skull_true": 1.0,
+     "clean_das": 1.0
+    },
+    "filtered": {
+     "skull_das": 1.0,
+     "skull_ct": 1.0,
+     "skull_true": 1.0,
+     "clean_das": 1.0
+    }
+   },
+   "blocks, 3 folds, purged": {
+    "single": {
+     "skull_das": 1.0,
+     "skull_ct": 1.0,
+     "skull_true": 1.0,
+     "clean_das": 1.0
+    },
+    "filtered": {
+     "skull_das": 0.9999991930115154,
+     "skull_ct": 1.0,
+     "skull_true": 1.0,
+     "clean_das": 1.0
+    }
+   }
+  },
+  "averaged, no noise": {
+   "random, 5 folds": {
+    "single": {
+     "skull_das": 0.8762405003176266,
+     "skull_ct": 0.8762405003176266,
+     "skull_true": 0.8762405003176266,
+     "clean_das": 0.8762405003176269
+    },
+    "filtered": {
+     "skull_das": 0.9998353377381753,
+     "skull_ct": 0.9998353377381752,
+     "skull_true": 0.9998353377381753,
+     "clean_das": 0.9998353377381752
+    }
+   },
+   "random, 3 folds": {
+    "single": {
+     "skull_das": 0.8740298700750401,
+     "skull_ct": 0.8740298700750401,
+     "skull_true": 0.8740298700750401,
+     "clean_das": 0.8740298700750403
+    },
+    "filtered": {
+     "skull_das": 0.9895571909737422,
+     "skull_ct": 0.9986324917845466,
+     "skull_true": 0.9997910125948791,
+     "clean_das": 0.9997910125948793
+    }
+   },
+   "blocks, 3 folds, purged": {
+    "single": {
+     "skull_das": 0.8747469756744067,
+     "skull_ct": 0.8752688748478926,
+     "skull_true": 0.8752688748478926,
+     "clean_das": 0.875268874847893
+    },
+    "filtered": {
+     "skull_das": 0.9752222991187537,
+     "skull_ct": 0.9716359543364895,
+     "skull_true": 0.9788302982004873,
+     "clean_das": 0.9944759134187809
+    }
+   }
+  }
+ }
+}

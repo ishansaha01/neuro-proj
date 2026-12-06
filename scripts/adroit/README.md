@@ -70,6 +70,10 @@ for name in demo ct_delays 1mhz fine_ct; do
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_control --control
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_control --lab configs/lab_averaged.yaml --control
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_long --lab configs/lab_long_acquisition.yaml
+  # The same two under folds that keep time together: the scores to quote for any decoder
+  # that looks at more than one image (ROADMAP D-039).
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_blocks --lab configs/lab_averaged.yaml --fold-scheme blocks --n-folds 3
+  sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_long_blocks --lab configs/lab_long_acquisition.yaml --fold-scheme blocks --n-folds 3
   if [ $name = 1mhz ]; then  # 12 dB less blood echo at 1 MHz, which the simulator does not model (ROADMAP D-038)
     sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_minus12db --lab configs/lab_averaged_minus12db.yaml
   fi

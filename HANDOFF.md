@@ -14,6 +14,12 @@
 > - **The most useful next experiment is new:** score D-035's refined skull operators with
 >   measurement noise under the averaged acquisition of D-036. Its results so far are mostly
 >   noise-free, and the averaging results here use only the CT and true skull models.
+> - **The averaged decoding scores quoted below are too high.** They were scored with folds
+>   dealt at random, which leaks between neighbouring images once a decoder averages over
+>   several (pure noise scores +0.41 that way). With block-wise folds the reduced-run numbers
+>   of sections 3.1 and 3.5 fall from 0.55-0.84 to 0.16-0.38: averaging still helps, by about
+>   half as much. Section 4.1 is done; see ROADMAP D-039 and its change-log entry, and quote
+>   only `--fold-scheme blocks` scores for averaged or filtered decoders.
 > - `recon.volume_inverse.operator_mismatch` no longer exists; `scripts/recon3d_control.py`
 >   prints `recon.metrics.operator_agreement` instead (same three quantities).
 

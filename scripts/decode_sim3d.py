@@ -12,6 +12,10 @@ average over images, ...): every series is drawn again from the run's basis imag
 noise from the run's seed stream ``("noise_lab", 0)``, and no sound is simulated again
 (ROADMAP D-031, D-036). ``--control`` switches the measurement noise off (the positive
 control of ROADMAP D-032), alone or on top of ``--lab``.
+
+``--fold-scheme blocks --n-folds 3`` scores with folds that keep time together instead of
+folds dealt at random (ROADMAP D-039): the check that a score does not come from images a
+second apart sitting on both sides of the split.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ from neurosim.data.noise_lab import LabParams
 from neurosim.data.volume import VolumeRunConfig
 from neurosim.recon.config import MetricsConfig
 from neurosim.recon.volume_metrics import (
+    FOLD_SCHEMES,
     SERIES,
     lab_series,
     summarise,
@@ -54,9 +59,18 @@ def main(argv: list[str]) -> int:
         help="score the positive control: every series without measurement noise "
         "(needs runs saved with the lab bases)",
     )
+    parser.add_argument(
+        "--fold-scheme", choices=FOLD_SCHEMES, default="random",
+        help="cross-validation folds: images dealt at random (default), or the run cut into "
+        "contiguous blocks of time with the neighbours of a held-out block purged from "
+        "training (ROADMAP D-039)",
+    )
+    parser.add_argument("--n-folds", type=int, help="number of folds (default: MetricsConfig)")
     args = parser.parse_args(argv)
 
     cfg = MetricsConfig()
+    if args.n_folds is not None:
+        cfg = replace(cfg, n_folds=args.n_folds)
     params = None
     if args.lab or args.control:
         params = from_dict(LabParams, load_yaml(args.lab)) if args.lab else LabParams()
@@ -73,7 +87,9 @@ def main(argv: list[str]) -> int:
                 arrays, run_cfg, params, SeedTree(seed).rng("noise_lab", 0)
             )
         per_run.append(
-            volume_run_metrics(arrays, seed, cfg, run_cfg.voxels.spacing, series, response)
+            volume_run_metrics(
+                arrays, seed, cfg, run_cfg.voxels.spacing, series, response, args.fold_scheme
+            )
         )
         provenance.append({"run": str(path), "seed": seed, "config_hash": attrs["config_hash"],
                            "git_commit": attrs["git_commit"]})
@@ -84,7 +100,7 @@ def main(argv: list[str]) -> int:
     out.write_text(
         json.dumps(
             {"runs": provenance, "per_run": per_run, "summary": summary,
-             "metrics_config": cfg.__dict__,
+             "metrics_config": cfg.__dict__, "fold_scheme": args.fold_scheme,
              "lab": to_dict(params) if params is not None else None,
              "code_commit": git_commit()},
             indent=1,

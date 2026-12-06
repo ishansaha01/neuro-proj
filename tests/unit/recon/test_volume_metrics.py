@@ -6,17 +6,26 @@ from __future__ import annotations
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
 from neurosim.common.seeding import SeedTree
-from neurosim.data.noise_lab import LabParams, blood_patterns, sensor_bases, spontaneous_patterns
+from neurosim.data.noise_lab import (
+    LabParams,
+    blood_patterns,
+    sensor_bases,
+    spontaneous_patterns,
+    trailing_mean,
+)
 from neurosim.data.types import BEAMFORMERS, CLEAN_DAS
 from neurosim.data.volume import VolumeRunConfig
 from neurosim.head.cbv import cbv_at
 from neurosim.recon.config import MetricsConfig
+from neurosim.recon.metrics import _training_trials, contiguous_folds, response_r2, stratified_folds
 from neurosim.recon.volume_metrics import (
     SERIES,
     TRUTH,
     lab_series,
+    run_folds,
     summarise,
     volume_run_metrics,
 )
@@ -254,3 +263,60 @@ def test_filtered_decoder_uses_the_earlier_images_under_noise():
     for seed in (0, 1, 2):
         scores = _lab_scores(_lab_arrays(seed), LONG_ACQUISITION, seed)[CLEAN_DAS]
         assert scores["response_r2_filtered"] > scores["response_r2"] + 0.2
+
+
+# ---- Folds that keep time together (ROADMAP D-039) -----------------------------------------
+
+
+def test_contiguous_folds_cut_time_into_equal_runs_and_purging_clears_their_edges():
+    folds = contiguous_folds(12, 3)
+    np.testing.assert_array_equal(folds, [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2])
+    np.testing.assert_array_equal(_training_trials(folds, 1, 0), folds != 1)
+    # Two trials on each side of the held-out run are kept out of training as well.
+    np.testing.assert_array_equal(
+        _training_trials(folds, 1, 2), [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+    )
+
+
+def test_block_folds_of_a_run_each_hold_rest_and_task_or_are_refused():
+    labels = _lab_arrays()["label"]
+    folds = run_folds(labels, 0, 3, "blocks")
+    np.testing.assert_array_equal(folds, contiguous_folds(120, 3))
+    with pytest.raises(ValueError, match="only one of rest and task"):
+        run_folds(labels, 0, 12, "blocks")  # 10 s runs: some lie wholly inside rest
+
+
+def test_averaged_noise_scores_above_zero_with_random_folds_and_not_with_blocks():
+    # Images of pure noise carry nothing about the response, so an honest score is at most
+    # about 0. Averaged over 5 images, neighbours in time share 4 of their 5 images, and with
+    # folds dealt at random a held-out image has near-copies in training whose responses
+    # are nearly its own: over seeds 0 to 39 the mean score is +0.41. With the run cut into
+    # three blocks and the 4 images beside a held-out block purged it is -0.11. Bars: +0.2
+    # and +0.05 on the first 20 seeds.
+    time = np.arange(120.0)
+    response = sum(
+        np.clip((time - onset) / 5.0, 0.0, 1.0) - np.clip((time - onset - 20.0) / 5.0, 0.0, 1.0)
+        for onset in (10.0, 50.0, 90.0)
+    )
+    labels = (response > 0.5).astype(np.int64)
+    random_scores, block_scores = [], []
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        averaged = trailing_mean(rng.standard_normal((120, 100)), 5)
+        random_folds = stratified_folds(labels, 5, rng.permutation(120))
+        random_scores.append(response_r2(averaged, response, random_folds, 10))
+        block_scores.append(response_r2(averaged, response, contiguous_folds(120, 3), 10, 4))
+    assert np.mean(random_scores) > 0.2
+    assert np.mean(block_scores) < 0.05
+
+
+def test_block_folds_do_not_cost_a_noise_free_run_anything():
+    arrays = _lab_arrays()
+    series, response = lab_series(
+        arrays, RUN_CFG, LabParams(measurement_noise=False), np.random.default_rng(0)
+    )
+    scores = volume_run_metrics(
+        arrays, 0, MetricsConfig(n_components=5, n_folds=3), SPACING, series, response, "blocks"
+    )
+    assert scores[CLEAN_DAS]["response_r2"] > 0.99
+    assert scores[CLEAN_DAS]["response_r2_filtered"] > 0.99

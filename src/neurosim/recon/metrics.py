@@ -44,6 +44,31 @@ def stratified_folds(labels: np.ndarray, n_folds: int, order: np.ndarray) -> np.
     return folds
 
 
+def contiguous_folds(n: int, n_folds: int) -> np.ndarray:
+    """Folds that keep time together: trials in time order are cut into `n_folds` runs of
+    (nearly) equal length, fold k holding the k-th run (ROADMAP D-039).
+
+    Returns the fold index of each trial, int, shape (n,).
+    """
+    if n < n_folds:
+        raise ValueError(f"{n} trials, fewer than {n_folds} folds")
+    return (np.arange(n) * n_folds) // n
+
+
+def _training_trials(folds: np.ndarray, fold: int, purge: int) -> np.ndarray:
+    """Trials a decoder may train on when `fold` is held out: every other trial, less those
+    within `purge` trials (in time order) of a held-out one. `purge = 0` is plain
+    cross-validation. With decoders that look back over several images, a training trial
+    next to a held-out one shares input images with it; purging removes them.
+    """
+    held_out = folds == fold
+    near = held_out.copy()
+    for shift in range(1, purge + 1):
+        near[shift:] |= held_out[:-shift]
+        near[:-shift] |= held_out[shift:]
+    return ~near
+
+
 def _pca_scores(
     train: np.ndarray, test: np.ndarray, n_components: int
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -111,7 +136,11 @@ def _r_squared(truth: np.ndarray, prediction: np.ndarray) -> float:
 
 
 def response_predictions(
-    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int
+    images: np.ndarray,
+    response: np.ndarray,
+    folds: np.ndarray,
+    n_components: int,
+    purge: int = 0,
 ) -> np.ndarray:
     """Held-out predictions of the response decoder of `response_r2`, shape (n,)."""
     features = np.asarray(images, dtype=np.float64).reshape(len(images), -1)
@@ -119,16 +148,21 @@ def response_predictions(
     predicted = np.empty_like(response)
     for fold in np.unique(folds):
         held_out = folds == fold
-        scores, test_scores = _pca_scores(features[~held_out], features[held_out], n_components)
+        train = _training_trials(folds, fold, purge)
+        scores, test_scores = _pca_scores(features[train], features[held_out], n_components)
         design = np.column_stack((scores, np.ones(scores.shape[0])))
-        coefficients, *_ = np.linalg.lstsq(design, response[~held_out], rcond=None)
+        coefficients, *_ = np.linalg.lstsq(design, response[train], rcond=None)
         test_design = np.column_stack((test_scores, np.ones(test_scores.shape[0])))
         predicted[held_out] = test_design @ coefficients
     return predicted
 
 
 def response_r2(
-    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int
+    images: np.ndarray,
+    response: np.ndarray,
+    folds: np.ndarray,
+    n_components: int,
+    purge: int = 0,
 ) -> float:
     """Cross-validated R^2 of decoding the brain's response strength from single images.
 
@@ -141,14 +175,21 @@ def response_r2(
     1 is perfect, 0 is no better than predicting the mean response, and it can be negative.
 
     images: one image per trial, shape (n, ...); response: the true response strength of
-    each trial (e.g. the fractional CBV change a(t)), shape (n,); folds: fold index per trial.
+    each trial (e.g. the fractional CBV change a(t)), shape (n,); folds: fold index per trial;
+    purge: trials on each side of a held-out trial kept out of training (`_training_trials`;
+    needs trials in time order).
     """
-    predicted = response_predictions(images, response, folds, n_components)
+    predicted = response_predictions(images, response, folds, n_components, purge)
     return _r_squared(np.asarray(response, dtype=np.float64), predicted)
 
 
 def filtered_response_r2(
-    images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int, n_taps: int
+    images: np.ndarray,
+    response: np.ndarray,
+    folds: np.ndarray,
+    n_components: int,
+    n_taps: int,
+    purge: int = 0,
 ) -> float:
     """Cross-validated R^2 of decoding the current response from the last `n_taps` images,
     without the lag of a trailing average (ROADMAP D-038).
@@ -172,7 +213,8 @@ def filtered_response_r2(
     held-out image may be training images: their pixels are inputs, never their responses.
 
     images: one image per trial **in time order**, shape (n, ...); response, folds: as in
-    `response_r2`; n_taps: images the filter spans (1 = `response_r2`).
+    `response_r2`; n_taps: images the filter spans (1 = `response_r2`); purge: as in
+    `response_r2` (`n_taps - 1` leaves no image shared between training and held-out inputs).
     """
     features = np.asarray(images, dtype=np.float64).reshape(len(images), -1)
     response = np.asarray(response, dtype=np.float64)
@@ -181,12 +223,13 @@ def filtered_response_r2(
     predicted = np.empty_like(response)
     for fold in np.unique(folds):
         held_out = folds == fold
-        scores, single_scores = _pca_scores(averaged[~held_out], features, n_components)
+        train = _training_trials(folds, fold, purge)
+        scores, single_scores = _pca_scores(averaged[train], features, n_components)
         design = np.column_stack((scores, np.ones(scores.shape[0])))
-        readout_weights, *_ = np.linalg.lstsq(design, response[~held_out], rcond=None)
+        readout_weights, *_ = np.linalg.lstsq(design, response[train], rcond=None)
         readout = single_scores @ readout_weights[:-1] + readout_weights[-1]
         taps = np.column_stack((readout[lags], np.ones(len(readout))))
-        filter_weights, *_ = np.linalg.lstsq(taps[~held_out], response[~held_out], rcond=None)
+        filter_weights, *_ = np.linalg.lstsq(taps[train], response[train], rcond=None)
         predicted[held_out] = taps[held_out] @ filter_weights
     return _r_squared(response, predicted)
 

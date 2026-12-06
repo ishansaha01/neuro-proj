@@ -61,6 +61,7 @@ from neurosim.recon.metrics import (
     activation_cnr,
     activation_dice,
     cbv_correlation,
+    contiguous_folds,
     decoding_accuracy,
     filtered_response_r2,
     reconstruction_panel,
@@ -81,10 +82,30 @@ def series_of_run(arrays: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     return series
 
 
-def run_folds(labels: np.ndarray, root_seed: int, n_folds: int) -> np.ndarray:
-    """The cross-validation folds of a run: dealt from the stream ``("decoding_folds", 0)``."""
-    order = SeedTree(root_seed).rng("decoding_folds", 0).permutation(len(labels))
-    return stratified_folds(np.asarray(labels).astype(np.int64), n_folds, order)
+FOLD_SCHEMES = ("random", "blocks")
+
+
+def run_folds(
+    labels: np.ndarray, root_seed: int, n_folds: int, scheme: str = "random"
+) -> np.ndarray:
+    """The cross-validation folds of a run.
+
+    scheme ``"random"``: images dealt to the folds at random, class by class, from the
+    stream ``("decoding_folds", 0)``. ``"blocks"``: the images, in time order, cut into
+    `n_folds` runs (`recon.metrics.contiguous_folds`), so that a held-out image's neighbours
+    in time are held out with it (ROADMAP D-039); every run must hold both rest and task.
+    """
+    labels = np.asarray(labels).astype(np.int64)
+    if scheme == "random":
+        order = SeedTree(root_seed).rng("decoding_folds", 0).permutation(len(labels))
+        return stratified_folds(labels, n_folds, order)
+    if scheme != "blocks":
+        raise ValueError(f"fold scheme {scheme!r}; known: {FOLD_SCHEMES}")
+    folds = contiguous_folds(len(labels), n_folds)
+    for fold in range(n_folds):
+        if np.unique(labels[folds == fold]).size < 2:
+            raise ValueError(f"fold {fold} of {n_folds} holds only one of rest and task")
+    return folds
 
 
 def lab_series(
@@ -134,6 +155,7 @@ def volume_run_metrics(
     spacing: float,
     series: dict[str, np.ndarray] | None = None,
     response: np.ndarray | None = None,
+    fold_scheme: str = "random",
 ) -> dict[str, dict[str, float]]:
     """Every metric (module docstring) of every series of one saved 3D run.
 
@@ -145,9 +167,13 @@ def volume_run_metrics(
     series, response: the image series to score, with their ground truth under `TRUTH`,
         and the true response a(t) they carry; None = the run's own (`series_of_run`, the
         bundle's `amplitude`), or pass both from `lab_series`.
+    fold_scheme: `run_folds`. With ``"blocks"`` the two response decoders also leave out of
+        training the `cfg.n_taps - 1` images next to the held-out run, so no image is an
+        input of both a training and a held-out trial.
     """
     labels = np.asarray(arrays["label"]).astype(np.int64)
-    folds = run_folds(labels, root_seed, cfg.n_folds)
+    folds = run_folds(labels, root_seed, cfg.n_folds, fold_scheme)
+    purge = cfg.n_taps - 1 if fold_scheme == "blocks" else 0
     activation = arrays["activation"]
     mask = np.asarray(arrays["brain_mask"], dtype=bool)
     series = series if series is not None else series_of_run(arrays)
@@ -157,9 +183,9 @@ def volume_run_metrics(
     for name, images in series.items():
         panel = reconstruction_panel(images, truth, labels, mask, folds, spacing)
         results[name] = {
-            "response_r2": response_r2(images, response, folds, cfg.n_components),
+            "response_r2": response_r2(images, response, folds, cfg.n_components, purge),
             "response_r2_filtered": filtered_response_r2(
-                images, response, folds, cfg.n_components, cfg.n_taps
+                images, response, folds, cfg.n_components, cfg.n_taps, purge
             ),
             "reconstruction_r2": panel.pop("r2"),
             **panel,
@@ -193,6 +219,7 @@ def summarise(per_run: list[dict[str, dict[str, float]]]) -> dict[str, Any]:
 
 
 __all__ = [
+    "FOLD_SCHEMES",
     "SERIES",
     "TRUTH",
     "lab_series",
