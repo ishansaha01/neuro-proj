@@ -291,6 +291,14 @@ The 0.5 threshold, window and constants are the published ones, fixed before any
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 14 pre-registered: the hidden-speed prior without the simulator's hyperparameters
+- **What:** `scripts/refine_skull_speed3d.py` gains `--hidden-correlation` and `--porosity-r2`, which replace the simulator's values (an oracle) in the hidden-speed prior. They are checked at load, and `result.json` records them as `prior_correlation` and `prior_r2`. `docs/PLAN-skull-speed.md` pre-registers experiment 14:
+  - 8a's recipe on subject 0 with held-out images, over a 3 × 3 grid: correlation length 1.5 / 3 / 6 mm; `r2` 0.8 / 0.5 / 0.2, i.e. prior std ×0.5 / ×1 / ×2;
+  - 14a, robust if every grid point reaches PSF ≥ 0.90;
+  - 14b, the images can choose if the held-out-evidence choice reaches ≥ 0.90 and is within 0.02 of the grid's best.
+- **Why:** NEXT-STEPS item 2: the prior's hyperparameters are one of the two oracles left in the skull fit; the user asked to keep working.
+- **Files:** `scripts/refine_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`. Defaults unchanged (the simulator's values); no eval changes.
+
 ### 2026-12-06 — Experiment 13's samples scored for 3D structure (D-036)
 - **What:** `docs/PLAN-skull-speed.md` gains the FSC and SSIM scores of experiment 13's diffusion samples (Adroit job 3511506, commit 5eb2810). 16 samples refine single frames from 3.2–3.9 to 2.8–3.1 mm and raise the map's SSIM by about 0.13. The isotropic step adds nothing beyond that. Single-frame SSIM (0.53–0.71) stays far below the MAP's (0.93–0.96), in line with 13's verdict.
 - **Why:** D-036 said experiment 13's samples would be scored like the others when they landed.

@@ -996,3 +996,27 @@ The scores agree with 13's verdict.
 - **16 samples help structure as they help R².** Single frames become right down to 2.8–3.1 mm instead of 3.2–3.9 mm, and the map's SSIM rises by about 0.13.
 - **The isotropic step adds nothing beyond that.**
 - **Single frames stay far from the MAP's structure:** SSIM 0.53–0.71 against 0.93–0.96.
+
+### Step 5, experiment 14: the hidden-speed prior without the simulator's hyperparameters (criteria fixed before the runs, 6 Dec 2026)
+
+**Question:** 8a's prior for the hidden speed uses the simulator's own correlation length (3 mm) and `r2` (0.5, which sets the prior's std to the visible speed's std). They are oracles: on a real skull neither is known. Does the fit need them, and can the images choose them?
+
+**Runs:** 8a's recipe on subject 0, with:
+- signal-dependent noise;
+- 3 ray updates × 30 evaluations;
+- the fit on the even-numbered images (`--hold-out`), the odd-numbered held out.
+
+The prior's hyperparameters span a 3 × 3 grid (`scripts/refine_skull_speed3d.py --hidden-correlation --porosity-r2`, new):
+- correlation length: 1.5, 3 or 6 mm;
+- `r2`: 0.8, 0.5 or 0.2, i.e. the prior's std at 0.5, 1 or 2 times the simulator's.
+
+The centre is the oracle, re-run at this commit. Nine GPU jobs, about 2 h each.
+
+**Data-only choice:** the grid point whose final operator has the highest held-out log evidence of the signal-noise model (`scores.final.held_out.signal_noise.log_evidence`; odd images, never fitted). The truth is used only to score.
+
+**Criteria** (PSF correlation of the final operator, as in 8a):
+- **14a, robustness:** the fit does not need the oracle if all nine grid points reach a PSF correlation of 0.90 or more. 0.90 is about the lowest that experiment 9 counted as working (0.895).
+- **14b, the verdict:** the images can choose the hyperparameters if the grid point chosen by held-out evidence reaches 0.90 or more, and is within 0.02 of the grid's best PSF correlation. 0.02 is well inside the spread between subjects in experiment 9 (0.895 to 0.942).
+  - If 14b passes, the oracle is removed from 8a's recipe on subject 0. A new D entry would then make the choice by held-out evidence part of the recipe, and experiment 9's subjects would follow.
+
+Reported without a threshold: every grid point's PSF correlation, hidden-speed correlation, RMS error and held-out evidence, and whether the choice is the true pair.
