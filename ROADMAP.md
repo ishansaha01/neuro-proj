@@ -291,6 +291,15 @@ The 0.5 threshold, window and constants are the published ones, fixed before any
 
 ## 3. Change log
 
+### 2026-12-06 — 3D structure scores of the existing reconstructions (D-036)
+- **What:** records the D-036 comparison in `docs/PLAN-skull-speed.md` (Adroit job 3511428, commit 5eb2810; run script and outputs in `outputs/structure3d/`). It covers subjects 0–2: the truth, the sensor, Gaussian MAPs (true, CT formula, fitted, 11b operators; evidence noise level and 3 times it), and experiment 12's diffusion samples. Findings:
+  - Diffusion's single frames carry the truth's structure only down to 3.2–3.9 mm, against 2.1 mm for the fitted MAP. Its excess power sits at the finest scales.
+  - Smoothing the MAP (noise ×3) raises R² on every subject but lowers map SSIM on every subject.
+  - 11b equals 8a on R² but not on structure (map SSIM 0.72 against 0.85).
+  - FSC at 0.5 sits at the grid's limit for every good MAP on the 17-voxel grid.
+- **Why:** the user asked whether a score of 3D structure ranks the approaches differently from R².
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code, test or eval changes.
+
 ### 2026-12-06 — Generated data copied to Google Drive with rclone
 - **What:** new `scripts/push_outputs.sh` copies an `outputs/` directory to a private Google Drive folder with `rclone copy`. It never deletes, skips unchanged files, verifies with `rclone check` and writes a `MANIFEST.txt` with host, time, git commit and sizes. `docs/NEXT-STEPS.md` gains a "Data" section with the Drive layout (`mac/`, `adroit-main/`, `adroit-speedprior/`), the one-time setup and how to fetch.
 - **Why:** the user asked for the data to be pushed somewhere other than GitHub and chose Google Drive, all of it (about 12 GB). Adroit's `/scratch` is purged, and the handover needs the data as well as the code.

@@ -932,3 +932,32 @@ A first look on subject 0, run on the Mac while writing the code:
 - the map's FSC sits at the grid's limit (2.1 mm) for every MAP with a non-CT operator;
 - on the 17-voxel side there are only 8 shells, so the 0.5 criterion separates only coarse failures there;
 - the criterion stays, and the curves are reported with it.
+
+**Result (Adroit job 3511428, class partition, commit 5eb2810, 2 min; `outputs/structure3d/seed{0,1,2}.json`; figure `outputs/figures/structure3d_scores.png` on the Mac).** Subjects 0 / 1 / 2:
+
+| Row | R² | FSC map, mm | FSC frames, mm | SSIM map | SSIM frames | Roughness |
+|---|---|---|---|---|---|---|
+| truth | 1 / 1 / 1 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 1 / 1 / 1 | 1 / 1 / 1 | 1.28 / 1.23 / 1.10 |
+| sensor images | 0.32 / 0.26 / 0.45 | 4.6 / 4.9 / 3.8 | 4.6 / 4.8 / 3.8 | 0.67 / 0.49 / 0.70 | 0.64 / 0.47 / 0.75 | 1.59 / 1.21 / 1.28 |
+| MAP, CT formula | 0.60 / 0.77 / 0.64 | 2.4 / 2.3 / 2.8 | 2.4 / 2.3 / 2.8 | 0.47 / 0.46 / 0.56 | 0.75 / 0.73 / 0.81 | 1.22 / 1.21 / 0.82 |
+| MAP, CT formula, noise ×3 | 0.68 / 0.81 / 0.69 | 2.4 / 2.3 / 2.7 | 2.4 / 2.3 / 2.7 | 0.60 / 0.53 / 0.65 | 0.84 / 0.79 / 0.87 | 0.93 / 0.96 / 0.76 |
+| MAP, fitted (8a/9) | 0.78 / 0.86 / 0.85 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 0.85 / 0.86 / 0.92 | 0.93 / 0.93 / 0.96 | 1.76 / 1.51 / 1.43 |
+| MAP, fitted, noise ×3 | 0.81 / 0.89 / 0.88 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 0.75 / 0.81 / 0.89 | 0.91 / 0.93 / 0.96 | 1.39 / 1.16 / 1.04 |
+| MAP, fitted (11b; subject 0) | 0.78 | 2.4 | 2.4 | 0.72 | 0.89 | 1.71 |
+| diffusion, CT formula (exp 12) | 0.04 / 0.07 / 0.05 | 2.8 / 2.3 / 2.7 | ∞ / ∞ / ∞ | 0.58 / 0.48 / 0.61 | 0.43 / 0.26 / 0.54 | 1.58 / 1.45 / 0.96 |
+| diffusion, fitted (exp 12) | 0.14 / 0.24 / 0.23 | 2.1 / 2.3 / 2.3 | 3.9 / 3.2 / 3.5 | 0.65 / 0.61 / 0.71 | 0.44 / 0.35 / 0.58 | 1.97 / 1.87 / 1.90 |
+| diffusion, true skull (exp 12) | 0.99 / 0.86 / 0.99 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 1.00 / 0.99 / 1.00 | 1.00 / 0.93 / 1.00 | 1.29 / 1.22 / 1.10 |
+
+The MAP with the true operator scores 1 everywhere (noise-free control).
+
+Reading:
+1. **The scores agree with R² on the big ordering.** The fitted skull is best, then the CT formula, then the raw sensor. Fitting the skull lifts the map's SSIM most of all: 0.47–0.56 with the CT formula becomes 0.85–0.92.
+2. **Diffusion fails at fine scales within each frame.**
+   - Its task map is right down to 2.1–2.3 mm, but each frame only down to 3.2–3.9 mm, no better than the raw sensor's 3.8–4.9 mm. With the CT formula no scale of a single frame agrees (FSC below 0.5 even at 17 mm).
+   - Per frame, its power rises about 40-fold from the coarsest scale to the finest relative to the truth (subject 0). This is the texture seen in experiment 12's figure.
+   - Its coarse power ratio (0.03) is also low because the calibration's one gain is fitted to the texture-dominated frames.
+   - With the true skull, diffusion scores like the truth. The failure comes from operator mismatch, not from the prior.
+3. **Smoothing the MAP trades structure for R².** At 3 times the evidence noise level, the fitted MAP's R² rises on every subject (+0.03 to +0.04) and its roughness falls to the truth's. Its map SSIM falls on every subject (−0.03 to −0.10): smoothing removes texture and real local contrast together. So the smoother MAP is not a clean fix for jaggedness.
+   - The fitted MAP's frame power ratio crosses above 1 only at the two finest scales (1.3 at 2.1 mm, subject 0): the jaggedness lives there.
+4. **11b and 8a differ in structure, not in R².** They have equal R² on subject 0 (0.778 and 0.775), but 11b's map SSIM is 0.72 against 8a's 0.85 and its FSC is 2.4 against 2.1 mm.
+5. **FSC at 0.5 is coarse on this grid.** The 17-voxel side has 8 shells, and every good MAP sits at the grid's limit. SSIM and the FSC curves separate what the scalar FSC cannot.
