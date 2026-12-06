@@ -827,3 +827,19 @@ The Tikhonov fit absorbs most of the model operator's mismatch into a wrong volu
 - **Diffusion improves on the MAP** (D-034: a method improves only if no column gets clearly worse) on a subject if none of R², map correlation, rank correlation and half-maximum Dice is lower by more than 0.02, the centroid error is not larger by more than 1 mm, and at least one of the four scores is higher by 0.05 or more. If it improves on at least 2 of the 3 subjects, diffusion is worth carrying into a joint skull-and-blood sampler (step 3). Otherwise the Gaussian MAP stays the reconstruction, and a joint sampler would use the Gaussian blood model already in the evidence.
 
 Reported without a threshold: the CT formula's rows, the peak error (an arg-max on a 1 mm grid, too jumpy to gate on), the prior-only and oracle rows, and the subject-0 rows of the old recipe for comparison.
+
+**Added before the jobs started (6 Dec, after the user noted that the fitted skull's MAP map is jagged where the truth is smooth):** each row's roughness is also reported, without a threshold. Roughness is the mean squared first difference of the task-minus-rest map over its mean square; the truth's is 1.28. The diagnosis behind it (Mac, subject 0, noise-free, not a registered experiment):
+
+| MAP with 8a's operator | R² | Roughness | Share of the error inside the prior's 100 components |
+|---|---|---|---|
+| True operator (reference) | 1.000 | 1.28 | — |
+| Evidence σ (the scored MAP) | 0.775 | 1.76 | 0.24 |
+| σ × 3 | 0.807 | 1.39 | 0.36 |
+| σ × 10 | 0.785 | 1.22 | 0.49 |
+| Isotropic floor / 100 | 0.706 | 1.19 | 0.59 |
+| 300 components | 0.787 | 1.58 | 0.27 |
+
+- With the true operator the map is exactly as smooth as the truth, so the jaggedness comes from the fitted operator's remaining mismatch, amplified by the inversion.
+- 76% of the error lies outside the prior's 100 principal components, in its isotropic floor. That floor's variance per voxel (1.1e-4) is far above the components' (1.7e-6 on average): the Gaussian prior treats voxel-by-voxel variation as likely, so the mismatch is explained by voxel-scale texture.
+- More regularisation smooths the map and even raises R² (σ × 3: 0.807), but σ × 3 is chosen here by looking at the truth. Shrinking the floor smooths it but loses the 18% of the true change the 100 components cannot represent (R² 0.706).
+- A prior that knows blood-volume changes are spatially coherent should avoid both. The diffusion prior is that candidate, unless the projection's Gaussian update (which carries the same floor) puts the texture back.

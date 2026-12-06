@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 12: roughness added to the reported scores, with the diagnosis of the jagged MAP
+- **What:** before experiment 12's jobs started, adds the roughness of each task-minus-rest map to what it reports (no threshold), with a Mac diagnosis in `docs/PLAN-skull-speed.md`. The fitted skull's MAP is jagged (roughness 1.76 against the truth's 1.28) because of the operator's remaining mismatch, which the Gaussian prior's isotropic floor absorbs as voxel-scale texture: 76% of the error lies outside its 100 principal components.
+- **Why:** the user saw that the reconstruction with the fitted skull lacks the truth's spatial continuity, and asked whether diffusion could fix it.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Handover note for the running experiments
 - **What:** `docs/NEXT-STEPS.md`, for whoever continues after the merge. It lists the experiments still running on Adroit (11b: jobs 3511198 and 3511199; 12: jobs 3511231 to 3511233) with their commands, output paths, pre-registered criteria and what each outcome leads to. It also covers how to collect and record a result, the Adroit setup of this branch (paths, syncing code by git bundle, partitions), the next steps and the open items.
 - **Why:** the user asked for a document someone else can take over from.
