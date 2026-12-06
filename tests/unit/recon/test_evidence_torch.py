@@ -139,3 +139,15 @@ def test_the_signal_noise_fit_recovers_signal_dependent_noise():
     np.testing.assert_allclose(
         signal_noise_variance(pixel_mean, torch.tensor(1e-4), torch.tensor(0.3)).numpy(),
         1e-4 + 0.3 * pixel_mean.numpy() ** 2)
+
+
+def test_the_signal_noise_fit_refuses_noise_free_images():
+    """Noise-free images of 30 voxels on 40 pixels lie in a 30-dimensional span: the evidence
+    has no maximum as the noise goes to zero, and the fit says so."""
+    rng = np.random.default_rng(6)
+    prior = gaussian_prior(rng.gamma(2.0, 1.0, (50, 30)), 4)
+    operator = rng.uniform(0.0, 1.0, (40, 30))
+    volumes = prior.mean[:, None] + prior.components @ rng.normal(size=(4, 60))
+    with pytest.raises(ValueError, match="no maximum"):
+        fit_signal_noise(torch.from_numpy(operator), torch.from_numpy(operator @ volumes * 1e-3),
+                         prior_tensors(prior, "cpu"), 1e-3)

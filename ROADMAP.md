@@ -291,6 +291,15 @@ The 0.5 threshold, window and constants are the published ones, fixed before any
 
 ## 3. Change log
 
+### 2026-12-06 — Two open items fixed: the best speed-prior weights, and noise fits on noise-free images
+- **What:**
+  - `recon.speed_prior.train_speed_prior` returns the averaged weights of the evaluation with the lowest mean held-out masked v loss, not the last ones, and `SpeedPriorResult.best_step` says which. `scripts/train_speed_prior.py` saves it.
+  - `recon.evidence_torch.fit_signal_noise` raises a ValueError when the search drives the image covariance singular. Noise-free images have no evidence maximum: it grows as the noise goes to zero. This used to surface as a bare Cholesky error (run B3). `scripts/refine_skull_speed3d.py` refuses `--images clean --noise signal`.
+  - `docs/NEXT-STEPS.md` marks both open items done and lists experiment 14 as running.
+- **Why:** NEXT-STEPS open items 1 and 2. The held-out loss at the lowest noise level was best at step 11 000 and rose after it.
+- **Files:** `src/neurosim/recon/speed_prior.py`, `src/neurosim/recon/evidence_torch.py`, `scripts/train_speed_prior.py`, `scripts/refine_skull_speed3d.py`, `tests/unit/recon/test_speed_prior.py`, `tests/unit/recon/test_evidence_torch.py`, `docs/NEXT-STEPS.md`, `ROADMAP.md`.
+- **Tests:** two new; 239 recon tests pass. The existing `speed_prior.pt` is unchanged until a retraining; no eval changes.
+
 ### 2026-12-06 — Experiment 14 pre-registered: the hidden-speed prior without the simulator's hyperparameters
 - **What:** `scripts/refine_skull_speed3d.py` gains `--hidden-correlation` and `--porosity-r2`, which replace the simulator's values (an oracle) in the hidden-speed prior. They are checked at load, and `result.json` records them as `prior_correlation` and `prior_r2`. `docs/PLAN-skull-speed.md` pre-registers experiment 14:
   - 8a's recipe on subject 0 with held-out images, over a 3 × 3 grid: correlation length 1.5 / 3 / 6 mm; `r2` 0.8 / 0.5 / 0.2, i.e. prior std ×0.5 / ×1 / ×2;

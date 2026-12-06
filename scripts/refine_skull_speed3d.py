@@ -95,6 +95,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--blood", choices=("prior", "subject", "known"), default="prior",
                         help="blood-volume model of the fit; subject and known are oracles")
     args = parser.parse_args(argv)
+    if args.images == "clean" and args.noise == "signal":
+        parser.error("--noise signal fits the noise of the images: use the noisy ones "
+                     "(recon.evidence_torch.fit_signal_noise)")
     start = time.time()
     fit = skull_fit_subject(args.config, args.seed, args.subject)
     subject, true, visible, mask = fit.subject, fit.true, fit.visible, fit.skull

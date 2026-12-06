@@ -1,7 +1,7 @@
 # Next steps: handover of the skull-speed work (6 Dec 2026)
 
 This file is for whoever picks up branch `feat/speed-prior` ([PR #3](https://github.com/ishansaha01/neuro-proj/pull/3)) after it is merged. It covers four things:
-- what was last run on Adroit (experiment 13, finished);
+- what is still running on Adroit (experiment 14);
 - how to collect and judge it;
 - how to record it;
 - what comes next.
@@ -18,11 +18,20 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 | 11 | Learned speed prior (diffusion, given the CT), guided by the images | Fails (0.46): the proximal steps moved the map only 2 to 4 m/s |
 | 11b | The same, with 8a's preconditioned step | Works (0.801) from the real CT; images add +0.33; noise-free MAP R² 0.778 (8a: 0.775) |
 | 12 | Is diffusion reconstruction of blood limited by its noise level? | Partly: the average map is fixed (map r 0.48 → 0.84), R² is not (0.14 to 0.24 against the MAP's 0.78 to 0.86); the MAP stays |
+| **14** | Can the skull fit do without the simulator's prior hyperparameters (correlation length, r²)? | **Running** (9 GPU jobs, subject 0; see below) |
 | 13 | Does a Wiener data step or more samples fix diffusion's per-frame texture? | No: 16 samples cut the image-to-image spread 60–66% and lift R² to 0.33–0.48, but the texture stays (R² still 0.40–0.43 below the MAP); the Wiener step makes it rougher. The MAP stays |
 
 ## Running now
 
-Nothing. Experiment 13 was the last job; its samples were also scored for 3D structure (`outputs/structure3d/exp13_seed<n>.json`). The open direction for diffusion, if anyone continues it, is in PLAN-skull-speed.md under experiment 13's reading: put the operator's remaining error into the data step's noise.
+### Experiment 14: the skull fit without the simulator's prior hyperparameters
+
+- **Jobs:** 3511523 to 3511531 (`neurosim-ex14-l<mm>-r<r2>`), partition `gpu`, about 2 h each. 8a's recipe on subject 0 with `--noise signal --hold-out`, on the grid correlation length 1.5 / 3 / 6 mm × `r2` 0.8 / 0.5 / 0.2, at commit b26152a.
+- **Outputs:** `outputs/refine_speed/exp14/l<mm>_r<r2>/result.json` (`scores.final.operator.psf_correlation`; `scores.final.held_out.signal_noise.log_evidence`, the data-only choice; `hidden_correlation`), logs `outputs/refine_speed/slurm-neurosim-ex14-*.out`.
+- **Criteria:** PLAN-skull-speed.md, "Step 5, experiment 14".
+  - **14a:** all nine reach PSF ≥ 0.90.
+  - **14b, the verdict:** the grid point with the highest held-out evidence reaches ≥ 0.90 and is within 0.02 of the grid's best PSF.
+- **If 14b passes:** add a D entry making the held-out-evidence choice part of 8a's recipe, then repeat on subjects 1 and 2.
+- **If it fails:** the hyperparameters stay an oracle. Next is a finer grid or fitting them by evidence along with `z`.
 
 ## How to collect and record a result
 
@@ -91,8 +100,8 @@ Generated data (`outputs/`, ignored by git) is copied to a private Google Drive 
 
 ## Open items
 
-1. **Speed-prior training keeps the last weights.** The held-out loss at the lowest noise level was best at step 11 000 and rose after it. Keep the best held-out checkpoint in `scripts/train_speed_prior.py` before retraining.
-2. **`recon.evidence_torch.fit_signal_noise` fails on noise-free images:** a Cholesky error as the fitted noise goes to zero (run B3). Noisy-image runs are unaffected.
+1. **Done (6 Dec): speed-prior training keeps the best weights.** `train_speed_prior` returns the averaged weights of the evaluation with the lowest mean held-out loss, and the checkpoint records `best_step`. Only a retraining changes `speed_prior.pt`: the current file still holds the last weights.
+2. **Done (6 Dec): `fit_signal_noise` on noise-free images.** The evidence has no maximum there (it grows as the noise goes to zero). The fit now raises a ValueError saying so, and `refine_skull_speed3d.py` refuses `--images clean --noise signal`.
 3. **PSF correlation is not the whole story.** In three cases an operator with a lower PSF correlation reconstructs better:
    - the CT formula;
    - 8a against the σ = 1 mm reference;
