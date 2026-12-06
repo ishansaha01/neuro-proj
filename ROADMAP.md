@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Handover note for the running experiments
+- **What:** `docs/NEXT-STEPS.md`, for whoever continues after the merge. It lists the experiments still running on Adroit (11b: jobs 3511198 and 3511199; 12: jobs 3511231 to 3511233) with their commands, output paths, pre-registered criteria and what each outcome leads to. It also covers how to collect and record a result, the Adroit setup of this branch (paths, syncing code by git bundle, partitions), the next steps and the open items.
+- **Why:** the user asked for a document someone else can take over from.
+- **Files:** `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 12: why diffusion trails the Gaussian MAP, and its fix (pre-registered)
 - **What:** `scripts/recon3d_dps.py --noise-level evidence` gives the calibrated rows' projection update the noise level and gain of maximum evidence (`recon.volume_inverse.operator_evidence`, the MAP's rule in `score_operators3d.py`, reused rather than copied), and writes the MAP at that level next to each diffusion row. `mismatch`, the default, is the D-034 recipe unchanged. Pre-registers experiment 12 in `docs/PLAN-skull-speed.md`: subjects 0 to 2, the CT formula's and the fitted operators, with criteria for "recipe fixed" (diffusion R² within 0.075 of the MAP's on each subject) and "diffusion improves on the MAP" (the D-034 panel rule, on 2 of 3 subjects).
 - **Why:** the diagnosis recorded with it. The D-033 noise level (the GCV-Tikhonov misfit) is 17 to 22 times below the evidence's for the CT and 8a operators, and the Gaussian MAP at that level falls from 0.775 to 0.257 R² (8a) and from 0.595 to 0.155 (CT), the level the diffusion rows reached. D-034's rule is kept as the default until the run decides; a change of recipe will get a new D entry.
