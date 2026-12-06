@@ -866,3 +866,21 @@ The per-image spread is the RMS of each task image's deviation from the task mea
 - **Diffusion does not remove the jaggedness; it adds to it** (roughness 1.87 to 1.97, against the MAP's 1.43 to 1.76 and the truth's 1.10 to 1.28). The projection's Gaussian update carries the prior floor's voxel-scale texture into every step, the risk named above. With this data step the learned prior cannot smooth the map.
 
 What this leaves open (not run): a data step that pulls only along the directions the images determine (DDNM's range/null-space split with a regularised pseudo-inverse), more samples per image (4 now) to separate sampling noise from the spread, and a reconstruction that shares the baseline across the 120 images (`x_k = baseline + a_k · pattern`), which would constrain the image-to-image variation directly, for the MAP too.
+
+### Step 5, experiment 13: a data step that leaves the rest to the prior, and more samples (criteria fixed before the runs, 6 Dec 2026)
+
+The user approved both of experiment 12's open directions that are changes to the diffusion's recipe. Everything not named here is experiment 12's: evidence noise level and gain, 50 steps, shared noise, noise-free `skull_das` images, subjects 0 to 2 with the CT formula's and the fitted operators (8a's, experiment 9's). Three configurations, each one GPU job over the three subjects (`scripts/recon3d_dps.py`):
+- **13a, more samples:** the Gaussian update as in experiment 12, 16 samples per image instead of 4. It asks whether the image-to-image spread is the Monte Carlo error of a 4-sample mean.
+- **13b, the data step:** the update from the prior's isotropic version (`--update isotropic`, `recon.volume_inverse.isotropic_prior`), 4 samples. This is a Wiener filter: each direction of the operator's singular basis is taken from the data in proportion to how well the images determine it, `s²τ² / (s²τ² + σ²)`, and the rest of the denoised estimate is left to the diffusion prior (DDNM's range/null-space split, softened by the noise level). Unlike experiment 12's update, it does not carry the Gaussian prior's floor texture into the step. It asks whether that update put the roughness back.
+- **13c, both:** the isotropic update with 16 samples. This is the primary configuration.
+
+The panel now also reports `roughness` and `image_spread` (`recon.metrics.map_roughness`, `image_spread`, unit-tested; experiment 12's definitions) for every row, the truth's included.
+
+**Criteria**, on the fitted operators (experiment 12's values in brackets):
+- **13a: sampling noise explains the spread** if the excess spread of diffusion (its spread minus the truth's) falls by at least 40% from experiment 12's on every subject (excess 1.52, 0.98, 1.05). Pure Monte Carlo error would fall by 50%: a 16-sample mean has half the error of a 4-sample mean.
+- **13b: the Gaussian update put the roughness back** if diffusion's roughness falls below the MAP's on at least 2 of the 3 subjects (MAP 1.76, 1.51, 1.43).
+- **13c, the verdict on the recipe:** experiment 12's criteria unchanged.
+  - **The recipe is fixed** if diffusion's R² is within 0.075 of the MAP's on each subject (MAP 0.775, 0.855, 0.854).
+  - **Diffusion improves on the MAP** under D-034's rule on at least 2 of the 3 subjects. "Clearly" means as in experiment 12: none of R², map correlation, rank correlation and Dice lower by more than 0.02, centroid error not worse by more than 1 mm, and one of the four higher by 0.05 or more. Only then is diffusion carried into a joint skull-and-blood sampler.
+
+Reported without a threshold: every configuration's full panel (CT rows too), and the R² of 13a and 13b.

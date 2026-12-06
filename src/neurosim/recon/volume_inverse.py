@@ -138,6 +138,17 @@ def gaussian_prior(volumes: np.ndarray, n_components: int) -> GaussianPrior:
     return GaussianPrior(mean, vt[:n_components].T * np.sqrt(variances[:n_components]), floor)
 
 
+def isotropic_prior(prior: GaussianPrior) -> GaussianPrior:
+    """A prior with the same mean and the same total variance per voxel, but no correlation
+    between voxels: `N(mean, tau^2 I)`. Its `gaussian_gain` is the Wiener filter
+    `tau^2 B^T (tau^2 B B^T + v I)^-1`, which takes each direction of `B`'s singular basis
+    from the data in proportion to how well the images determine it, `s^2 tau^2 / (s^2 tau^2
+    + v)`, and leaves the rest where it was (a soft range/null-space split, DDNM: Wang et al.
+    2023, ICLR)."""
+    variance = prior.floor + float(np.sum(prior.components**2)) / len(prior.mean)
+    return GaussianPrior(prior.mean, np.zeros((len(prior.mean), 0)), variance)
+
+
 def _image_covariance(
     operator: np.ndarray, prior: GaussianPrior, noise_variance: float
 ) -> np.ndarray:
@@ -266,6 +277,6 @@ def operator_evidence(
 
 __all__ = [
     "EvidenceFit", "GaussianPrior", "Svd", "evidence_variance", "gaussian_gain", "gaussian_map",
-    "gaussian_prior", "gcv_alpha", "log_evidences", "mismatch_sigma", "nonnegative_tikhonov",
+    "gaussian_prior", "gcv_alpha", "isotropic_prior", "log_evidences", "mismatch_sigma", "nonnegative_tikhonov",
     "operator_evidence", "operator_gain", "svd", "tikhonov", "tikhonov_gain",
 ]

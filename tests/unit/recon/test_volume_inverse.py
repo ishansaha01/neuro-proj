@@ -12,6 +12,7 @@ from neurosim.recon.volume_inverse import (
     gaussian_map,
     gaussian_prior,
     gcv_alpha,
+    isotropic_prior,
     log_evidences,
     mismatch_sigma,
     nonnegative_tikhonov,
@@ -199,3 +200,15 @@ def test_operator_evidence_prefers_the_true_operator_and_ignores_its_scale():
     assert scaled.gain == pytest.approx(true.gain / 4.0, rel=1e-9)
     assert scaled.log_evidence == pytest.approx(true.log_evidence, rel=1e-9)
     assert true.estimate.shape == (30, 200) and not true.at_grid_edge
+
+
+def test_isotropic_prior_keeps_the_total_variance_and_gives_the_wiener_gain():
+    operator, x = _problem(seed=3, n=12)
+    prior = gaussian_prior(x.T + np.random.default_rng(4).normal(size=(8, 12)), 3)
+    flat = isotropic_prior(prior)
+    trace = np.trace(prior.components @ prior.components.T) + prior.floor * 12
+    assert flat.floor * 12 == pytest.approx(trace)
+    np.testing.assert_array_equal(flat.mean, prior.mean)
+    tau2, v = flat.floor, 0.05
+    expected = tau2 * operator.T @ np.linalg.inv(tau2 * operator @ operator.T + v * np.eye(12))
+    np.testing.assert_allclose(gaussian_gain(operator, flat, v), expected, rtol=1e-8, atol=1e-12)

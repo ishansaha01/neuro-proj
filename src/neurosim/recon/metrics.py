@@ -377,6 +377,24 @@ def task_change_map(images: np.ndarray, labels: np.ndarray) -> np.ndarray:
     )[labels == 0].mean(axis=0)
 
 
+def map_roughness(change_map: np.ndarray) -> float:
+    """Voxel-scale texture of a map: the mean squared difference of neighbouring voxels,
+    summed over the axes, over the map's mean square (dimensionless; 0 for a constant map).
+    Over the whole map, since differences need whole neighbourhoods."""
+    values = np.asarray(change_map, dtype=np.float64)
+    steps = sum(np.mean(np.diff(values, axis=axis) ** 2) for axis in range(values.ndim))
+    return float(steps / np.mean(values**2))
+
+
+def image_spread(images: np.ndarray, labels: np.ndarray) -> float:
+    """How much the task images vary about their mean, relative to the response: the RMS
+    deviation of the task images from the task mean over the RMS of `task_change_map`."""
+    images = np.asarray(images, dtype=np.float64)
+    task = images[np.asarray(labels) == 1]
+    deviation = np.sqrt(np.mean((task - task.mean(axis=0)) ** 2))
+    return float(deviation / np.sqrt(np.mean(task_change_map(images, labels) ** 2)))
+
+
 # Fraction of the true change's maximum that delimits the response region of the rank
 # correlation. A choice made before looking at any method's rank score.
 RESPONSE_REGION = 0.1
@@ -402,6 +420,9 @@ def reconstruction_panel(
       is noise, which caps a perfect estimate near 0.7 (seen on the 3D subject, D-034).
     - ``half_max_dice``: overlap of the map above half its maximum with the truth's.
     - ``peak_error_mm``, ``centroid_error_mm``: localisation of the response.
+    - ``roughness``: `map_roughness` of the estimate's map (the truth's for comparison is
+      `map_roughness(task_change_map(truth, labels))`).
+    - ``image_spread``: `image_spread` of the estimate (likewise).
 
     images, truth: (n, ...) of one shape; labels, folds: (n,); mask: bool, image shape;
     spacing: voxel side [m].
@@ -416,6 +437,8 @@ def reconstruction_panel(
         "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
         "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
         "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
+        "roughness": map_roughness(estimate_map),
+        "image_spread": image_spread(images, labels),
     }
 
 

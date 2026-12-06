@@ -17,7 +17,11 @@ guidance; the gradient guidance of DPS did not fit the data even with the true o
   the D-033 rule (the misfit of the Tikhonov solution with that operator); ``evidence``, the
   level and gain of maximum evidence (`recon.volume_inverse.operator_evidence`, as
   `scripts/score_operators3d.py` scores the MAP; docs/PLAN-skull-speed.md experiment 12). With
-  ``evidence`` each such row also gets the Gaussian-prior MAP at that level (``<row> MAP``).
+  ``evidence`` each such row also gets the Gaussian-prior MAP at that level.
+  ``--update isotropic`` builds the update from the Gaussian prior's isotropic version
+  (`recon.volume_inverse.isotropic_prior`: a Wiener filter that takes from the data only the
+  directions the images determine and leaves the rest to the diffusion prior;
+  docs/PLAN-skull-speed.md experiment 13); ``gaussian``, the default, from the prior itself.
 
 - with ``--operators name=path ...`` (``skull_das`` only): each given operator (raw units, as
   `scripts/export_operators3d.py` saves them; for example a skull-speed estimate of D-035)
@@ -50,6 +54,7 @@ from neurosim.recon.volume_inverse import (
     gaussian_gain,
     gaussian_prior,
     gcv_alpha,
+    isotropic_prior,
     mismatch_sigma,
     operator_evidence,
     operator_gain,
@@ -76,10 +81,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--out", help="results file (default dps_methods.json in --dir)")
     parser.add_argument("--noise-level", choices=("mismatch", "evidence"), default="mismatch",
                         help="noise level of the calibrated rows' update")
+    parser.add_argument("--update", choices=("gaussian", "isotropic"), default="gaussian",
+                        help="prior of the calibrated rows' update")
     args = parser.parse_args(argv)
     subject = load_subject(args.dir)
     prior = load_prior(args.prior)
     gaussian = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
+    update_prior = isotropic_prior(gaussian) if args.update == "isotropic" else gaussian
     cfg = DpsConfig(n_steps=args.steps, n_samples=args.samples)
     cell = subject.cell_volume
     out = Path(args.out) if args.out else subject.directory / "dps_methods.json"
@@ -98,13 +106,15 @@ def main(argv: list[str]) -> int:
         print(f"  {panel['r2']:+.3f} R2  {panel['map_correlation']:+.3f} map r  "
               f"{panel['rank_correlation']:+.3f} rank r  {panel['half_max_dice']:.2f} Dice  "
               f"{panel['peak_error_mm']:.1f} peak mm  {panel['centroid_error_mm']:.1f} centr mm"
+              f"  {panel['roughness']:.2f} rough  {panel['image_spread']:.2f} spread"
               f"  {row}  ({time.time() - start:.0f} s)", flush=True)
         return panel
 
     for series in args.series:
         print(f"\n{series}", flush=True)
         truth_op, y = subject.problem(series, f"op_{series}")
-        rows = {"prior only": run(series, "prior", truth_op, y, np.zeros(truth_op.shape[::-1]))}
+        rows = {"truth (reference for roughness and spread)": subject.panel(subject.truth),
+                "prior only": run(series, "prior", truth_op, y, np.zeros(truth_op.shape[::-1]))}
         decomposition = svd(truth_op)
         alpha = gcv_alpha(decomposition, y, GCV_ALPHAS)
         rows["oracle: true operator, Tikhonov update"] = run(
@@ -116,20 +126,21 @@ def main(argv: list[str]) -> int:
             if args.noise_level == "evidence":
                 fit = operator_evidence(b, y, gaussian, cell, GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
                 b, sigma = b * fit.gain, fit.sigma
-                rows[f"{label} MAP"] = subject.panel(fit.estimate)
+                rows[f"{row}: Gaussian-prior MAP at the evidence's noise level"] = subject.panel(
+                    fit.estimate)
             else:
                 b = b * operator_gain(b * cell, y, gaussian.mean)
                 b_svd = svd(b)
                 sigma = mismatch_sigma(b, y, tikhonov(b_svd, y, gcv_alpha(b_svd, y, GCV_ALPHAS)))
             rows[label] = run(series, row, b, y,
-                              gaussian_gain(b * cell, gaussian, sigma**2) * cell)
+                              gaussian_gain(b * cell, update_prior, sigma**2) * cell)
 
-        calibrated("CT-guided: calibrated CT operator, Gaussian update", "ct",
+        calibrated(f"CT-guided: calibrated CT operator, {args.update} update", "ct",
                    subject.problem(series, f"pred_{series}")[0])
         if series == "skull_das":
             floor = subject.noise_floor(series)[:, None]
             for name, path in (item.split("=", 1) for item in args.operators):
-                calibrated(f"{name}: calibrated operator, Gaussian update", name,
+                calibrated(f"{name}: calibrated operator, {args.update} update", name,
                            np.load(path).astype(np.float64) / floor)
         results[series] = rows
     out.write_text(json.dumps(results, indent=1), encoding="utf-8")

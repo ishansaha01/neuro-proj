@@ -15,8 +15,10 @@ from neurosim.recon.metrics import (
     decoding_accuracy,
     delay_error,
     dice_overlap,
+    image_spread,
     interval_coverage,
     map_correlation,
+    map_roughness,
     operator_agreement,
     peak_distance,
     rank_correlation,
@@ -241,3 +243,20 @@ def test_operator_agreement_skips_constant_rows():
     assert operator_agreement(truth, prediction)["psf_correlation"] == pytest.approx(1.0)
     with pytest.raises(ValueError, match="shapes"):
         operator_agreement(truth, prediction[:1])
+
+
+def test_map_roughness_of_a_ramp_and_its_scale_invariance():
+    ramp = np.broadcast_to(np.arange(6.0)[:, None, None], (6, 4, 5))
+    assert map_roughness(ramp) == pytest.approx(1.0 / np.mean(ramp**2))
+    assert map_roughness(7.0 * ramp) == pytest.approx(map_roughness(ramp))
+    assert map_roughness(np.ones((4, 4, 4))) == 0.0
+
+
+def test_image_spread_of_a_response_whose_strength_varies():
+    labels = np.tile([0, 1], 20)
+    pattern = _rng(5).standard_normal((4, 4))
+    strength = np.where(labels == 1, 1.0 + 0.3 * _rng(6).standard_normal(40), 0.0)
+    images = 2.0 + strength[:, None, None] * pattern
+    task = strength[labels == 1]
+    assert image_spread(images, labels) == pytest.approx(task.std() / task.mean())
+    assert image_spread(2.0 + (labels[:, None, None] == 1) * pattern, labels) == pytest.approx(0.0, abs=1e-12)

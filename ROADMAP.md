@@ -282,6 +282,15 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 13: an update that leaves the rest to the diffusion prior, and more samples (pre-registered)
+- **What:**
+  - `recon.volume_inverse.isotropic_prior`: the Gaussian prior's isotropic version, whose `gaussian_gain` is a Wiener filter (a soft range/null-space split).
+  - `recon.metrics.map_roughness` and `image_spread`, now in `reconstruction_panel` for every method.
+  - `scripts/recon3d_dps.py --update {gaussian,isotropic}` (default `gaussian`, unchanged) and a truth reference row.
+  - Pre-registers experiment 13 in `docs/PLAN-skull-speed.md`: 13a (16 samples), 13b (isotropic update), 13c (both, the verdict), on subjects 0 to 2.
+- **Why:** experiment 12 left diffusion's R² at 0.14 to 0.24, with image-to-image spread 2 to 4 times the truth's and maps rougher than the MAP's. The user approved testing the data step and the sample count.
+- **Files:** `src/neurosim/recon/{volume_inverse,metrics}.py`, `scripts/recon3d_dps.py`, `tests/unit/recon/{test_volume_inverse,test_metrics}.py` (3 new tests: the isotropic prior's variance and Wiener gain, roughness of a ramp, spread of a varying response), `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No eval changes.
+
 ### 2026-12-06 — Experiment 12 result: diffusion at the evidence's noise level still trails the MAP
 - **What:** records experiment 12 (Adroit jobs 3511231 to 3511233; commit 7499d53) in `docs/PLAN-skull-speed.md`. With the fitted operators, diffusion's noise-free R² is 0.14 to 0.24 against the MAP's 0.78 to 0.86 on subjects 0 to 2, so by the pre-registered criteria the recipe is not fixed and diffusion does not improve on the MAP. The Gaussian MAP stays the reconstruction. The evidence's noise level did fix the average pattern (map correlation 0.48 → 0.84 on subject 0). R² stays low because diffusion invents image-to-image variation (2 to 4 times the truth's). Its maps are rougher than the MAP's (1.9 against 1.4 to 1.8), not smoother.
 - **D-034 unchanged:** the evidence noise level did not make diffusion competitive, so no D-036; `--noise-level mismatch` stays the default.
