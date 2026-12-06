@@ -507,6 +507,26 @@ Next:
 - At step 200: below 10, 10 to 100, or 100 and more (a lower bound if it reaches 200).
 The count is descriptive now: 8a already works with all of `z` free. It tells whether fitting only the leading directions could make the fit cheaper or steadier, and how far past the prior the images reach.
 
+**Experiment 6b result** (Adroit job 3510086, commit 1aa583b, 76 min on an A100; `outputs/fisher_speed/signal/`). The noise at its best for the true operator is `a` = 0.0050 and `b` = 0.585 (noise-floor units), with log evidence 3575.7 per image.
+
+| Lanczos steps | `N1` (converged, above 1) | Above 10 | Above 100 | Largest eigenvalue |
+|---|---|---|---|---|
+| 100 (experiment 6, one noise level) | 77 | 77 | 50 | 49 513 |
+| 100 (6b, speckle model) | 74 | 74 | 54 | 31 811 |
+| 200 (6b) | **141** | 94 | 54 | 31 811 |
+
+- **At step 100 the count is about the same: 74 against 77.** The speckle model redistributes information between directions without changing how many there are:
+  - Bright pixels are now noisier, so the largest eigenvalue falls from 49 500 to 31 800.
+  - The count of directions above 100 rises from 50 to 54.
+- **At step 200: 141, the band of 100 and more.**
+  - This looks like the whole count, not a lower bound. It stopped rising at 141 from step 174, and all 141 had converged by step 177.
+  - The other 59 Ritz values fell to 0.007 and below.
+  - The images' degrees of freedom, Σ λ/(1+λ) over the Ritz values, come to 140.
+- **Reading.**
+  - Of the 201 438 white-noise parameters, the images determine about 140 combinations of `hidden_c` beyond what the prior gives. This is the "hundreds of degrees of freedom" experiment 1 asked for, at its low end.
+  - Everything in `hidden_c` outside these directions comes from the prior alone. That bounds what any estimate from these images can resolve.
+  - A fit restricted to the leading 141 directions would be a cheap alternative to 8a's full fit. It is not needed while 8a works.
+
 ### Step 5, experiment 9: does experiment 8a's refinement work on other subjects? (criteria fixed before the runs, 5 Dec 2026)
 
 Experiment 8a worked on subject 0. Experiment 9 runs it unchanged on subjects 1 and 2: evaluation subjects that neither the blood-volume prior (heads from seed 10000) nor the method's design has seen. The runs of `outputs/sim3d_seeds` used an older config (hash 06c1…, not the current f1bb…), so each subject is simulated again and its operators exported (`scripts/adroit/subject3d.slurm`, about 40 min on 32 CPUs). Then come the refinement (`SEED=<n> EXTRA_ARGS="--noise signal"`, 3 ray updates of 30 evaluations, about 2 h on a GPU) and the scores of its start and final operators (`scripts/adroit/score_operators.slurm`).

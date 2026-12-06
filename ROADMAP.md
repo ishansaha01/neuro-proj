@@ -282,6 +282,14 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — Record experiment 6b: the images determine about 140 directions of `hidden_c`
+- **What:** the result of experiment 6b, the Fisher count under the speckle-noise model, with 200 Lanczos steps (Adroit job 3510086).
+  - At step 100, `N1` = 74, against experiment 6's 77.
+  - At step 200, `N1` = 141, and it stopped rising from step 174. The degrees of freedom come to 140.
+- **Why:** pre-registered once 8a worked. It bounds how much of `hidden_c` the images can resolve.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — Pre-register experiment 9: the refinement on subjects 1 and 2
 - **What:** the pre-registration of experiment 9, which runs experiment 8a's refinement unchanged on two more subjects. Adds `scripts/adroit/subject3d.slurm` (simulate a subject and export its operators into `outputs/subjects/seed<n>`). `refine_speed.slurm` and `score_operators.slurm` take `SEED`, subject 0 by default. The existing multi-seed runs used an older config, so the subjects are simulated again.
 - **Why:** every result of D-035 so far is from subject 0.
