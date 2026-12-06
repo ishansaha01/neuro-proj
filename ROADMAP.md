@@ -291,6 +291,16 @@ The 0.5 threshold, window and constants are the published ones, fixed before any
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 13 result: more samples halve the spread, the texture stays; the MAP stays
+- **What:** records experiment 13 in `docs/PLAN-skull-speed.md` (Adroit jobs 3511412–3511414, commit e14aca8). Results against the pre-registered criteria:
+  - **13a passes:** 16 samples cut diffusion's excess image spread by 60–66% (bar 40%). Experiment 12's spread was Monte Carlo error.
+  - **13b fails:** the isotropic (Wiener) update's roughness is 2.27–2.37, above the MAP's on every subject and above experiment 12's.
+  - **13c:** the recipe is not fixed. R² is 0.40–0.43 below the MAP's (bar 0.075), and diffusion improves on the MAP on no subject.
+  - Best diffusion R² through a fitted skull: 0.33 / 0.47 / 0.48 (13a).
+  - D-034 is unchanged and `recon3d_dps.py`'s defaults stay. `docs/NEXT-STEPS.md`: nothing running; diffusion for the blood on hold, with one open direction (the operator's remaining error in the data step's noise); the joint sampler is planned only if that works.
+- **Why:** experiment 13 was pre-registered with the user's approval to fix experiment 12's diffusion recipe.
+- **Files:** `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — 3D structure scores of the existing reconstructions (D-036)
 - **What:** records the D-036 comparison in `docs/PLAN-skull-speed.md` (Adroit job 3511428, commit 5eb2810; run script and outputs in `outputs/structure3d/`). It covers subjects 0–2: the truth, the sensor, Gaussian MAPs (true, CT formula, fitted, 11b operators; evidence noise level and 3 times it), and experiment 12's diffusion samples. Findings:
   - Diffusion's single frames carry the truth's structure only down to 3.2–3.9 mm, against 2.1 mm for the fitted MAP. Its excess power sits at the finest scales.

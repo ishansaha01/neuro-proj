@@ -912,6 +912,26 @@ The panel now also reports `roughness` and `image_spread` (`recon.metrics.map_ro
 
 Reported without a threshold: every configuration's full panel (CT rows too), and the R² of 13a and 13b.
 
+**Result (Adroit jobs 3511412, 3511413, 3511414; commit e14aca8; 8 to 14 min each on an A100; `outputs/dps_exp13/<config>/seed<n>/dps_scores.json`).** Fitted operators, subjects 0 / 1 / 2. The MAP is 0.775 / 0.855 / 0.854 R², roughness 1.76 / 1.51 / 1.43; the truth's spread is 0.858.
+
+| Configuration | Spread (excess; fall from exp. 12) | Roughness | R² (gap to the MAP) |
+|---|---|---|---|
+| exp. 12: Gaussian update, 4 samples | excess 1.52 / 0.98 / 1.05 | 1.97 / 1.87 / 1.90 | 0.14 / 0.24 / 0.23 |
+| 13a: Gaussian, 16 samples | 1.47 / 1.22 / 1.22 (0.61 / 0.36 / 0.36; −60% / −63% / −66%) | 1.97 / 1.87 / 1.89 | 0.33 / 0.47 / 0.48 (0.45 / 0.38 / 0.37) |
+| 13b: isotropic, 4 samples | 2.12 / 1.74 / 1.82 (1.26 / 0.88 / 0.96; −17% / −10% / −9%) | 2.27 / 2.26 / 2.37 | 0.17 / 0.25 / 0.22 (0.61 / 0.61 / 0.63) |
+| 13c: isotropic, 16 samples | 1.37 / 1.21 / 1.18 (0.51 / 0.35 / 0.32; −66% / −64% / −70%) | 2.28 / 2.27 / 2.36 | 0.35 / 0.44 / 0.46 (0.43 / 0.41 / 0.40) |
+
+- **13a: passes.** The excess spread fell by 60%, 63% and 66% (bar 40% on every subject). The image-to-image spread of experiment 12 was mostly Monte Carlo error of the 4-sample mean, as a 16-sample mean's halved error predicts.
+- **13b: fails.** The isotropic update's roughness is 2.27, 2.26 and 2.37. That is below the MAP's (1.76, 1.51, 1.43) on no subject, and above experiment 12's Gaussian update (1.97, 1.87, 1.90). The Gaussian prior's floor texture is not what roughens diffusion. The Wiener step, which leaves more to the diffusion prior, makes it rougher.
+- **13c: the recipe is not fixed.** R² is 0.43, 0.41 and 0.40 below the MAP's (bar 0.075). Diffusion does not improve on the MAP on any subject: R², map correlation (−0.06 to −0.09), rank correlation (−0.10 to −0.19) and Dice (−0.15 to −0.39) are all clearly lower. **The Gaussian-prior MAP stays the reconstruction; D-034 unchanged; no joint skull-and-blood sampler.**
+- Reported without a threshold: 13a's R² (0.33, 0.47, 0.48) is the best diffusion has reached through a fitted skull, up 0.19 to 0.25 from experiment 12's. The CT-formula rows follow the same pattern (13a R² 0.12 / 0.21 / 0.15).
+
+**Reading.**
+1. Two things kept diffusion's R² low, and only one is fixed. Sampling error (13a) explained about half of the R² gap: 16 samples cut the excess spread by about 60% and raised R² by about 0.2.
+2. What remains is in the samples' common part: every sample carries the same fine texture (roughness unchanged at 1.9 with 16 samples), so more samples do not remove it.
+3. With the true operator the same sampler scores like the truth (R² 0.98 to 1.00). So the texture is how this sampler turns the fitted operator's remaining mismatch into structure. The Wiener step makes it worse because it leaves more of the estimate to the prior's denoiser, which sharpens what the data step put in.
+4. **Left open:** treating the operator's remaining error as part of the noise in the data step, for example the operator averaged over 11b's skull samples or a mismatch covariance. This is a new recipe and would need its own pre-registration.
+
 ### Blood reconstructions scored for 3D structure (D-036; reported without thresholds, 6 Dec 2026)
 
 **Question (the user's):** R^2 compares voxel by voxel; does a score of the blood volume's 3D structure rank the approaches differently?
