@@ -291,6 +291,11 @@ The 0.5 threshold, window and constants are the published ones, fixed before any
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 13's samples scored for 3D structure (D-036)
+- **What:** `docs/PLAN-skull-speed.md` gains the FSC and SSIM scores of experiment 13's diffusion samples (Adroit job 3511506, commit 5eb2810). 16 samples refine single frames from 3.2–3.9 to 2.8–3.1 mm and raise the map's SSIM by about 0.13. The isotropic step adds nothing beyond that. Single-frame SSIM (0.53–0.71) stays far below the MAP's (0.93–0.96), in line with 13's verdict.
+- **Why:** D-036 said experiment 13's samples would be scored like the others when they landed.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 13 result: more samples halve the spread, the texture stays; the MAP stays
 - **What:** records experiment 13 in `docs/PLAN-skull-speed.md` (Adroit jobs 3511412–3511414, commit e14aca8). Results against the pre-registered criteria:
   - **13a passes:** 16 samples cut diffusion's excess image spread by 60–66% (bar 40%). Experiment 12's spread was Monte Carlo error.

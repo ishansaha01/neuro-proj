@@ -981,3 +981,18 @@ Reading:
    - The fitted MAP's frame power ratio crosses above 1 only at the two finest scales (1.3 at 2.1 mm, subject 0): the jaggedness lives there.
 4. **11b and 8a differ in structure, not in R².** They have equal R² on subject 0 (0.778 and 0.775), but 11b's map SSIM is 0.72 against 8a's 0.85 and its FSC is 2.4 against 2.1 mm.
 5. **FSC at 0.5 is coarse on this grid.** The 17-voxel side has 8 shells, and every good MAP sits at the grid's limit. SSIM and the FSC curves separate what the scalar FSC cannot.
+
+**Experiment 13's samples, scored the same way (Adroit job 3511506, commit 5eb2810; `outputs/structure3d/exp13_seed{0,1,2}.json`).** Fitted operators, subjects 0 / 1 / 2:
+
+| Row | FSC frames, mm | SSIM map | SSIM frames |
+|---|---|---|---|
+| MAP, fitted | 2.1 / 2.1 / 2.1 | 0.85 / 0.86 / 0.92 | 0.93 / 0.93 / 0.96 |
+| diffusion, exp. 12 (Gaussian, 4) | 3.9 / 3.2 / 3.5 | 0.65 / 0.61 / 0.71 | 0.44 / 0.35 / 0.58 |
+| 13a (Gaussian, 16) | 3.1 / 2.8 / 2.9 | 0.77 / 0.77 / 0.85 | 0.55 / 0.53 / 0.71 |
+| 13b (isotropic, 4) | 3.6 / 3.1 / 3.4 | 0.66 / 0.61 / 0.71 | 0.45 / 0.35 / 0.58 |
+| 13c (isotropic, 16) | 3.0 / 2.8 / 2.9 | 0.78 / 0.74 / 0.83 | 0.57 / 0.52 / 0.71 |
+
+The scores agree with 13's verdict.
+- **16 samples help structure as they help R².** Single frames become right down to 2.8–3.1 mm instead of 3.2–3.9 mm, and the map's SSIM rises by about 0.13.
+- **The isotropic step adds nothing beyond that.**
+- **Single frames stay far from the MAP's structure:** SSIM 0.53–0.71 against 0.93–0.96.
