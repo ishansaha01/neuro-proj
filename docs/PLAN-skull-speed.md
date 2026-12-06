@@ -725,6 +725,21 @@ The user asked for step 3 of the proposal to be queued alongside experiment 10. 
 - Trained for at most 110 min on a GPU (`scripts/train_speed_prior.py`). The job then draws 32 unguided samples for subject 0 and 8 for each held-out head (`scripts/sample_speed_prior.py`).
 - The prior learns `c_true − c_ct` given the CT. That is both the CT formula's errors and `hidden_c`. It does not know the simulator's correlation length or r2, and it starts from the CT formula's map, not from the CT-visible speed.
 
+**The trained prior (Adroit job 3510683, A100, 81 min; commit bc22cb0; the 39 dataset tasks of array 3510682 on the class partition).** It ran 20 000 steps, the step limit. Unguided draws of the speed in the skull [m/s] (`scripts/sample_speed_prior.py`, 250 steps; `outputs/speed_prior/seed0/metrics.json`):
+
+| Head | RMS error, CT formula | RMS error, mean of draws | RMS error, median single draw | Median posterior std | 95% coverage | Mean speed: true / draws / CT formula |
+|---|---|---|---|---|---|---|
+| Subject 0 (32 draws) | 344 | 310 | 322 | 69 | 0.33 | 2465 / 2555 / 2330 |
+| Held out 20036 (8 draws) | 351 | 295 | 307 | 64 | 0.36 | 2505 / 2563 / 2336 |
+| Held out 20037 | 367 | 274 | 290 | 72 | 0.42 | 2562 / 2509 / 2331 |
+| Held out 20038 | 328 | 270 | 279 | 75 | 0.40 | 2480 / 2539 / 2315 |
+| Held out 20039 | 400 | 275 | 290 | 68 | 0.41 | 2637 / 2514 / 2338 |
+
+- **The prior learns the CT formula's bias:** it removes most of the formula's mean error (about −150 m/s in the skull), and cuts the RMS error by 10 to 30% on every head. Over the whole box the RMS falls from about 170 to about 130 m/s.
+- **It is not calibrated:** its spread (about 70 m/s) is far below its error (about 300), so the 95% band covers only a third to two fifths of the skull. Without the images, the draws do not see `hidden_c` (their correlation with it is 0.05 on average, within −0.03 and 0.16), as expected.
+- **Its error in the skull is still above the CT-visible speed's** (310 against 260 on subject 0), the idealised start of experiments 8 to 10. Experiment 11 starts from the real CT's formula, a harder start.
+- **The low-noise steps overfit late in training:** the held-out denoising loss at `v = 0.1` was lowest at step 11 000 (0.0283) and rose to 0.0483 at step 20 000, while the loss at `v = 0.5` and `0.9` kept falling or held. The script keeps the last weights, and experiment 11 runs with them as registered. Keeping the best held-out weights is a fix for the next training.
+
 **The guided sampling** (`scripts/guide_skull_speed3d.py`, subject 0, draw 0) is plug-and-play diffusion sampling (DiffPIR, Zhu et al. 2023).
 - **Schedule:** 12 reverse steps.
 - **At each step:**

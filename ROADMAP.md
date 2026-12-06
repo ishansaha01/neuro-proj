@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 11: the trained speed prior's unguided scores
+- **What:** records the first training of the conditional speed prior (Adroit job 3510683, 20 000 steps, 81 min on an A100; dataset array 3510682, 39 heads) in `docs/PLAN-skull-speed.md`. Unguided, it removes most of the CT formula's mean error in the skull and lowers the RMS error by 10 to 30% on subject 0 and the 4 held-out heads (344 to 310 m/s on subject 0). Its spread is far too small (95% coverage 0.33 to 0.42), and its held-out loss at the lowest noise level rose after step 11 000 while training kept the last weights.
+- **Opened:** keep the best held-out checkpoint in `scripts/train_speed_prior.py` (not changed now: experiment 11's guided run uses the registered weights).
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 10 result: knowing the blood does not improve the skull
 - **What:** records experiment 10's oracle runs in `docs/PLAN-skull-speed.md` (Adroit jobs 3510649 to 3510652; commit bc22cb0). With the subject's own blood prior (10a) the final PSF correlation is 0.931 and the correlation with `hidden_c` 0.764; with the blood known (10b) 0.920 and 0.748. Both are below 8a (0.942, 0.826) and far below the pre-registered bar (0.97 or 0.876). By the pre-registered rule, blood-side diffusion (step 2 of the proposal) is dropped.
 - **Also seen:** both oracles were still improving at their last ray update, and neither final skull scores above the true skull's evidence (8a's did), which points to the training heads' blood prior as the cause of experiment 9's overshoot. Their operators give a better noise-free MAP R² (0.837 against 0.775).
