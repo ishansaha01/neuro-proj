@@ -282,6 +282,16 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Record run B3: with the speckle-noise model, the noise-free fit reaches PSF correlation 0.960
+- **What:** the result of run B3, run B on noise-free images with the speckle-noise evidence (refinement job 3509889, scoring job 3510246).
+  - The final operator's PSF correlation is 0.960, against the 0.79 criterion. Run B reached 0.69.
+  - The correlation with `hidden_c` is 0.836.
+  - The noise-free MAP R² is 0.750.
+- **Why:** run B3 tested whether run B's limit was its noise model. It was, so run B's earlier reading is withdrawn.
+- **Known defect:** on noise-free images, `fit_signal_noise`'s refit in the refinement script's scoring step fails a Cholesky factorisation. The noisy-image runs are not affected. B3's operators were scored with the one-noise-level evidence instead.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — Record experiment 6b: the images determine about 140 directions of `hidden_c`
 - **What:** the result of experiment 6b, the Fisher count under the speckle-noise model, with 200 Lanczos steps (Adroit job 3510086).
   - At step 100, `N1` = 74, against experiment 6's 77.

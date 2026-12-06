@@ -502,6 +502,26 @@ Next:
 
 **Run B3: run B with the speckle-noise evidence (criterion fixed before the run, 5 Dec 2026).** Run B (noise-free images, one noise variance) stopped at 0.692, and B2 at 0.685; their reading was a local maximum or the frozen rays. 8a passed 0.79 on noisy images with the speckle model, so run B's limit may have been its noise model instead. B3: `--images clean --noise signal`, 3 ray updates of 30 evaluations, otherwise run B. **The noise model was run B's limit** if B3 reaches 0.79. If it stays below 0.79, run B's reading stands for the noise-free images.
 
+**Run B3 result** (Adroit refinement job 3509889, commit cd09ef7; operators scored by job 3510246, `outputs/refine_speed/clean_signal/recon_scores.json`):
+
+| Stage | PSF corr | Correlation with `hidden_c` | RMS error [m/s] |
+|---|---|---|---|
+| CT-visible start | 0.468 | 0 | 260 |
+| Update 0, frozen rays | 0.905 | 0.812 | 147 |
+| Update 1, frozen rays | 0.957 | 0.832 | 139 |
+| Update 2, frozen rays | 0.961 | 0.836 | 137 |
+| **Final, re-traced** | **0.960** | | |
+
+- **The noise model was run B's limit.** B3 reaches 0.960 against the criterion's 0.79, where runs B and B2, with one noise level, stopped at 0.69. Run B's reading (a local maximum, or the frozen rays) is withdrawn.
+- **B3 is the best estimate so far by the operator:** 0.960 against 8a's 0.942, and 0.836 against 8a's 0.826 for the correlation with `hidden_c`. It used noise-free images, so it is an upper reference for 8a, not a competitor.
+- **Its noise-free MAP R² is 0.750,** a little below 8a's 0.775 although its operator is closer (the table "With experiment 8's estimates" below). PSF correlation and reconstruction quality again disagree at this level.
+- **On noise-free images the fitted speckle noise goes to its pure-speckle limit:** the electronic term `a` falls from 0.0056 to 3e-9 noise-floor units, and `b` to 0.0025.
+- **The run crashed after the fit, while scoring.**
+  - For every operator, the script refits `a` and `b` from `NOISE_STARTS` (`fit_signal_noise`). On noise-free images that refit's line search reaches a noise variance at which the image covariance is not positive definite, and the Cholesky factorisation fails.
+  - The run had already saved `op_start.npy` and `op_final.npy`, so job 3510246 scored them with the one-noise-level evidence, which cannot fail this way. Experiment 4 used the same scoring.
+  - `hidden.npy` and `result.json` were not written. The correlations in the table come from the log's update lines, which use the medium of each update.
+  - The noisy-image runs (8a, 8b, experiment 9) are not affected: their refit stays well away from zero noise.
+
 **Experiment 6b: the Fisher count under the speckle-noise model (reading fixed before the run, 5 Dec 2026).** As fixed above once 8a worked: experiment 6 again, with the noise variance `a + b ybar^2` at its best for the true operator (`--noise signal`). 200 Lanczos steps instead of 100, because experiment 6's count was still rising at its budget (about 4 h on an A40). Read as in experiment 6, by `N1`, the converged Ritz values above 1:
 - At step 100, compared with experiment 6's 77 at the same budget: does the speckle model give the images more information about `hidden_c`, or less?
 - At step 200: below 10, 10 to 100, or 100 and more (a lower bound if it reaches 200).
@@ -582,6 +602,7 @@ Reading:
 | Experiment 4's final | 0.602 | 0.469 | 0.66 | 0.006 | 0.129 | 0.45 |
 | **8a final** | 0.942 | **0.775** | 0.87 | 0.007 | **0.166** | 0.48 |
 | **8b final** | 0.942 | **0.773** | 0.87 | 0.007 | **0.175** | 0.50 |
+| B3 final (noise-free images; job 3510246) | 0.960 | 0.750 | 0.85 | 0.006 | not run | not run |
 | σ = 1 mm (reference) | 0.958 | 0.701 | 0.82 | 0.008 | 0.119 | 0.41 |
 | True | 1 | 1.000 | 1.00 | 0.008 | 0.994 (oracle) | 1.00 |
 
