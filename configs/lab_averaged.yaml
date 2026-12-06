@@ -1,4 +1,4 @@
-# Averaged acquisition for decoding (ROADMAP D-035): noise-lab settings for
+# Averaged acquisition for decoding (ROADMAP D-036): noise-lab settings for
 #   python scripts/decode_sim3d.py --runs outputs/<name>/seed*/run3d.h5 \
 #       --lab configs/lab_averaged.yaml --out outputs/<name>/decoding_averaged.json
 # Every series of each saved run is drawn again under these settings from the run's basis

@@ -151,7 +151,7 @@ def filtered_response_r2(
     images: np.ndarray, response: np.ndarray, folds: np.ndarray, n_components: int, n_taps: int
 ) -> float:
     """Cross-validated R^2 of decoding the current response from the last `n_taps` images,
-    without the lag of a trailing average (ROADMAP D-037).
+    without the lag of a trailing average (ROADMAP D-038).
 
     A trailing average of images follows the average of the response over its window, so a
     decoder of the current response from it is capped below 1 even without noise (0.876 for

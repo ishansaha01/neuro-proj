@@ -156,7 +156,7 @@ class VolumeRunConfig:
         False,
         doc="the CT skull model enters by its travel times only (`RayBank.delay_only`): the "
         "CT-corrected beamformer and the CT-predicted operators ignore its amplitudes and "
-        "absorption, as the 2D reconstruction does (ROADMAP D-023, D-036). False: the full "
+        "absorption, as the 2D reconstruction does (ROADMAP D-023, D-037). False: the full "
         "CT-derived bank",
     )
     center_frequency: float = field(

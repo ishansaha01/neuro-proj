@@ -1,4 +1,4 @@
-# configs/lab_averaged.yaml with 12 dB less electronic signal-to-noise ratio (ROADMAP D-037),
+# configs/lab_averaged.yaml with 12 dB less electronic signal-to-noise ratio (ROADMAP D-038),
 # for runs at 1 MHz (configs/sim3d_1mhz.yaml). The simulator sets the noise against the
 # blood echo at the operating frequency, so it gives a 1 MHz run the same blood echo as a
 # 2 MHz run. Blood cells are far smaller than the wavelength, so their backscatter rises as

@@ -102,7 +102,7 @@ def test_averaged_lab_preset_loads_and_its_acquisition_fits_between_the_demo_ima
     assert (params.ensemble_duration_scale, params.frame_rate_scale, params.averaging) == (
         2.5, 5.0, 5
     )
-    # Every other setting is the run as simulated (ROADMAP D-035).
+    # Every other setting is the run as simulated (ROADMAP D-036).
     assert replace(
         params, ensemble_duration_scale=1.0, frame_rate_scale=1.0, averaging=1
     ) == LabParams()
@@ -123,7 +123,7 @@ def load_volume_config(name: str) -> VolumeRunConfig:
     ],
 )
 def test_single_change_3d_configs_are_the_demo_with_one_setting_changed(name, change):
-    # Paired tests (ROADMAP D-036): the same subjects as the demo, one setting apart.
+    # Paired tests (ROADMAP D-037): the same subjects as the demo, one setting apart.
     assert load_volume_config(name) == replace(load_volume_config("sim3d_demo.yaml"), **change)
 
 

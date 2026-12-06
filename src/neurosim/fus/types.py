@@ -331,7 +331,7 @@ class RayBank:
         """The bank with its travel times and without its amplitudes: unit amplitude wherever
         the bank has any, 0 where it has none (pairs the model does not reach, such as rays
         beyond grazing), and no absorption, so `B(f)` is a unit phasor or 0. The 3D
-        counterpart of `recon.skull_model.delay_only` (ROADMAP D-023, D-036)."""
+        counterpart of `recon.skull_model.delay_only` (ROADMAP D-023, D-037)."""
         return replace(
             self,
             amplitude=(self.amplitude > 0.0).astype(np.float32),

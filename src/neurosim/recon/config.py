@@ -330,8 +330,8 @@ class MetricsConfig:
         5,
         ge=1,
         doc="Images the filtered response decoder looks back over "
-        "(`recon.metrics.filtered_response_r2`, ROADMAP D-037): 5 s at one image per second, "
-        "the span of the trailing average of D-035; assumed.",
+        "(`recon.metrics.filtered_response_r2`, ROADMAP D-038): 5 s at one image per second, "
+        "the span of the trailing average of D-036; assumed.",
     )
     t_threshold: float = field(
         3.0,

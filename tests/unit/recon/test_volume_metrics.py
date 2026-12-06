@@ -229,7 +229,7 @@ def test_scores_use_the_truth_of_the_draw_when_the_lab_changes_the_response():
     assert against_the_run[CLEAN_DAS]["response_r2"] < 0.99
 
 
-# ---- The filtered decoder: the last images kept apart (ROADMAP D-037) ----------------------
+# ---- The filtered decoder: the last images kept apart (ROADMAP D-038) ----------------------
 
 LONG_ACQUISITION = replace(AVERAGED, averaging=1)
 

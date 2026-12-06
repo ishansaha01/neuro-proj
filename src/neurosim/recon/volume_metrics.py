@@ -8,7 +8,7 @@ For every series of a 3D run (`data.volume`: the four beamformer keys of
   response strength (the fractional CBV change a(t) of the activated patch) from single
   images; cross-validated R^2 (`recon.metrics.response_r2`). The BCI score.
 - `response_r2_filtered`: the same from the last few images kept apart, a spatial readout
-  followed by a short filter in time (`recon.metrics.filtered_response_r2`, ROADMAP D-037):
+  followed by a short filter in time (`recon.metrics.filtered_response_r2`, ROADMAP D-038):
   the temporal averaging a causal decoder may do, without the lag of averaging the images.
 - `reconstruction_r2`: the image score. How much of the true change-from-rest pattern each
   image explains, with a gain and offset fitted on training images
@@ -19,7 +19,7 @@ ROADMAP D-034), which compares the mean task image minus the mean rest image wit
 truth's: `map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`,
 `centroid_error_mm`. These are scores of condition averages: one image is close to a single
 speckle look (ROADMAP D-022), so the pattern shows in the average of tens of images long
-before it shows in any one of them (ROADMAP D-035).
+before it shows in any one of them (ROADMAP D-036).
 
 Diagnostics, the metrics of the 2D experiment (`recon.experiment.scene_metrics`) applied to
 volumes:

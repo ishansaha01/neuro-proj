@@ -1,4 +1,4 @@
-# The 3D demo on a finer head and CT (ROADMAP D-036, test 3): an 80 mm box under the probe at
+# The 3D demo on a finer head and CT (ROADMAP D-037, test 3): an 80 mm box under the probe at
 # 0.5 mm instead of the whole head at 1 mm. The CT is scanned on the head grid, so its
 # voxels are 0.5 mm: the skull's tables (1 to 1.5 mm) are 2 to 3 CT voxels thick instead of
 # about 1. Two things change with it, and the comparison with configs/sim3d_demo.yaml carries

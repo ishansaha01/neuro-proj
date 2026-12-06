@@ -42,7 +42,7 @@ rsync -az adroit:/scratch/network/$USER/neuro-proj/outputs/<run>/ outputs/<run>/
 
 ## On Della instead of Adroit
 
-Added 4 Dec 2026 with the averaged-acquisition scoring (ROADMAP D-035). **Not yet run on Della by whoever wrote this section**: the differences below are the ones known from the scripts, so check each on the first job.
+Added 4 Dec 2026 with the averaged-acquisition scoring (ROADMAP D-036). **Not yet run on Della by whoever wrote this section**: the differences below are the ones known from the scripts, so check each on the first job.
 
 - **Paths.** Della's scratch is `/scratch/gpfs/$USER`, not `/scratch/network/$USER`. The job scripts take the environment from `NEUROSIM_ENV`, and Slurm passes the submitting shell's variables to the job, so set it once per login: `export NEUROSIM_ENV=/scratch/gpfs/$USER/conda_envs/neurosim`.
 - **Partition.** The scripts ask for Adroit's `all`. Options on the `sbatch` command line override the script's, so add `--partition=<name>` with Della's CPU partition (`sinfo -s` lists the names; `cpu` is expected).
@@ -54,7 +54,7 @@ conda create -y -p /scratch/gpfs/$USER/conda_envs/neurosim python=3.11
 /scratch/gpfs/$USER/conda_envs/neurosim/bin/pip install -e ".[recon,dev]"
 ```
 
-- **The 8 subjects and their decoding tables** (from the repository root; each array task is one subject, about 20 to 30 min on 32 cores), for the demo and for the three single-change tests of ROADMAP D-036. Every line is independent of the others, so any subset can be submitted:
+- **The 8 subjects and their decoding tables** (from the repository root; each array task is one subject, about 20 to 30 min on 32 cores), for the demo and for the three single-change tests of ROADMAP D-037. Every line is independent of the others, so any subset can be submitted:
 
 ```bash
 export NEUROSIM_ENV=/scratch/gpfs/$USER/conda_envs/neurosim
@@ -70,7 +70,7 @@ for name in demo ct_delays 1mhz fine_ct; do
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_control --control
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_control --lab configs/lab_averaged.yaml --control
   sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_long --lab configs/lab_long_acquisition.yaml
-  if [ $name = 1mhz ]; then  # 12 dB less blood echo at 1 MHz, which the simulator does not model (ROADMAP D-037)
+  if [ $name = 1mhz ]; then  # 12 dB less blood echo at 1 MHz, which the simulator does not model (ROADMAP D-038)
     sbatch --partition=$P $dep scripts/adroit/decode_sim3d.slurm $out decoding_averaged_minus12db --lab configs/lab_averaged_minus12db.yaml
   fi
 done
@@ -82,4 +82,4 @@ for name in demo ct_delays; do
 done
 ```
 
-Each run directory then holds `decoding.json`, `decoding_averaged.json`, `decoding_control.json`, `decoding_averaged_control.json` and `decoding_long.json` (the long acquisition with the images kept apart, for the filtered decoder of D-037; the 1 MHz directory also `decoding_averaged_minus12db.json`). The decoding jobs take minutes and only read the runs, so they can be submitted again after a code change without simulating again; each job's printed table is in its `slurm-neurosim-decode-<id>.out`, and the reconstruction tables in `slurm-neurosim-recon3d-control-<id>_0.out`. If the demo's 8 subjects were already run into another directory (for example `outputs/sim3d_seeds`), drop `demo` from the first loop.
+Each run directory then holds `decoding.json`, `decoding_averaged.json`, `decoding_control.json`, `decoding_averaged_control.json` and `decoding_long.json` (the long acquisition with the images kept apart, for the filtered decoder of D-038; the 1 MHz directory also `decoding_averaged_minus12db.json`). The decoding jobs take minutes and only read the runs, so they can be submitted again after a code change without simulating again; each job's printed table is in its `slurm-neurosim-decode-<id>.out`, and the reconstruction tables in `slurm-neurosim-recon3d-control-<id>_0.out`. If the demo's 8 subjects were already run into another directory (for example `outputs/sim3d_seeds`), drop `demo` from the first loop.

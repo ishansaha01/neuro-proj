@@ -1,4 +1,4 @@
-# The 3D demo at 1 MHz instead of 2 MHz (ROADMAP D-036, test 2). The probe's geometry stays
+# The 3D demo at 1 MHz instead of 2 MHz (ROADMAP D-037, test 2). The probe's geometry stays
 # (0.77 mm pitch, half a wavelength at 1 MHz); a period is 1000 ns instead of 500 ns, so a
 # given travel-time error is half as large in periods, and bone absorbs less; the resolution
 # cell is about twice as wide. Everything else is configs/sim3d_demo.yaml, so seed s is the

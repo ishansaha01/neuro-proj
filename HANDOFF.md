@@ -45,12 +45,12 @@ a result. The cluster commands are ready (section 2).
 
 | Commit | What |
 |---|---|
-| `f9194f4` (D-035) | `scripts/decode_sim3d.py --lab <yaml>` scores saved 3D runs under other measurement settings without re-simulating (`recon.volume_metrics.lab_series`). Preset `configs/lab_averaged.yaml`: 1 s acquisition, 5x frame rate, 5-image trailing average. Every series also gets the condition-average map scores (`map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`, `centroid_error_mm`). Della instructions in `scripts/adroit/README.md`. |
-| `14d7a9d` (D-036) | Three single-change configs: `sim3d_ct_delays.yaml` (CT model by its travel times only: `RayBank.delay_only`, `VolumeRunConfig.ct_model_delays_only`), `sim3d_1mhz.yaml`, `sim3d_fine_ct.yaml` (0.5 mm box head and CT). `recon.volume_inverse.operator_mismatch`, printed by `scripts/recon3d_control.py`. Job script `scripts/adroit/recon3d_control.slurm`. |
-| `e5eaa15` (D-037) | `recon.metrics.filtered_response_r2` (the last 5 images kept apart: spatial readout, then a 5-tap filter), reported as `response_r2_filtered`. Presets `lab_long_acquisition.yaml` and `lab_averaged_minus12db.yaml`. `data.noise_lab.trailing_mean` shared by the lab and the decoder. |
+| `f9194f4` (D-036) | `scripts/decode_sim3d.py --lab <yaml>` scores saved 3D runs under other measurement settings without re-simulating (`recon.volume_metrics.lab_series`). Preset `configs/lab_averaged.yaml`: 1 s acquisition, 5x frame rate, 5-image trailing average. Every series also gets the condition-average map scores (`map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`, `centroid_error_mm`). Della instructions in `scripts/adroit/README.md`. |
+| `14d7a9d` (D-037) | Three single-change configs: `sim3d_ct_delays.yaml` (CT model by its travel times only: `RayBank.delay_only`, `VolumeRunConfig.ct_model_delays_only`), `sim3d_1mhz.yaml`, `sim3d_fine_ct.yaml` (0.5 mm box head and CT). `recon.volume_inverse.operator_mismatch`, printed by `scripts/recon3d_control.py`. Job script `scripts/adroit/recon3d_control.slurm`. |
+| `e5eaa15` (D-038) | `recon.metrics.filtered_response_r2` (the last 5 images kept apart: spatial readout, then a 5-tap filter), reported as `response_r2_filtered`. Presets `lab_long_acquisition.yaml` and `lab_averaged_minus12db.yaml`. `data.noise_lab.trailing_mean` shared by the lab and the decoder. |
 | this commit | This file, and `handoff/explorations/`: the scratch scripts, configs and outputs behind every exploration quoted in the change log. They are **not** package code and are not covered by tests; delete the folder before merging if you want `main` clean. |
 
-Decisions D-035, D-036 and D-037 are marked *Proposed* in the ROADMAP. They were written by
+Decisions D-036, D-037 and D-038 are marked *Proposed* in the ROADMAP. They were written by
 Claude; the team has not confirmed them. Each carries predictions written **before** any
 full-size run; score the results against them and say plainly where they fail.
 
@@ -90,7 +90,7 @@ Della instead of Adroit"**. Summary:
 | File (per `outputs/sim3d_<name>/`) | Reads as |
 |---|---|
 | `decoding.json` | The runs as simulated. For `demo` it should reproduce the 2 Dec table (decoding R^2 about 0.05 without a skull, about 0 through it). If it does not, stop and find out why. |
-| `decoding_averaged.json` | The preset of D-035. The headline decoding numbers. |
+| `decoding_averaged.json` | The preset of D-036. The headline decoding numbers. |
 | `decoding_control.json` | No measurement noise. Decoding must be 1.000 for every series. |
 | `decoding_averaged_control.json` | The ceiling of the averaged decoder (0.876 on the reduced run): how much of the gap to 1 is the averaging lag, not noise. |
 | `decoding_long.json` | Same acquisition, images kept apart: compare its `response_r2_filtered` with `response_r2` of `decoding_averaged.json`. |
@@ -105,8 +105,8 @@ Della instead of Adroit"**. Summary:
 - `fine_ct` is a different set of subjects (the head's random fields are drawn on its grid).
   Compare means over the 8, never subject by subject.
 
-Then: write the numbers into the ROADMAP change log against the predictions of D-035, D-036
-and D-037, tick or correct the milestone items, and refresh `results/README.md`, which is
+Then: write the numbers into the ROADMAP change log against the predictions of D-036, D-037
+and D-038, tick or correct the milestone items, and refresh `results/README.md`, which is
 still the 17 Nov 2D snapshot.
 
 ---
@@ -155,7 +155,7 @@ tried there. **Why** the criterion rises away from the truth is not known.
 On a toy subject, dropping the CT model's amplitudes did **not** bring the predicted operator
 closer to the true one (relative error 0.963 with the full model, 0.969 with delays only, for
 the uncorrected series; row correlation 0.40 against 0.33). This goes against prediction (1)
-of D-036. The full-size run decides.
+of D-037. The full-size run decides.
 
 ### 3.4 Frequency
 `handoff/explorations/frequency_2d/`, three 2D demo scenes, 2 MHz against 1 MHz at the same
@@ -247,7 +247,7 @@ job with a one-hour limit; the old outputs are gone), then `scripts/recon3d_dps.
 noise-free control for noisy data is the step after that and has not been designed.
 
 ### 4.4 Put the frequency dependence of blood scattering into the simulator
-Today it is corrected at scoring time (D-037). The proper fix is in the model: scatterer
+Today it is corrected at scoring time (D-038). The proper fix is in the model: scatterer
 amplitude rising as frequency squared (power as the fourth), which also reweights the band
 within a pulse. It needs an eval (echo power ratio between two frequencies against 16) and a
 decision, because it changes every run that is not at the reference frequency.
@@ -318,7 +318,7 @@ Not supportable: that CT plus a diffusion prior recovers the signal.
 | `clean_das` | No skull (the reference). |
 | `truth` | The ground-truth blood volume. |
 | `response_r2` | Cross-validated R^2 of predicting the true task response a(t) from one image (PCA to 10 components, then least squares). The primary score (D-030). |
-| `response_r2_filtered` | The same from the last 5 images kept apart (D-037). |
+| `response_r2_filtered` | The same from the last 5 images kept apart (D-038). |
 | `reconstruction_r2` | Share of the true change-from-rest pattern one image explains. |
 | `map_correlation` etc. | Scores of the mean task image minus the mean rest image against the truth's. |
 | Lab, lab preset | Re-drawing a saved run under other measurement settings (`data.noise_lab`, D-031). |

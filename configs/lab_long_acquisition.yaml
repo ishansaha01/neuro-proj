@@ -1,7 +1,7 @@
 # The acquisition of configs/lab_averaged.yaml without its trailing average of images
-# (ROADMAP D-037): the images stay apart, so the filtered decoder (`response_r2_filtered`,
+# (ROADMAP D-038): the images stay apart, so the filtered decoder (`response_r2_filtered`,
 # which looks back over 5 images itself) can be compared with the averaged decoder of
-# D-035 on the same acquisition.
+# D-036 on the same acquisition.
 #   python scripts/decode_sim3d.py --runs outputs/<name>/seed*/run3d.h5 \
 #       --lab configs/lab_long_acquisition.yaml --out outputs/<name>/decoding_long.json
 ensemble_duration_scale: 2.5   # 1.0 s of frames per image

@@ -10,7 +10,7 @@ standard deviation over runs, with the provenance of each run.
 (`neurosim.data.noise_lab.LabParams`: acquisition time per image, frame rate, a trailing
 average over images, ...): every series is drawn again from the run's basis images, with
 noise from the run's seed stream ``("noise_lab", 0)``, and no sound is simulated again
-(ROADMAP D-031, D-035). ``--control`` switches the measurement noise off (the positive
+(ROADMAP D-031, D-036). ``--control`` switches the measurement noise off (the positive
 control of ROADMAP D-032), alone or on top of ``--lab``.
 """
 

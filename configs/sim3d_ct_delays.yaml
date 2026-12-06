@@ -1,4 +1,4 @@
-# The 3D demo with the CT skull model used for its travel times only (ROADMAP D-036, test 1):
+# The 3D demo with the CT skull model used for its travel times only (ROADMAP D-037, test 1):
 # the CT-corrected beamformer and the CT-predicted operators ignore the model's amplitudes
 # and absorption, as the 2D reconstruction does (D-023). Everything else is
 # configs/sim3d_demo.yaml, so seed s is the same subject in both and only the CT-corrected

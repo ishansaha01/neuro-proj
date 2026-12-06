@@ -1,5 +1,5 @@
 """Exploration 6 (not part of the repo): decoders of the current response a(t) that take the
-last L images as separate inputs, against the trailing average of the preset (ROADMAP D-035).
+last L images as separate inputs, against the trailing average of the preset (ROADMAP D-036).
 Runs: reduced 3D runs of this workspace; acquisition of the preset (2.5 x, 5 x frame rate).
 Usage: python lag_decoders.py <repo> <out.json> <run3d.h5> [...]
 """
