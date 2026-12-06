@@ -282,6 +282,15 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Propose how to bring diffusion priors into the skull fit
+- **What:** a proposal in `docs/PLAN-skull-speed.md`, from published blind inverse problem methods (BlindDPS, GibbsDDRM, Fast Diffusion EM, LatentDEM, Rozet et al. 2024). The proposed order:
+  1. Oracle bounds (experiment 10: this subject's own Gaussian blood prior; known blood volumes).
+  2. Then diffusion EM on the blood, warm-started from 8a, only if the bounds show headroom.
+  3. Independently, the evidence-guided diffusion skull prior that D-035 already planned.
+- **Why:** the user asked whether guidance could combine the skull fit with the diffusion reconstruction. Nothing is decided or run.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-06 — Record run B3: with the speckle-noise model, the noise-free fit reaches PSF correlation 0.960
 - **What:** the result of run B3, run B on noise-free images with the speckle-noise evidence (refinement job 3509889, scoring job 3510246).
   - The final operator's PSF correlation is 0.960, against the 0.79 criterion. Run B reached 0.69.

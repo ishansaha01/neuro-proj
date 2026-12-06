@@ -609,3 +609,42 @@ Reading:
 - **The noise-free MAP gains 0.31 R²** over experiment 4's estimate (0.469 to 0.775), and beats the σ = 1 mm reference (0.701), although its PSF correlation is a little lower. PSF correlation again misses part of what the reconstruction uses, as with the CT formula.
 - **Single noisy images still do not depend on the operator** (R² about 0.007 for every row). Pooled or averaged noisy reconstructions are needed before the better skull can show with noise.
 - **Diffusion improves a little** (0.129 to 0.17) and stays limited by its recipe.
+
+### Proposal: diffusion priors in the skull fit (6 Dec 2026; for the user's decision, nothing run)
+
+The user asked whether the skull fit and the diffusion reconstruction could be combined through guidance, as blind inverse problems do. Three ways are published. Which one suits this problem depends on which unknown the diffusion prior describes.
+
+**Published ways to combine them.**
+
+| Method | How it handles the unknown operator | Where it was shown |
+|---|---|---|
+| Joint guided sampling: BlindDPS ([Chung et al. 2023](https://arxiv.org/abs/2211.10656)), GibbsDDRM ([Murata et al., ICML 2023](https://proceedings.mlr.press/v202/murata23a.html)) | Two reverse diffusions run in parallel, one for the image and one for the operator. Each step's measurement likelihood couples them. GibbsDDRM alternates the two (a partially collapsed Gibbs sampler). | Blind deblurring, dereverberation |
+| Diffusion EM: Fast Diffusion EM ([Laroche et al. 2024](https://arxiv.org/abs/2309.00287)), LatentDEM ([Bai et al. 2024](https://arxiv.org/abs/2407.01027)) | E-step: draw diffusion posterior samples of the image under the current operator. M-step: refit the operator to maximise the likelihood averaged over those samples. | Blind deblurring, 3D sparse-view reconstruction |
+| Evidence with a diffusion prior, by EM ([Rozet et al., NeurIPS 2024](https://arxiv.org/abs/2405.13712)) | Learns a diffusion prior by maximising the evidence of the observations, with a known operator. Shows that EM needs accurate posterior samples, and adds a sampler built for it (moment matching posterior sampling, MMPS). | Corrupted CIFAR-10, accelerated MRI |
+
+**What this problem has that those do not.**
+- **One skull is shared by 120 images, and each image's blood volume is nearly undetermined.** Single-image MAP R² is about 0.01 even with the true operator. The skull information comes from pooling the images, which the Gaussian evidence does exactly.
+- **D-035 already chose integration over joint estimation,** because joint maxima prefer wrong blurs (Levin et al. 2009, 2011).
+- **The Gaussian evidence already uses the blood prior's mean and covariance in full.** A diffusion blood prior can only add what lies beyond them: non-Gaussian structure such as thin vessels, sparsity and positivity.
+- **This project's gradient-guided DPS failed with this operator.** Its rows span seven decades on the noise-floor scale (D-034, part 2). The working diffusion reconstruction (projection, DDNM) reaches only R² 0.12 to 0.18 on noise-free images, even with near-exact operators.
+- **In the simulator, `hidden_c` is exactly Gaussian.** A diffusion prior on the skull cannot beat the Gaussian oracle here. Its value is that it drops the oracle's knowledge of `l` and `r2`, and that it gives posterior samples of the skull.
+
+**Proposed order.**
+
+1. **Bound the gain first (experiment 10, about 2 h per run on Adroit).**
+   - Run 8a unchanged, except for the blood model in the evidence:
+     - (10a) A Gaussian fitted to this subject's own 120 true blood volumes, instead of the training heads. This tests whether the prior's mismatch to this head limits the fit.
+     - (10b) The true blood volumes known: the complete-data likelihood `y ~ N(g H x, diag v)`. This is cheaper than the evidence (no 4913 × 4913 Cholesky).
+   - 10b is the upper bound for any method that estimates the blood better: diffusion EM, joint sampling, or anything else.
+   - The truth is used only as an oracle bound here, never in a method.
+   - Proposed reading, to be fixed before the run: blood-side diffusion is worth building only if 10b raises the correlation with `hidden_c` by at least 0.05 over 8a (to 0.876 or more), or the PSF correlation to 0.97 or more.
+2. **If 10b shows headroom: diffusion EM on the blood, warm-started from 8a.**
+   - E-step: projection-sampled (DDNM) posterior blood volumes of every image, under the current skull.
+   - M-step: the existing frozen-ray L-BFGS on the complete-data likelihood, averaged over the samples.
+   - The diffusion recipe must first give good posterior samples. Rozet et al. show that EM goes wrong with poor ones, and MMPS is their remedy.
+   - Not before 10b, and not as joint guided sampling. Joint sampling repeats DPS's failure with this operator and the joint-maximum bias that D-035 avoided.
+3. **Independently, and for realism: a diffusion prior on the skull, guided by the evidence.**
+   - This is the second stage D-035 already planned. `recon.speed_prior`, conditioned on the CT, replaces the oracle Gaussian prior.
+   - The guidance is the gradient of the Gaussian evidence that 8a already computes, with the blood still integrated out analytically.
+   - Plain gradient steps may be badly scaled. If so, precondition by experiment 6b's Fisher eigenvectors, or follow the variable-metric guidance used for diffusion priors in full-waveform inversion.
+   - It does not need step 1. It is the step that matters for real skulls, whose hidden speed is not a Gaussian field of known statistics.
