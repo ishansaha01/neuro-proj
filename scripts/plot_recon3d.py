@@ -21,8 +21,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from neurosim.recon.control3d import load_subject  # noqa: E402
-from neurosim.recon.volume_dps import mismatch_sigma  # noqa: E402
 from neurosim.recon.volume_inverse import (  # noqa: E402
+    mismatch_sigma,
+    GAUSSIAN_PRIOR_COMPONENTS,
+    GCV_ALPHAS,
     gaussian_map,
     gaussian_prior,
     gcv_alpha,
@@ -30,8 +32,6 @@ from neurosim.recon.volume_inverse import (  # noqa: E402
     tikhonov,
 )
 
-ALPHAS = np.logspace(-12, 0, 49)  # as scripts/recon3d_control.py
-N_COMPONENTS = 100
 SERIES = {"skull_das": "uncorrected", "skull_ct": "CT-corrected"}
 
 
@@ -42,7 +42,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--prior-data", required=True)
     args = parser.parse_args(argv)
     subject = load_subject(args.dir)
-    prior = gaussian_prior(np.load(args.prior_data)["train"], N_COMPONENTS)
+    prior = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
     n = subject.truth.shape[0]
     rest = subject.labels == 0
     peak = int(np.argmax(np.abs(subject.truth - subject.truth[rest].mean(0)).sum((1, 2, 3))))
@@ -60,7 +60,7 @@ def main(argv: list[str]) -> int:
         _, y = subject.problem(series, f"op_{series}")
         b, _ = subject.problem(series, f"pred_{series}")
         b_svd = svd(b)
-        alpha = gcv_alpha(b_svd, y, ALPHAS)
+        alpha = gcv_alpha(b_svd, y, GCV_ALPHAS)
         tik = tikhonov(b_svd, y, alpha)
         sigma = mismatch_sigma(b, y, tik)
         estimates = {

@@ -8,16 +8,23 @@ from neurosim.head.ablations import (
     apply_skull_effects,
     homogenize_skull,
     match_skull_impedance,
+    remove_hidden_sound_speed,
     remove_skull,
     zero_skull_absorption,
 )
-from neurosim.head.materials import skull_mask
+from neurosim.head.materials import skull_mask, skull_sound_speed_from_porosity
 from neurosim.head.plane import default_plane, sample_plane
 from neurosim.head.types import PlaneMedium, SkullEffects, Tissue
 
 GRID = Grid2D.from_extent((-6.0e-3, 6.0e-3), (0.0, 26.0e-3), 0.25e-3)
 MAPS = ("sound_speed", "density", "attenuation")
-TRANSFORMS = (homogenize_skull, zero_skull_absorption, match_skull_impedance, remove_skull)
+TRANSFORMS = (
+    homogenize_skull,
+    zero_skull_absorption,
+    match_skull_impedance,
+    remove_skull,
+    remove_hidden_sound_speed,
+)
 
 
 @pytest.fixture(scope="module")
@@ -75,6 +82,18 @@ def test_removed_skull_has_grey_matter_properties(medium):
     grey = medium.labels == Tissue.GREY
     for name in MAPS:
         assert np.all(getattr(result, name)[in_skull] == getattr(medium, name)[grey][0]), name
+
+
+def test_removing_hidden_speed_leaves_the_porosity_speed(medium, small_cfg):
+    result = remove_hidden_sound_speed(medium)
+    in_skull = skull_mask(medium.labels)
+    assert np.abs(medium.hidden_c[in_skull]).max() > 0.0  # the test means something
+    expected = skull_sound_speed_from_porosity(
+        medium.porosity[in_skull], small_cfg.materials.skull
+    )
+    np.testing.assert_allclose(result.sound_speed[in_skull], expected, rtol=1e-5)
+    np.testing.assert_array_equal(result.density, medium.density)
+    np.testing.assert_array_equal(result.attenuation, medium.attenuation)
 
 
 def test_apply_skull_effects_composes_the_switches(medium):
