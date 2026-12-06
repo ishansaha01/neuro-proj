@@ -1,7 +1,7 @@
 # Next steps: handover of the skull-speed work (6 Dec 2026)
 
 This file is for whoever picks up branch `feat/speed-prior` ([PR #3](https://github.com/ishansaha01/neuro-proj/pull/3)) after it is merged. It covers four things:
-- what is still running on Adroit;
+- what is still running on Adroit (experiment 13);
 - how to collect and judge it;
 - how to record it;
 - what comes next.
@@ -16,50 +16,24 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 | 9 | Does 8a generalise to subjects 1 and 2? | Yes: 0.90 and 0.94; MAP R² 0.86 and 0.85 |
 | 10 | Does knowing the blood volume improve the skull? | No (0.92 to 0.93): blood-side diffusion for the skull is dropped |
 | 11 | Learned speed prior (diffusion, given the CT), guided by the images | Fails (0.46): the proximal steps moved the map only 2 to 4 m/s |
-| **11b** | The same, with 8a's preconditioned step | **Running** |
-| **12** | Is diffusion reconstruction of blood limited by its noise level? | **Running** |
+| 11b | The same, with 8a's preconditioned step | Works (0.801) from the real CT; images add +0.33; noise-free MAP R² 0.778 (8a: 0.775) |
+| 12 | Is diffusion reconstruction of blood limited by its noise level? | Partly: the average map is fixed (map r 0.48 → 0.84), R² is not (0.14 to 0.24 against the MAP's 0.78 to 0.86); the MAP stays |
+| **13** | Does a Wiener data step or more samples fix diffusion's per-frame texture? | **Running** |
 
 ## Running now
 
-### Experiment 11b: guided speed prior with a preconditioned step
+### Experiment 13: a Wiener data step and more samples for diffusion
 
-- **Jobs:** guided sampling 3511198 (partition `gpu`, A100, started 6 Dec 11:02, limit 5.5 h, expected about 3.5 h). Scoring 3511199 (`class`) starts when it succeeds.
-- **Command:** `OUT_NAME=skull_basis EXTRA_ARGS="--step-basis skull --steps 6 --evaluations 30 --refreeze-every 2" sbatch -t 05:30:00 scripts/adroit/guide_speed.slurm`, at commit 97c761b.
-- **Outputs:**
-  - `outputs/guide_speed/skull_basis/`: `result.json`, `speeds.npz`, `op_{start,prior_mean,final}.npy`, then `recon_scores.json` from the score job.
-  - Logs in `outputs/guide_speed/slurm-neurosim-{guide,score}-<id>.out`.
-- **Criteria:** in PLAN-skull-speed.md, section "Step 5, experiment 11b".
-  - **Works** at a final PSF correlation of 0.79 or more (`scores.final.operator.psf_correlation`). **Partial** from 0.6 to 0.79; **fails** below 0.6.
-  - **The images add to the prior** if final PSF ≥ `prior_mean` PSF + 0.10.
-  - **The diagnosis holds** if step 0's `move_rms` ≥ 0.14.
-- **Seen so far (interim, not a verdict):**
-  - Step 0's `move_rms` is 0.161, above the 0.14 bar, so the diagnosis criterion is met.
-  - In that step the hidden-speed correlation rose from 0.05 to 0.36, and the skull RMS error fell from 301 to 259 m/s.
-- **If it works:** the learned prior replaces 8a's oracle Gaussian. The next step is removing the remaining oracle, the step basis's correlation length and `r2` (see "Open items").
-- **If the steps move but the map returns to the prior's mean** (anchor evidence flat between steps): the prior is overconfident (spread about 70 m/s against an error of about 300). Retrain with the best held-out checkpoint (open item 1), or temper the prior.
-
-### Experiment 12: diffusion reconstruction at the evidence's noise level
-
-- **Jobs:** 3511231 (subject 0), 3511232 (subject 1), 3511233 (subject 2). Partition `gpu`, 1 h limit, a few minutes each; they were waiting for a GPU at the time of writing.
-- **Command:** `sbatch --output=outputs/dps_evidence/slurm-%x-%j.out scripts/adroit/recon3d_dps.slurm <subject dir> <prior3d.pt> --prior-data <dataset.npz> --series skull_das --noise-level evidence --out outputs/dps_evidence/seed<n>/dps_scores.json --operators fitted=<fitted op_final.npy>`, at commit 7499d53.
-  - The fitted operators: subject 0, `outputs/refine_speed/signal/op_final.npy` (8a); subjects 1 and 2, `outputs/refine_speed/seed<n>_signal/op_final.npy` (experiment 9).
-- **Outputs:** `outputs/dps_evidence/seed<n>/dps_scores.json`. It has a panel (`r2`, `map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`, `centroid_error_mm`) for these rows:
-  - prior only;
-  - oracle;
-  - CT-guided MAP and diffusion;
-  - `fitted` MAP and diffusion.
-- **Criteria:** in PLAN-skull-speed.md, section "Step 5, experiment 12", on the `fitted` rows, comparing diffusion with the MAP in the same file.
-  - **Recipe fixed:** diffusion R² within 0.075 of the MAP's on each subject.
-  - **Diffusion improves on the MAP** on a subject when all of the following hold:
-    - none of R², map r, rank r and Dice is lower by more than 0.02;
-    - the centroid error is not more than 1 mm worse;
-    - at least one of the four scores is higher by 0.05 or more.
-
-    It has to improve on 2 of the 3 subjects to count.
-- **Reference:** the old recipe gave diffusion R² 0.166 against the MAP's 0.775 on subject 0. The diagnosis is the table in the experiment 12 section.
-- **If the recipe is fixed:** add a D-036 that makes `--noise-level evidence` the default of `recon3d_dps.py`, superseding D-034's noise rule.
-- **If diffusion also beats the MAP:** build the joint skull-and-blood sampler (next section). Otherwise the Gaussian MAP stays the reconstruction.
-- **Can run locally:** about 10 minutes per subject on the Mac (MPS). Subject 0's data is already in `/Users/ishansaha/neuro-proj/outputs/`. Subjects 1 and 2 need `outputs/subjects/seed<n>/recon3d/` (553 MB each) and their `op_final.npy` copied over. MPS and CUDA samples are not byte-identical, so register one run, not a mix.
+- **Jobs:** 3511412 (`neurosim-dps13-gaussian16`, 13a), 3511413 (`isotropic4`, 13b), 3511414 (`isotropic16`, 13c). Partition `gpu`, 1 h limit each; every job runs subjects 0, 1 and 2 in turn (`scripts/recon3d_dps.py --noise-level evidence --update <gaussian|isotropic> --samples <16|4>`, at commit e14aca8; the `sbatch --wrap` command is in the ROADMAP entry's commit).
+- **Outputs:** `outputs/dps_exp13/<config>/seed<n>/dps_scores.json` (each row's panel now includes `roughness` and `image_spread`, and a truth reference row), volumes `dps_skull_das_<row>.npy`, logs `outputs/dps_exp13/slurm-neurosim-dps13-<config>-<id>.out`.
+- **Criteria:** PLAN-skull-speed.md, "Step 5, experiment 13":
+  - **13a:** diffusion's excess spread (over the truth's 0.86) falls by at least 40% from experiment 12's (1.52, 0.98, 1.05) on every subject.
+  - **13b:** diffusion's roughness falls below the MAP's (1.76, 1.51, 1.43) on 2 of 3 subjects.
+  - **13c (the verdict):** experiment 12's criteria. Recipe fixed if R² is within 0.075 of the MAP's on each subject. Diffusion improves on the MAP under D-034's rule on 2 of 3 subjects.
+- **What experiment 12 showed** (figure `outputs/figures/experiment12_diffusion_vs_map.png` on the Mac): diffusion's task-average map is nearly right, and it tracks each frame's response strength. Each single frame, though, carries its own speckle-like texture away from the response, which R² (every voxel of every frame) punishes.
+- **If 13c passes:** add a D-036 making the passing recipe the default of `recon3d_dps.py`, then build the joint skull-and-blood sampler.
+- **If 13a explains the spread but 13c still fails:** try more samples, or score the frames' posterior mean differently.
+- **If nothing passes:** the remaining fix is the shared-baseline model `x_k = baseline + a_k · pattern` (next steps).
 
 ## How to collect and record a result
 

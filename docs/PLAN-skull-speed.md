@@ -802,6 +802,33 @@ The user asked for 11b after experiment 11's failure. It tests the diagnosis abo
 
 Reported without a threshold: each step's move, anchor and estimate scores and evidence; noise-free MAP R² of the three maps (`score_operators3d.py`); 8a's 0.942 and 0.826 for comparison.
 
+**Result (Adroit job 3511198, A100, 3.4 h; score job 3511199; commit 97c761b; draw 0): works (0.801). The images add to the learned prior (+0.33), and the diagnosis holds.**
+
+| Map | PSF corr | `hidden_c` correlation | RMS error in skull [m/s] | Gain [dB] | Speckle evidence per image (fitted `b`) | Noise-free MAP R² (map r) |
+|---|---|---|---|---|---|---|
+| CT formula (`start`) | 0.407 | −0.06 | 344 | −12.9 | 3134 (0.83) | 0.529 (0.70) |
+| Prior mean (`prior_mean`) | 0.469 | 0.05 | 301 | −3.9 | 3204 (0.80) | 0.437 (0.63) |
+| **Final** | **0.801** | 0.54 | 233 | −0.1 | 3559 (0.595) | **0.778** (0.87) |
+| True skull | 1 | 1 | 0 | 0 | 3576 (0.585) | 1 |
+| 8a (oracle Gaussian prior, CT-visible start) | 0.942 | 0.83 | 141 | | 3580 (0.585) | 0.775 (0.87) |
+| Experiment 11 (voxel step) | 0.462 | 0.13 | 302 | | 3341 (0.71) | 0.474 (0.66) |
+
+Each step (the anchor is the denoiser's estimate before the proximal step):
+
+| Step | `1 − ᾱ_t` | Anchor: correlation, RMS [m/s] | Estimate: correlation, RMS | Move (model units) | Evidence, first → last evaluation |
+|---|---|---|---|---|---|
+| 0 | 1.00 | 0.05, 301 | 0.36, 259 | **0.161** | 3171 → 3502 |
+| 1 | 0.91 | 0.32, 265 | 0.46, 247 | 0.102 | 3365 → 3519 |
+| 2 | 0.66 | 0.44, 247 | 0.53, 234 | 0.070 | 3487 → 3550 |
+| 3 | 0.35 | 0.50, 238 | 0.53, 233 | 0.038 | 3532 → 3555 |
+| 4 | 0.10 | 0.53, 236 | 0.54, 233 | 0.017 | 3548 → 3560 |
+| 5 | 0 | 0.54, 233 | 0.54, 233 | 0.000 | 3560 → 3560 |
+
+- **Works** (0.801 ≥ 0.79), from the real CT's formula. **The images add** 0.33 to the learned prior's 0.469 (bar: 0.10). **The diagnosis holds:** the first move is 0.161 (bar 0.14), 11 to 20 times experiment 11's.
+- **The prior keeps what the data found.** Each step's anchor starts near the last estimate (0.32 after 0.36, 0.44 after 0.46, and so on) instead of returning to the prior's mean as in experiment 11. The overconfidence of the prior (spread about 70 m/s) did not undo the guidance.
+- **Its reconstruction matches 8a's** (noise-free MAP R² 0.778 against 0.775) although its PSF correlation (0.801) and speed (correlation 0.54, RMS 233 m/s) are well below 8a's. This is a fourth case of PSF correlation missing what the reconstruction uses (open item). Part of it may be the gain: the guided map's operator is within 0.1 dB of the true gain, where the CT formula's is 13 dB too dim.
+- **It does not reach 8a's speed estimate.** 8a had two oracles 11b lacks (the simulator's field statistics as its prior, and the CT-visible start), and 11b's evidence (3559) stays below the true skull's (3576) while 8a's passed it. More steps or evaluations, or a second draw, could close some of the gap. Its step basis still borrows 8a's correlation length.
+
 ### Step 5, experiment 12: the diffusion reconstruction with the evidence's noise level (criteria fixed before the run, 6 Dec 2026)
 
 The user asked to fix the blood diffusion recipe, step 2 of the path toward one joint sampler (skull and blood together), after experiment 11b was submitted. With a near-exact operator, diffusion by projection scored a noise-free R² of 0.12 to 0.17 where the Gaussian MAP scored 0.70 to 0.78 ("What a better skull buys in reconstruction").

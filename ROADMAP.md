@@ -282,6 +282,10 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 11b result: the guided learned speed prior works from the real CT
+- **What:** records experiment 11b in `docs/PLAN-skull-speed.md` (Adroit jobs 3511198 and 3511199; commit 97c761b). Final PSF correlation 0.801 from the real CT's formula (0.407) and the learned prior's mean (0.469): it works (band ≥ 0.79), the images add 0.33 (bar 0.10), and the diagnosis of experiment 11 holds (first move 0.161, bar 0.14). Correlation with `hidden_c` 0.54, RMS error 233 m/s. Its noise-free MAP R² is 0.778, level with 8a's 0.775. `docs/NEXT-STEPS.md` now lists experiment 13 as the running work, with 11b and 12 under results.
+- **Files:** `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 13: an update that leaves the rest to the diffusion prior, and more samples (pre-registered)
 - **What:**
   - `recon.volume_inverse.isotropic_prior`: the Gaussian prior's isotropic version, whose `gaussian_gain` is a Wiener filter (a soft range/null-space split).
