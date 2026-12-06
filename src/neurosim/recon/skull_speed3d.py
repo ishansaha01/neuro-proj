@@ -91,31 +91,39 @@ def proximal_lbfgs(
     evaluations: int,
     extra: Sequence[torch.Tensor] = (),
     record: Callable[[float, float], None] | None = None,
+    basis: tuple[Callable[[torch.Tensor], torch.Tensor], tuple[int, ...]] | None = None,
 ) -> torch.Tensor:
     """The proximal data step of plug-and-play diffusion sampling (DiffPIR: Zhu et al. 2023,
     CVPR workshops, eq. 13), by L-BFGS with a strong-Wolfe line search:
 
-        argmin_x  data_loss(x) + |x - anchor|^2 / (2 variance),
+        argmin_x  data_loss(x) + |x - anchor|^2 / (2 variance),   x = anchor + move(z),
 
-    from `x = anchor`, at most `evaluations` evaluations of `data_loss`. The tensors in `extra`
-    (e.g. noise parameters) are optimised along and updated in place. `record(data, total)` is
-    called after every evaluation. Returns `x`, detached, like `anchor`.
+    over `z` from zero, at most `evaluations` evaluations of `data_loss`. `basis = (move,
+    shape)` restricts and preconditions the step: `move` maps `z` (of `shape`) to `x - anchor`,
+    for example through `GaussianHiddenSpeed.field`, whose `z` is white under its prior.
+    Without it `z` is the step itself. The tensors in `extra` (e.g. noise parameters) are
+    optimised along and updated in place. `record(data, total)` is called after every
+    evaluation. Returns `x`, detached, like `anchor`.
     """
-    x = anchor.detach().clone().requires_grad_(True)
-    optimizer = torch.optim.LBFGS([x, *extra], max_iter=evaluations, max_eval=evaluations,
+    anchor = anchor.detach()
+    move, shape = basis if basis is not None else (lambda z: z, tuple(anchor.shape))
+    z = torch.zeros(shape, dtype=anchor.dtype, device=anchor.device, requires_grad=True)
+    optimizer = torch.optim.LBFGS([z, *extra], max_iter=evaluations, max_eval=evaluations,
                                   history_size=10, line_search_fn="strong_wolfe")
 
     def closure() -> torch.Tensor:
         optimizer.zero_grad()
-        data = data_loss(x)
-        total = data + (x - anchor).square().sum() / (2.0 * variance)
+        step = move(z)
+        data = data_loss(anchor + step)
+        total = data + step.square().sum() / (2.0 * variance)
         total.backward()
         if record is not None:
             record(float(data), float(total))
         return total
 
     optimizer.step(closure)
-    return x.detach()
+    with torch.no_grad():
+        return anchor + move(z)
 
 
 @dataclass(frozen=True)

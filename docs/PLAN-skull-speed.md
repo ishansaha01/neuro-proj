@@ -788,3 +788,16 @@ One draw is run first. A failure is then read against the prior's own held-out q
   1. **The optimiser restarts cold at every step.** `proximal_lbfgs` builds a new `torch.optim.LBFGS` each time, whose first step is scaled by `1 / |gradient|_1`. On a 64³ voxel map with an objective of about 4·10⁵, that step is tiny, and 8 evaluations leave no room to build curvature. 8a ran 30 evaluations per restart, on a whitened variable `z`.
   2. **Raw voxels are badly conditioned:** 8a's variable was white noise under its prior, which preconditions the fit. Here `x` is the raw voxel residual, and the prior only acts through the anchor.
 - **Not a verdict on the learned prior.** A fix would precondition the proximal step (step in a smooth basis, or warm-start L-BFGS across steps) and give it the budget 8a needed. That is a new experiment (11b) to pre-register.
+
+### Step 5, experiment 11b: the guided prior with 8a's preconditioned step (criteria fixed before the run, 6 Dec 2026)
+
+The user asked for 11b after experiment 11's failure. It tests the diagnosis above: that the proximal step, not the learned prior, kept the estimate at the prior's mean. One change of method and two of budget, all else as in experiment 11 (checkpoint, subject 0, draw 0, evidence, noise model):
+- **Step variable** (`--step-basis skull`): the proximal step is `x − x0_hat = std · F z / speed_scale`, over 8a's white noise `z` (`recon.skull_speed3d.proximal_lbfgs` with `basis`). The step lives in the skull, at the simulator's correlation length, and is preconditioned as in 8a. The penalty stays the proximal one, `|x − x0_hat|² / (2 (1 − ᾱ_t))`, with no Gaussian prior term: the learned prior is still the only prior, but the step's basis knows 8a's oracle statistics (`l` and `r2`).
+- **Budget:** 6 reverse steps of 30 evaluations each (8a's 30 per restart), rays refrozen every 2 steps (3 freezes, as 8a's 3 updates): 180 evaluations, about 3.5 h on an A100 (job time raised to 5.5 h).
+
+**Criteria**, the same as experiment 11:
+- **Works** at a final PSF correlation of 0.79 or more, **partial** from 0.6 to 0.79, **fails** below 0.6.
+- **The images add to the learned prior** if the final PSF correlation exceeds `prior_mean`'s by at least 0.10.
+- **The diagnosis holds** if the RMS move per step exceeds 10 times experiment 11's (0.14 in model units, 40 m/s) at the first step. If the steps move but the final map still returns to the prior's mean (anchor evidence flat between steps), the cause is the prior's overconfidence (spread 70 m/s against an error of 300), not the step.
+
+Reported without a threshold: each step's move, anchor and estimate scores and evidence; noise-free MAP R² of the three maps (`score_operators3d.py`); 8a's 0.942 and 0.826 for comparison.

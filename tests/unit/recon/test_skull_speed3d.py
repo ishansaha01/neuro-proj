@@ -81,6 +81,20 @@ def test_the_proximal_step_solves_a_quadratic_proximal_problem():
     assert 0 < len(records) <= 50 and not x.requires_grad
 
 
+def test_the_proximal_step_in_a_basis_solves_the_restricted_proximal_problem():
+    rng = np.random.default_rng(4)
+    a = torch.from_numpy(rng.normal(size=(6, 4)))
+    b = torch.from_numpy(rng.normal(size=6))
+    basis = torch.from_numpy(rng.normal(size=(4, 3)))
+    anchor = torch.from_numpy(rng.normal(size=4))
+    variance = 0.3
+    x = proximal_lbfgs(lambda x: 0.5 * (a @ x - b).square().sum(), anchor, variance, 50,
+                       basis=(lambda z: basis @ z, (3,)))
+    ab = a @ basis
+    z = torch.linalg.solve(ab.T @ ab + basis.T @ basis / variance, ab.T @ (b - a @ anchor))
+    torch.testing.assert_close(x, anchor + basis @ z, rtol=1e-4, atol=1e-6)
+
+
 def test_the_prior_filter_is_the_simulator_filter_with_its_normalisation():
     grid = Grid3D((24, 20, 28), 0.5e-3, (0.0, 0.0, 0.0))
     speed = np.random.default_rng(1).normal(2400.0, 200.0, grid.shape)

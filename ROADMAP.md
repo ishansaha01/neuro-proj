@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 11b: the guided prior with a preconditioned proximal step (pre-registered)
+- **What:** `recon.skull_speed3d.proximal_lbfgs` takes an optional `basis = (move, shape)`: the step `x − anchor = move(z)` is optimised over `z` (one function for both cases, no copy). `scripts/guide_skull_speed3d.py --step-basis skull` steps in the white noise of 8a's Gaussian hidden-speed prior, restricted to the skull; `voxels`, the default, is experiment 11's step unchanged. Pre-registers experiment 11b in `docs/PLAN-skull-speed.md`: the skull basis, 6 steps of 30 evaluations, refreeze every 2, with experiment 11's criteria and a check of the diagnosis (first move at least 10 times experiment 11's).
+- **Why:** experiment 11's proximal steps moved the map by 2 to 4 m/s, too little to test the learned prior.
+- **Files:** `src/neurosim/recon/skull_speed3d.py`, `scripts/guide_skull_speed3d.py`, `tests/unit/recon/test_skull_speed3d.py` (new test: the basis step solves the restricted quadratic proximal problem in closed form), `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No eval changes.
+
 ### 2026-12-06 — Experiment 11 result: the image guidance does not move the learned prior
 - **What:** records experiment 11's guided draw in `docs/PLAN-skull-speed.md` (Adroit jobs 3510779 and 3510780; commit a1480c3). **Fails:** final PSF correlation 0.462 (band: below 0.6), against 0.469 for the prior's mean, so the images add nothing (bar: +0.10). The proximal evidence steps move the map by only 2 to 4 m/s RMS each, and the denoiser returns to the prior's mean between steps.
 - **Diagnosis, to test:** `recon.skull_speed3d.proximal_lbfgs` restarts L-BFGS cold at every step (first step scaled by the gradient's L1 norm) with 8 evaluations, on raw voxels; 8a used 30 evaluations per restart on a whitened variable. The fix (preconditioned or warm-started proximal step) is a new pre-registered experiment, 11b, not run.

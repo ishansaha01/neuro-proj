@@ -25,6 +25,13 @@ step and every `--refreeze-every` steps after (`recon.skull_fit3d`); density, ab
 the skull's outline are the true ones, as in experiment 8a (an idealised CT for everything but
 the speed).
 
+`--step-basis` sets the variable of the proximal step (experiment 11b): `voxels`, the residual
+`x` itself; `skull`, the white noise `z` of experiment 8a's Gaussian hidden-speed prior
+(`recon.skull_speed3d.GaussianHiddenSpeed`), the step being its field over `speed_scale`. The
+skull basis restricts the step to the skull and to fields of the simulator's correlation
+length (the oracle statistics of 8a), and preconditions it as in 8a; the proximal penalty
+stays `|x - x0_hat|^2 / (2 (1 - alpha_bar_t))`, with no Gaussian prior term.
+
 The truth scores the result only. The CT formula's map (`start`), the denoiser's first
 estimate (`prior_mean`: E[x0 | x_T], the prior's mean given the CT) and the final map are
 re-traced, their operators compared with `op_skull_das` and saved as `op_<name>.npy`, and their
@@ -33,7 +40,7 @@ against `hidden_c`). Writes `result.json` and `speeds.npz`.
 
 Scale (demo): as `refine_skull_speed3d.py` per evaluation (about 55 s on an A100), plus a
 freeze (about 5 min) every `--refreeze-every` steps and a re-trace per scored map; with 12 steps
-of 8 evaluations about 2.5 h.
+of 8 evaluations about 2.5 h; with 6 steps of 30 evaluations (experiment 11b) about 3.5 h.
 """
 
 from __future__ import annotations
@@ -62,7 +69,7 @@ from neurosim.recon.evidence_torch import (
 from neurosim.recon.metrics import operator_agreement
 from neurosim.recon.seeding import SAMPLING_STREAM, torch_generator
 from neurosim.recon.skull_fit3d import skull_fit_subject
-from neurosim.recon.skull_speed3d import frozen_operator, proximal_lbfgs
+from neurosim.recon.skull_speed3d import frozen_operator, gaussian_hidden_speed, proximal_lbfgs
 from neurosim.recon.speed_prior import load_speed_prior, model_inputs, speed_tensor
 from neurosim.recon.volume_inverse import GAUSSIAN_PRIOR_COMPONENTS, gaussian_prior
 
@@ -85,6 +92,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--evaluations", type=int, default=8, help="per proximal step")
     parser.add_argument("--refreeze-every", type=int, default=3)
     parser.add_argument("--draw", type=int, default=0, help="which guided draw")
+    parser.add_argument("--step-basis", choices=("voxels", "skull"), default="voxels",
+                        help="variable of the proximal step")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args(argv)
     start = time.time()
@@ -121,6 +130,20 @@ def main(argv: list[str]) -> int:
 
     def speed_of(x: torch.Tensor) -> torch.Tensor:
         return speed_tensor(x, c_ct_t, prior_cfg)[0]
+
+    basis = None
+    if args.step_basis == "skull":
+        micro = fit.cfg.head.microstructure
+        hidden_prior = gaussian_hidden_speed(fit.visible.sound_speed, fit.skull, fit.grid.spacing,
+                                             micro.hidden_correlation, micro.porosity_r2)
+        padding = [p for n, size in zip(reversed(fit.grid.shape), reversed(prior_cfg.padded))
+                   for p in (0, size - n)]
+
+        def skull_step(z: torch.Tensor) -> torch.Tensor:
+            step = hidden_prior.field(z) / prior_cfg.speed_scale
+            return torch.nn.functional.pad(step, padding)[None, None]
+
+        basis = (skull_step, fit.grid.shape)
 
     def hidden_scores(speed: np.ndarray) -> dict[str, float]:
         """The map's hidden part (minus the CT-visible speed) against `hidden_c`, and its
@@ -162,7 +185,7 @@ def main(argv: list[str]) -> int:
             print(json.dumps(history[-1]), flush=True)
 
         x = proximal_lbfgs(data_loss, anchor, variance, args.evaluations, extra=[noise_logs],
-                           record=record)
+                           record=record, basis=basis)
         speed = speed_of(x).numpy()
         steps.append({"step": step, "timestep": t, "variance": variance,
                       "setup_seconds": setup_seconds,
