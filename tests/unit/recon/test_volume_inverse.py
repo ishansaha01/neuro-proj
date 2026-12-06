@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.stats import multivariate_normal
 
 from neurosim.recon.volume_inverse import (
     GaussianPrior,
+    change_estimate,
+    change_evidences,
+    change_image,
     evidence_variance,
     gaussian_gain,
     gaussian_map,
@@ -212,3 +216,44 @@ def test_isotropic_prior_keeps_the_total_variance_and_gives_the_wiener_gain():
     tau2, v = flat.floor, 0.05
     expected = tau2 * operator.T @ np.linalg.inv(tau2 * operator @ operator.T + v * np.eye(12))
     np.testing.assert_allclose(gaussian_gain(operator, flat, v), expected, rtol=1e-8, atol=1e-12)
+
+
+def test_change_image_is_the_difference_of_means_with_its_standard_error():
+    rng = np.random.default_rng(30)
+    labels = np.array([1, 0] * 6)
+    images = rng.normal(size=(5, 12))
+    change, noise = change_image(images, labels)
+    task, rest = images[:, labels == 1], images[:, labels == 0]
+    np.testing.assert_allclose(change, task.mean(1) - rest.mean(1))
+    np.testing.assert_allclose(noise**2, task.var(1, ddof=1) / 6 + rest.var(1, ddof=1) / 6)
+
+
+def test_change_evidences_equal_the_gaussian_density():
+    rng = np.random.default_rng(31)
+    prior = gaussian_prior(rng.gamma(2.0, 1.0, (40, 12)), 3)
+    operator = rng.normal(size=(9, 12))
+    change = rng.normal(size=9)
+    covariance = prior.components @ prior.components.T + prior.floor * np.eye(12)
+    scales = np.array([0.3, 2.0])
+    for scale, value in zip(scales, change_evidences(operator, change, prior, scales)):
+        expected = multivariate_normal(np.zeros(9), scale**2 * operator @ covariance @ operator.T
+                                       + np.eye(9)).logpdf(change)
+        assert value == pytest.approx(expected, rel=1e-10)
+
+
+def test_change_estimate_finds_the_scale_and_is_the_posterior_mean():
+    """A change drawn with scale 0.05 under per-pixel noise: the evidence's scale is within a
+    factor of two, and the estimate is the explicit posterior mean at that scale."""
+    rng = np.random.default_rng(32)
+    prior = gaussian_prior(rng.gamma(2.0, 1.0, (300, 60)), 5)
+    covariance = prior.components @ prior.components.T + prior.floor * np.eye(60)
+    operator = rng.uniform(0.0, 1.0, (200, 60))
+    true_change = 0.05 * rng.multivariate_normal(np.zeros(60), covariance)
+    noise_std = rng.uniform(0.01, 0.05, 200)
+    change = operator @ true_change + noise_std * rng.normal(size=200)
+    fit = change_estimate(operator, change, noise_std, prior)
+    assert 0.025 < fit.scale < 0.1 and not fit.at_grid_edge
+    noise = np.diag(noise_std**2)
+    explicit = fit.scale**2 * covariance @ operator.T @ np.linalg.solve(
+        fit.scale**2 * operator @ covariance @ operator.T + noise, change)
+    np.testing.assert_allclose(fit.estimate, explicit, rtol=1e-8, atol=1e-12)

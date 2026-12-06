@@ -522,6 +522,27 @@ def reconstruction_volumes(
     return volumes[0], volumes[1]
 
 
+def map_panel(
+    estimate_map: np.ndarray, true_map: np.ndarray, mask: np.ndarray, spacing: float
+) -> dict[str, float]:
+    """The columns of `reconstruction_panel` that need only a change map, not images:
+    ``map_correlation``, ``rank_correlation``, ``half_max_dice``, ``peak_error_mm``,
+    ``centroid_error_mm`` and ``roughness`` (defined there).
+
+    estimate_map, true_map: one shape; mask: bool, that shape; spacing: voxel side [m].
+    """
+    true_region = (true_map > 0.5 * true_map[mask].max()) & mask
+    response_region = (true_map > RESPONSE_REGION * true_map[mask].max()) & mask
+    return {
+        "map_correlation": map_correlation(estimate_map, true_map, mask),
+        "rank_correlation": rank_correlation(estimate_map, true_map, response_region),
+        "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
+        "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
+        "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
+        "roughness": map_roughness(estimate_map),
+    }
+
+
 def reconstruction_panel(
     images: np.ndarray,
     truth: np.ndarray,
@@ -557,19 +578,12 @@ def reconstruction_panel(
     images, truth: (n, ...) of one shape; labels, folds: (n,); mask: bool, image shape;
     spacing: voxel side [m].
     """
-    estimate_map, true_map = task_change_map(images, labels), task_change_map(truth, labels)
-    true_region = (true_map > 0.5 * true_map[mask].max()) & mask
-    response_region = (true_map > RESPONSE_REGION * true_map[mask].max()) & mask
     observed, expected = reconstruction_volumes(images, truth, labels, mask, folds)
     observed_map, expected_map = task_change_map(observed, labels), task_change_map(expected, labels)
     return {
         "r2": _r_squared(observed[:, mask].ravel(), expected[:, mask].ravel()),
-        "map_correlation": map_correlation(estimate_map, true_map, mask),
-        "rank_correlation": rank_correlation(estimate_map, true_map, response_region),
-        "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
-        "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
-        "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
-        "roughness": map_roughness(estimate_map),
+        **map_panel(task_change_map(images, labels), task_change_map(truth, labels), mask,
+                    spacing),
         "image_spread": image_spread(images, labels),
         "fsc_map_mm": 1e3 * fsc_resolution(fourier_shells(expected_map, observed_map, spacing)),
         "fsc_frames_mm": 1e3 * fsc_resolution(fourier_shells(expected, observed, spacing)),

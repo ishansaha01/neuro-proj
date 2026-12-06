@@ -18,6 +18,10 @@ CT-guided methods (`scripts/export_operators3d.py`), the true one for the oracle
   counterpart of diffusion posterior sampling (`recon.volume_dps`).
 - `evidence_variance`: the noise variance (from a grid) that maximises the marginal likelihood
   of the images under that model (type-II maximum likelihood, MacKay 1992): data only.
+- `change_image`, `change_estimate`: the task-minus-rest change from the difference of the mean
+  task and rest images, with its noise level from the images' spread (data only), and its
+  posterior mean under the prior's covariance scaled by evidence: pools every image into one
+  reconstruction, for noisy images (docs/PLAN-skull-speed.md experiment 15).
 - `operator_gain`: one overall factor of a model operator, from the data: the mean image over
   the mean image the operator predicts for the prior's mean volume. The CT-predicted operator
   of the 3D subject is 135 to 218 times too dim (its skull attenuates too much, ROADMAP
@@ -26,7 +30,7 @@ CT-guided methods (`scripts/export_operators3d.py`), the true one for the oracle
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -44,6 +48,10 @@ EVIDENCE_SIGMA_GRID = np.logspace(-2, 2, 17)
 # about 400 nats for the 4913 voxels of the 3D demo, more than the differences between
 # operators; steps of x1.029 keep it under 1 nat.
 EVIDENCE_COMPARISON_GRID = np.logspace(-2, 2, 321)
+# Scales of the change prior searched by `change_estimate`: the change's standard deviation as
+# a multiple of the blood-volume prior's, from 1e-4 to 10 in steps of x1.12 (a task response
+# is a fraction of a percent to tens of percent of the blood volume).
+CHANGE_SCALE_GRID = np.logspace(-4, 1, 101)
 
 
 @dataclass(frozen=True)
@@ -159,23 +167,95 @@ def _image_covariance(
     )
 
 
+def _image_spectrum(
+    operator: np.ndarray, images: np.ndarray, prior: GaussianPrior
+) -> tuple[np.ndarray, np.ndarray]:
+    """Eigenvalues of the signal covariance `C0 = B S B^T` (those that rounding makes negative
+    set to zero: C0 is positive semidefinite), and the mean power of the images about
+    `B mean` along its eigenvectors, averaged over the columns: (n_pix,) each."""
+    b = np.asarray(operator, dtype=np.float64)
+    eigenvalues, vectors = np.linalg.eigh(_image_covariance(b, prior, 0.0))
+    power = np.mean((vectors.T @ (images - (b @ prior.mean)[:, None])) ** 2, axis=1)
+    return np.maximum(eigenvalues, 0.0), power
+
+
 def log_evidences(
     operator: np.ndarray, images: np.ndarray, prior: GaussianPrior, variances: np.ndarray
 ) -> np.ndarray:
     """Log marginal likelihood of the images per image, `log N(y; B mean, C0 + v I)` averaged
     over the columns of `images` (n_pix, n_images), for every noise variance `v` of
-    `variances`. One eigendecomposition of `C0` serves the whole grid; eigenvalues that
-    rounding makes negative are set to zero (C0 is positive semidefinite)."""
-    b = np.asarray(operator, dtype=np.float64)
-    eigenvalues, vectors = np.linalg.eigh(_image_covariance(b, prior, 0.0))
-    eigenvalues = np.maximum(eigenvalues, 0.0)
-    power = np.mean((vectors.T @ (images - (b @ prior.mean)[:, None])) ** 2, axis=1)
-    n = b.shape[0]
+    `variances`. One eigendecomposition of `C0` serves the whole grid."""
+    eigenvalues, power = _image_spectrum(operator, images, prior)
+    n = len(eigenvalues)
     return np.array([
         -0.5 * (np.sum(power / (eigenvalues + v)) + np.sum(np.log(eigenvalues + v))
                 + n * np.log(2 * np.pi))
         for v in np.asarray(variances, dtype=np.float64)
     ])
+
+
+def change_image(images: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The mean task image minus the mean rest image, and the standard deviation of that
+    difference in each pixel from the images' own spread: `sqrt(var_task / n_task +
+    var_rest / n_rest)` (sample variances). Data only.
+
+    images: (n_pix, n_images); labels: 1 = task, 0 = rest, (n_images,).
+    Returns (n_pix,) each, in the images' units."""
+    images = np.asarray(images, dtype=np.float64)
+    task, rest = images[:, np.asarray(labels) == 1], images[:, np.asarray(labels) == 0]
+    spread = task.var(axis=1, ddof=1) / task.shape[1] + rest.var(axis=1, ddof=1) / rest.shape[1]
+    return task.mean(axis=1) - rest.mean(axis=1), np.sqrt(spread)
+
+
+def change_evidences(
+    operator: np.ndarray, change: np.ndarray, prior: GaussianPrior, scales: np.ndarray
+) -> np.ndarray:
+    """Log marginal likelihood of one whitened change image `d = B dx + e`, with
+    `dx ~ N(0, s^2 S)` (S the prior's covariance, about zero) and `e ~ N(0, I)`, for every
+    scale `s` of `scales`. One eigendecomposition of `B S B^T` serves the grid.
+
+    operator: (n_pix, n_voxels), rows divided by the change's noise standard deviation;
+    change: (n_pix,), likewise."""
+    zero = replace(prior, mean=np.zeros_like(prior.mean))
+    eigenvalues, power = _image_spectrum(operator, np.asarray(change)[:, None], zero)
+    n = len(eigenvalues)
+    return np.array([
+        -0.5 * (np.sum(power / (s**2 * eigenvalues + 1.0))
+                + np.sum(np.log(s**2 * eigenvalues + 1.0)) + n * np.log(2 * np.pi))
+        for s in np.asarray(scales, dtype=np.float64)
+    ])
+
+
+@dataclass(frozen=True)
+class ChangeFit:
+    """The pooled estimate of a task-minus-rest change (`change_estimate`)."""
+
+    estimate: np.ndarray  # posterior mean of the change, (n_voxels,), the prior's units
+    scale: float  # the prior scale of maximum evidence
+    log_evidence: float
+    at_grid_edge: bool
+
+
+def change_estimate(
+    operator: np.ndarray, change: np.ndarray, noise_std: np.ndarray, prior: GaussianPrior,
+    scales: np.ndarray = CHANGE_SCALE_GRID,
+) -> ChangeFit:
+    """Posterior mean of the change `dx` behind a change image `d = B dx + e` (`change_image`):
+    `e` has the per-pixel standard deviation `noise_std`, `dx ~ N(0, s^2 S)` with `S` the
+    covariance of `prior` (a change has no mean; its spatial covariance is taken to be that
+    of the blood volumes, an assumption) and `s` of maximum evidence on `scales`.
+
+    operator: model operator in the images' units per unit of the prior's volume
+    (n_pix, n_voxels), already calibrated; change, noise_std: (n_pix,)."""
+    noise_std = np.asarray(noise_std, dtype=np.float64)
+    b = np.asarray(operator, dtype=np.float64) / noise_std[:, None]
+    d = np.asarray(change, dtype=np.float64) / noise_std
+    evidences = change_evidences(b, d, prior, scales)
+    best = int(np.argmax(evidences))
+    scale = float(np.asarray(scales)[best])
+    zero = replace(prior, mean=np.zeros_like(prior.mean))
+    return ChangeFit(gaussian_map(b, d[:, None], zero, 1.0 / scale**2)[:, 0], scale,
+                     float(evidences[best]), best in (0, len(scales) - 1))
 
 
 def evidence_variance(
@@ -276,6 +356,7 @@ def operator_evidence(
 
 
 __all__ = [
+    "CHANGE_SCALE_GRID", "ChangeFit", "change_estimate", "change_evidences", "change_image",
     "EvidenceFit", "GaussianPrior", "Svd", "evidence_variance", "gaussian_gain", "gaussian_map",
     "gaussian_prior", "gcv_alpha", "isotropic_prior", "log_evidences", "mismatch_sigma", "nonnegative_tikhonov",
     "operator_evidence", "operator_gain", "svd", "tikhonov", "tikhonov_gain",

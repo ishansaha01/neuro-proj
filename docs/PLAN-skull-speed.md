@@ -1020,3 +1020,28 @@ The centre is the oracle, re-run at this commit. Nine GPU jobs, about 2 h each.
   - If 14b passes, the oracle is removed from 8a's recipe on subject 0. A new D entry would then make the choice by held-out evidence part of the recipe, and experiment 9's subjects would follow.
 
 Reported without a threshold: every grid point's PSF correlation, hidden-speed correlation, RMS error and held-out evidence, and whether the choice is the true pair.
+
+### Step 5, experiment 15: does the fitted skull's gain show through the run's noise, when all images are pooled? (criteria fixed before the runs, 6 Dec 2026)
+
+**Why:** with the run's noise every single image reconstructs badly with any operator (R² about 0.01). The task-minus-rest map averaged from the per-image MAPs even ranks the operators wrongly: the CT formula's map correlation is 0.50–0.61, the true operator's 0.34–0.38 (`recon_scores.json` of experiments 9 and 11b). So that reconstruction cannot show what a better skull buys under noise (NEXT-STEPS item 3).
+
+**Pooled reconstruction (D-037):** reconstruct the task response once, from all images (`recon.volume_inverse.change_image`, `change_estimate`).
+- **The change image:** the mean task image minus the mean rest image, with each voxel's noise from the images' own spread: `sqrt(var_task/n_task + var_rest/n_rest)`. Data only.
+- **Its posterior mean:** whiten by that noise; prior `N(0, s² S)`, with `S` the blood-volume prior's covariance and `s` of maximum evidence on a grid; the operator calibrated by one gain from the data, as before.
+
+**Runs:** `scripts/score_noisy_change3d.py` on subjects 0, 1 and 2, with the run's noisy `skull_das` images.
+- **Operators:** the true one, the CT formula's, and the fitted one (8a; experiment 9's on subjects 1 and 2).
+- **Rows, per operator:** the per-image MAP's task map (the old way, recomputed here) and the pooled estimate. Plus the change image itself.
+- **Scores:** the true task-minus-rest map with `recon.metrics.map_panel` (map and rank correlation, half-maximum Dice, peak and centroid error, roughness) and the FSC resolution.
+- **Cost:** CPU only, minutes per subject (one class-partition job).
+
+**Criteria:**
+- **15a, pooling helps:** with the true operator, the pooled map correlation exceeds the per-image MAP's by at least 0.10 on every subject. If 15a fails, 15b is not informative and is reported as such.
+- **15b, the verdict: the skull gain shows through the noise** if, on at least 2 of the 3 subjects:
+  - the fitted operator's pooled map correlation exceeds the CT formula's by at least 0.05;
+  - its rank correlation and Dice are not lower by more than 0.02;
+  - its centroid error is not worse by more than 1 mm.
+
+  0.05 is below the noise-free gaps between them (0.05 to 0.14).
+
+Reported without a threshold: every row's panel and FSC, the scales chosen and whether they sit at the grid's edge, and how close the pooled fitted map comes to the pooled true one.

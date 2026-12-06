@@ -289,7 +289,27 @@ R^2 and the map correlation compare voxel by voxel: they do not say at what scal
 
 The 0.5 threshold, window and constants are the published ones, fixed before any reconstruction was scored. The new columns are reported, not judged. Experiments 12 and 13 keep the D-034 columns they were pre-registered with. Whether the new columns join D-034's rule ("no column clearly worse") for later comparisons is for the user to decide.
 
+**D-037 — Pooled reconstruction of the task response from noisy images.** *Decided 6 Dec, for experiment 15 (NEXT-STEPS item 3), while the user asked to keep working.*
+With the run's noise, per-image reconstruction (D-033, D-034) gives R² about 0.01 for every operator, and its averaged task map ranks the CT formula above the true operator. For noisy images the task response is reconstructed once, from the difference of the mean task and rest images (`recon.volume_inverse.change_image`, `change_estimate`):
+- **Noise:** each voxel's from the images' spread (data only). The images' noise is signal-dependent (experiment 7), so it is not one common level.
+- **Prior:** `N(0, s² S)`, with `S` the blood-volume prior's covariance and `s` by maximum evidence (`CHANGE_SCALE_GRID`). That a change's spatial covariance has the shape of the volumes' is an assumption, to verify.
+- **Scores:** the change-map columns of the D-034 panel (`recon.metrics.map_panel`). R² needs per-image estimates, which this method does not make.
+
+The per-image reconstructions stay for the noise-free control.
+
 ## 3. Change log
+
+### 2026-12-06 — Experiment 15 pre-registered: pooled reconstruction of the task response from noisy images (D-037)
+- **What:**
+  - `recon.volume_inverse` gains `change_image`, `change_evidences`, `change_estimate` and `ChangeFit` (D-037), with `CHANGE_SCALE_GRID`. `log_evidences` and the new evidence share one `_image_spectrum`, a refactor with the same values.
+  - `recon.metrics.map_panel` holds the change-map columns of `reconstruction_panel`, which now uses it; no values change.
+  - New `scripts/score_noisy_change3d.py`.
+  - `docs/PLAN-skull-speed.md` pre-registers experiment 15:
+    - 15a, pooling helps: true-operator pooled map correlation +0.10 over the per-image MAP's on every subject;
+    - 15b, the verdict: fitted beats the CT formula by 0.05 in pooled map correlation on 2 of 3 subjects, other map columns not clearly worse.
+- **Why:** NEXT-STEPS item 3. Under noise the per-image reconstruction cannot show a better skull: it ranks the CT formula above the true operator.
+- **Files:** `src/neurosim/recon/volume_inverse.py`, `src/neurosim/recon/metrics.py`, `scripts/score_noisy_change3d.py`, `tests/unit/recon/test_volume_inverse.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+- **Tests:** three new: the change image and its standard error; the change evidence against scipy's Gaussian density; the scale recovered within a factor of two, with the estimate equal to the explicit posterior mean. 242 recon tests pass. No eval changes.
 
 ### 2026-12-06 — Two open items fixed: the best speed-prior weights, and noise fits on noise-free images
 - **What:**
