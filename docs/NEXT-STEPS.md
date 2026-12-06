@@ -20,9 +20,18 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 | 12 | Is diffusion reconstruction of blood limited by its noise level? | Partly: the average map is fixed (map r 0.48 → 0.84), R² is not (0.14 to 0.24 against the MAP's 0.78 to 0.86); the MAP stays |
 | **14** | Can the skull fit do without the simulator's prior hyperparameters (correlation length, r²)? | **Running** (9 GPU jobs, subject 0; see below) |
 | 15 | Does the fitted skull's gain show through the run's noise? | Yes, once the images are pooled (D-037): pooled map r 0.71–0.76 for the fitted skull, equal to the true skull's, against 0.46–0.73 for the CT formula; per-image MAPs could not show it |
+| 16 | Does the skull fit survive data from wave physics (k-Wave) instead of its own bent rays? | Pre-registered (D-038); stage 0 then 1,024 GPU runs, see below |
 | 13 | Does a Wiener data step or more samples fix diffusion's per-frame texture? | No: 16 samples cut the image-to-image spread 60–66% and lift R² to 0.33–0.48, but the texture stays (R² still 0.40–0.43 below the MAP); the Wiener step makes it rougher. The MAP stays |
 
 ## Running now
+
+### Experiment 16: the skull fit on full-wave data (D-038)
+
+- **What:** subject 0's true head through k-Wave, one 3D simulation per element (1,024), as the truth behind the images; 8a's fit unchanged; scored against the full-wave operator.
+- **Order:** stage 0 (the reference, 4 elements, E-FUS-038 and E-FUS-039 on a GPU) is a gate. Then 32 array tasks of 32 elements (about 36 A100-hours on the shared `gpu` partition), the assembly and full-wave subject (`scripts/adroit/fullwave_subject.slurm`), the fit (`refine_speed.slurm` with `SUBJECT` and `RUN`) and the scores.
+- **Checkout:** `/scratch/network/is1893/neuro-proj-fullwave`, a worktree at the pre-registration commit, so experiment 14's queued jobs keep theirs.
+- **Outputs:** `outputs/fullwave/stage0/compare.json`; `outputs/fullwave/seed0/{elements_*.npz,reference.npz,greens.npy,subject/,run3d.h5}`.
+- **Criteria:** PLAN-skull-speed.md, "Step 5, experiment 16" (16a closes half the gap to the ray ceiling; 16b hidden-speed correlation ≥ 0.5; 16c R² +0.05 over the CT formula).
 
 ### Experiment 14: the skull fit without the simulator's prior hyperparameters
 

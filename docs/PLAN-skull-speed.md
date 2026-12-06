@@ -1073,3 +1073,65 @@ None of the evidence's noise levels or change scales sits at its grid's edge. Th
 2. Pooling first and reconstructing once uses the difference of 60 task and 60 rest images: about 8 times less noise than one image.
 3. Half-maximum Dice stays low on subject 2 for every operator (0.05–0.09). The pooled maps are smooth (roughness 0.6–1.3 against the truth's 1.1–1.3), and their half-maximum region is wider than the truth's.
 4. The prior for the change is the blood-volume covariance scaled (D-037's assumption). A prior built for responses could sharpen it.
+
+### Step 5, experiment 16: does the skull fit survive data from wave physics? (criteria fixed before the runs, 6 Dec 2026)
+
+**Why:** every fit so far is an inverse crime. The images came from bent-ray operators, the same physics the fit models, so the fit could only work because its model is exact. A real head's echoes come from waves, which the ray model leaves out:
+- diffraction, and the first Fresnel zone smoothing the skull;
+- reverberation inside the skull;
+- multiple arrivals;
+- interfaces sharper than the ray model's 0.5 mm grid.
+
+This experiment keeps everything else ideal (CT, hyperparameters, blood prior). It asks only whether the fit still works when the data's physics is not the model's. It is the first of the gaps listed in answer to "could this work on a real person?".
+
+**The full-wave truth (D-038).** Subject 0's true head goes through k-Wave (`fus.backends.fullwave3d`, `scripts/fullwave_greens3d.py`).
+- **Grid:** sampled at 0.154 mm (a fifth of the element pitch; 3.1 points per wavelength at the band's top, 3.09 MHz), on a 181 × 181 × 200 grid.
+- **Runs:** one simulation per element (1,024) and 4 reference simulations, at CFL 0.3. The k-space reference speed is `C_REF` (E-FUS-039): with k-Wave's default, the skull's 3,444 m/s would put about 2 rad of phase error into the soft tissue at 2 MHz.
+- **Green's functions:** `G = G_ref × P_medium / P_ref` at the voxel centres. `G_ref` is the same free-space element function the ray model multiplies, so the two differ only in the skull's transfer function.
+- **Operator:** the run's DAS beamformer over these (`scripts/make_fullwave_subject3d.py`; `TabulatedGreens3D`).
+- **Images:** by the run's own recipe: same blood volumes, noise floor, effective frames and seed streams. That recipe regenerates the run's ray images to 7e-8, so the images differ from the ray run's through the operator alone.
+
+**What the full-wave truth still shares with the model:**
+- **No shear waves:** k-Wave here is a fluid model. Real skull carries shear, and mode conversion at oblique incidence is a remaining gap.
+- **The same latent head fields:** the head's porosity and `hidden_c` are generated at 1 mm and interpolated. The finer grid sharpens the interfaces but adds no pore-scale scattering.
+- **The same element model in `G_ref`.**
+- **The ray run's effective speckle frames:** set from the ray operator (an approximation, expected to matter little).
+
+**The fit:** experiment 8a unchanged (`scripts/refine_skull_speed3d.py --noise signal`, 3 ray updates × 30 evaluations, the simulator's prior hyperparameters), on the full-wave subject.
+- It starts from the CT-visible medium on the ray grid, as before.
+- Its own forward model is still bent rays.
+- The truth it is scored against is the full-wave operator `op_fw`.
+
+**Stage 0, a gate before the 1,024 runs:** the reference and elements 0, 31, 495 and 1023 (two corners, the centre, the far corner) on an Adroit GPU, and E-FUS-038 and E-FUS-039 on Adroit.
+- **Stop** and report if any recording is not finite, a tail level is above −40 dB (`KWaveConfig.max_tail_level_db`), or the time per element is more than twice the estimate (125 s on an A100).
+- **Reported, no threshold:** the agreement of the full-wave and true ray Green's functions of those elements at the voxels (amplitude-weighted RMS phase difference, magnitude ratio). That mismatch is what the experiment measures, not a defect.
+
+**Scores:** PSF correlation with `op_fw` (`recon.metrics.operator_agreement`) of three operators:
+- `c_start`: the CT-visible start (`op_start`);
+- `c_fit`: the fitted medium re-traced (`op_final`);
+- `c_ray`: the true skull through bent rays (`op_skull_das_ray`), the ceiling the ray model can reach.
+
+**Criteria:**
+- **16a, the fit closes the gap:** `c_fit − c_start ≥ 0.5 (c_ray − c_start)`. On its own data 8a closed 89 % of the gap (0.468 → 0.942 of 1).
+  - If `c_ray − c_start < 0.10`, the ray model is the limit, not the fit, and 16a is reported as not informative.
+- **16b, the hidden speed is right:** the fitted `hidden_c` correlates with the true one inside the skull at ≥ 0.5 (8a on its own data: 0.83).
+- **16c, the reconstruction gains:** in the noise-free control on the full-wave images (`scripts/score_structure3d.py`), the fitted operator's MAP R² beats the CT formula's by ≥ 0.05, with no D-034 column clearly worse. On ray data the gap was 0.18 (0.775 against 0.595).
+
+All three thresholds were set from the ray-data results before any full-wave number existed. Each leaves room for degradation while still calling a clear gain a gain.
+
+**Reported without a threshold:**
+- `c_ray` itself: how well the ray model describes wave data.
+- The fit's evidence for its own result against the true ray operator's.
+- The R² of the MAP with the true ray operator (the ray ceiling in reconstruction).
+- The pooled noisy-change rows of experiment 15 (`scripts/score_noisy_change3d.py`).
+- The D-036 structure scores.
+- The stage-0 diagnostics.
+
+**Reading:**
+- **16a–16c pass:** the fit transfers to wave data; the inverse crime is not what made it work.
+- **16a fails while `c_ray` is high:** the fit breaks on unmodelled physics, for example the evidence pulled by reverberation.
+- **`c_ray` low:** the bent-ray model is not accurate enough for this skull and probe, whatever the fit does. The next step is a better forward model, such as full-wave in the loop or a learned correction.
+
+**Cost:**
+- **Element runs:** about 36 A100-hours (125 s × 1,024, from E-FUS-031's measured 2.3 ns per point-step), as 32 jobs of 32 elements. The A40s and MIG slices are slower. GPU memory about 3.5 GB per run (15.1 M padded points, float32); a 71 MB recording per run.
+- **Outputs:** 4 GB of element spectra on scratch. The assembly needs about 12 GB of RAM (CPU, minutes). The operator build, the fit (as 8a, about 3 GPU-hours) and the scoring (CPU) come after.

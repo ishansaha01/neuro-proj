@@ -297,7 +297,38 @@ With the run's noise, per-image reconstruction (D-033, D-034) gives R² about 0.
 
 The per-image reconstructions stay for the noise-free control.
 
+**D-038 — A full-wave truth for the skull fit (experiment 16).** *Decided 6 Dec, after the user asked to scope and run the test ("Let's do this.").*
+The skull fit has only been tested on data from its own bent-ray physics. Subject 0's true head is now also run through k-Wave (`fus.backends.fullwave3d`), and its full-wave operator replaces `op_skull_das` in a copy of the subject (`scripts/fullwave_greens3d.py`, `scripts/make_fullwave_subject3d.py`).
+- **Grid:** 0.154 mm, a fifth of the pitch. That gives 3.1 points per wavelength at 3.09 MHz in the coupling water, the slowest medium, against `KWaveConfig.min_points_per_wavelength` of 3.
+- **Time stepping:** CFL 0.3 of the fastest speed, float32, the default 20 µs reverberation tail and 20-point absorbing layer.
+- **k-space reference speed `C_REF`** (`KWaveConfig.kspace_reference_speed`, new). With k-Wave's default, the largest speed (3,444 m/s in this skull), the scheme is exact in bone and off by about 1 % of phase speed in the soft tissue at the top frequency, about 2 rad over the path at 2 MHz (`fullwave_plan.phase_error_bound`, which now takes the reference speed). With `C_REF` the error is in the thin skull: E-FUS-039 measures 0.08 rad at CFL 0.3 against 3.1 rad with the default. Below the largest speed the scheme is only conditionally stable; `fullwave_solver.simulate` refuses a step beyond k-Wave's own limit (`check_stability`). For subject 0's absorbing head, k-Wave's limit is CFL 0.318 (0.381 without absorption); 0.3 is inside it, but k-Wave calls these limits estimates for heterogeneous media, so stage 0 of experiment 16 checks that the runs stay finite and decay.
+- **Cost choice:** CFL 0.1 with the default reference would cost three times as much (about 110 A100-hours) and still leave 0.75 rad at the top frequency.
+- **What the truth shares with the model** is listed in the plan (no shear; the same 1 mm latent fields; the same element model in `G_ref`; the ray run's effective frames).
+
 ## 3. Change log
+
+### 2026-12-06 — Experiment 16 pre-registered: the skull fit on full-wave data (D-038)
+- **What:**
+  - New `fus.backends.fullwave3d`: k-Wave Green's functions of a 3D medium at given points. One simulation per element; the reference is shifted and mirrored in x and y; `G = G_ref × P_medium / P_ref`. Pieces are independent jobs.
+  - `fus.greens3d.TabulatedGreens3D` lets every 3D synthesis and operator use tabulated Green's functions in place of a `RayBank` (`medium_greens_3d` looks them up).
+  - `KWaveConfig.kspace_reference_speed` (new; default unchanged) is passed to k-wave-python's Python solver through a subclass in `fullwave_solver`, the one module that talks to k-Wave. A time step beyond k-Wave's stability limit is refused.
+  - `fullwave_plan.phase_error_bound` takes the reference speed.
+  - The 2D footprint and pitch checks are factored into `fullwave_plan.axis_footprints` and `whole_pitch_cells`, which the 3D plan reuses. `fullwave.tail_level_db` and `check_reference_level` are now public, for the same reason.
+  - `data.volume.medium_grid_3d` takes an optional spacing.
+  - New `scripts/fullwave_greens3d.py` (plan, reference, elements, assemble) and `scripts/make_fullwave_subject3d.py`.
+  - `docs/PLAN-skull-speed.md` pre-registers experiment 16:
+    - a stage-0 gate;
+    - 16a, the fit closes half the gap from the CT start to the ray ceiling;
+    - 16b, the hidden-speed correlation is at least 0.5;
+    - 16c, fitted MAP R² beats the CT formula's by 0.05.
+- **Why:** the user asked to scope and run the full-wave test of the skull fit: is it more than an inverse crime?
+- **Files:** `src/neurosim/fus/backends/{fullwave3d,fullwave,fullwave_plan,fullwave_solver,config}.py`, `src/neurosim/fus/{greens3d,synthesis3d,operators3d}.py`, `src/neurosim/data/volume.py`, `scripts/{fullwave_greens3d,make_fullwave_subject3d}.py`, `scripts/adroit/{fullwave,fullwave_subject}.slurm` (new) and `refine_speed.slurm` (takes `SUBJECT` and `RUN`), `docs/NEXT-STEPS.md`, `evals/fus/test_e_fus_03{8,9}_*.py`, `tests/unit/fus/backends/test_fullwave3d.py`, `tests/unit/fus/test_chain3d.py`, `evals/REGISTRY.md`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+- **Evals:** two new.
+  - **E-FUS-038:** the 3D bank of a homogeneous medium equals the analytic Green's ratio, to within 1 %.
+  - **E-FUS-039:** with the reference speed at `C_REF`, the phase through a 3,444 m/s slab at CFL 0.3 stays within λ/14; with the default it does not. It passes on the Mac: 0.08 rad against 3.1 rad.
+  - E-FUS-038 passes on the Mac (CPU): largest error 1.3e-5.
+  - Their registry rows were added with the generator's own row function, as for E-FUS-037: the other evals' result files are not on this machine.
+- **Tests:** new 3D plan, recording-order, mirror-assembly, stability-guard and phase-bound tests, and the tabulated medium giving the operator of the bank it tabulates.
 
 ### 2026-12-06 — Experiment 15 result: pooled, the fitted skull's gain shows through the run's noise
 - **What:** records experiment 15 in `docs/PLAN-skull-speed.md` (Adroit job 3511541, commit 5c8a193).

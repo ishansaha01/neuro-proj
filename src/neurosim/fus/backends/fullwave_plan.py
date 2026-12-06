@@ -138,30 +138,66 @@ def element_footprints(grid: Grid2D, transducer: Transducer) -> tuple[int, np.nd
         raise ValueError(
             f"the array face z = 0 must be a row of the medium grid; it falls at row {row:.6g}"
         )
-    pitch = transducer.pitch / grid.spacing
-    pitch_cells = round(pitch)
-    if pitch_cells < 1 or abs(pitch - pitch_cells) > _NODE_TOLERANCE:
+    pitch_cells = whole_pitch_cells(transducer.pitch, grid.spacing)
+    columns = axis_footprints(
+        (transducer.element_x() - x0) / grid.spacing, 0.5 * transducer.element_width / grid.spacing
+    )
+    if columns.min() < 0 or columns.max() >= grid.shape[1]:
+        raise ValueError("an element footprint falls outside the medium grid")
+    return array_row, columns, pitch_cells
+
+
+def whole_pitch_cells(pitch: float, spacing: float) -> int:
+    """The element pitch in grid cells, which must be a whole number so that one reference
+    simulation serves every element.
+
+    Args:
+        pitch: element pitch [m].
+        spacing: grid spacing [m].
+
+    Raises:
+        ValueError: if the pitch is not a whole number of cells.
+    """
+    cells = pitch / spacing
+    whole = round(cells)
+    if whole < 1 or abs(cells - whole) > _NODE_TOLERANCE:
         raise ValueError(
-            f"the element pitch ({transducer.pitch:.6g} m) must be a whole number of medium grid "
-            f"cells ({grid.spacing:.6g} m) so that one reference simulation serves every element; "
-            f"it is {pitch:.6g} cells"
+            f"the element pitch ({pitch:.6g} m) must be a whole number of medium grid "
+            f"cells ({spacing:.6g} m) so that one reference simulation serves every element; "
+            f"it is {cells:.6g} cells"
         )
-    centres = (transducer.element_x() - x0) / grid.spacing  # fractional columns
+    return whole
+
+
+def axis_footprints(centres: np.ndarray, half_width: float) -> np.ndarray:
+    """Grid nodes driven by each element along one axis.
+
+    Each element drives the nodes within `half_width` of its centre (at least the two nearest
+    when the centre is half-way between nodes). The reference simulation is shifted and
+    mirrored to serve every element, which needs the same symmetric footprint for all.
+
+    Args:
+        centres: element centres in fractional node indices along the axis, shape (n,), all
+            with the same fractional part.
+        half_width: half the element width [grid cells].
+
+    Returns:
+        node indices, int, shape (n, n_footprint), ascending along the last axis.
+
+    Raises:
+        ValueError: if the centres are neither on nodes nor half-way between two nodes.
+    """
     doubled = 2.0 * centres[0]
     if abs(doubled - round(doubled)) > 2.0 * _NODE_TOLERANCE:
         raise ValueError(
             "element centres must lie on medium grid nodes or half-way between two nodes "
-            f"(symmetric footprint); the first centre falls at column {centres[0]:.6g}"
+            f"(symmetric footprint); the first centre falls at node {centres[0]:.6g}"
         )
     on_node = round(doubled) % 2 == 0
-    half_width = max(0.5 * transducer.element_width / grid.spacing, 0.0 if on_node else 0.5)
+    half_width = max(half_width, 0.0 if on_node else 0.5)
     first = np.ceil(centres - half_width - _NODE_TOLERANCE).astype(int)
     last = np.floor(centres + half_width + _NODE_TOLERANCE).astype(int)
-    n_footprint = int(last[0] - first[0] + 1)
-    columns = first[:, None] + np.arange(n_footprint)[None, :]
-    if columns.min() < 0 or columns.max() >= grid.shape[1]:
-        raise ValueError("an element footprint falls outside the medium grid")
-    return array_row, columns, pitch_cells
+    return first[:, None] + np.arange(int(last[0] - first[0] + 1))[None, :]
 
 
 def roi_nodes(grid: Grid2D, roi: Grid2D) -> tuple[np.ndarray, np.ndarray, float]:
@@ -352,33 +388,41 @@ def build_plan(
     return plan
 
 
-def phase_error_bound(plan: FullWavePlan, frequency: float) -> float:
+def phase_error_bound(plan: FullWavePlan, frequency: float,
+                      reference_speed: float | None = None) -> float:
     """Upper bound on the numerical phase error of the medium simulations [rad].
 
-    The k-space scheme is exact where the sound speed equals the largest speed
-    of the simulated medium, c_max. Elsewhere its leapfrog update with the factor
-    `sinc(c_max k dt / 2)` gives the numerical wavenumber
+    The k-space scheme is exact where the sound speed equals its reference speed c_r (by
+    default the largest speed of the simulated medium, c_max). Elsewhere, at speed c0, its
+    leapfrog update with the factor `sinc(c_r k dt / 2)` gives the numerical wavenumber
 
-        k_num = 2 / (c_max dt) * arcsin( (c_max / c0) sin(w dt / 2) )
+        k_num = 2 / (c_r dt) * arcsin( (c_r / c0) sin(w dt / 2) )
 
     instead of w / c0 (derived from the update equations in
     `kwave/solvers/kspace_solver.py` and confirmed against a 1D simulation to five
-    digits; the exactness at c0 = c_max is stated in Treeby et al. 2012, J. Acoust.
-    Soc. Am. 131(6), sec. V A). The bound is the excess phase over the longest
-    element-to-ROI path if all of it were at the slowest speed of the medium. It
-    scales with cfl^2 and vanishes for a homogeneous medium; the reference
-    simulation is homogeneous and therefore exact.
+    digits; the exactness at c0 = c_r is stated in Treeby et al. 2012, J. Acoust.
+    Soc. Am. 131(6), sec. V A). The error grows monotonically with |c0 - c_r|, so the bound is
+    the larger excess phase over the longest element-to-point path if all of it were at the
+    slowest or at the fastest speed of the medium. It scales with cfl^2 and vanishes for a
+    homogeneous medium at its own reference speed; the reference simulation is such a medium
+    and therefore exact.
 
     Args:
-        plan: the simulation plan.
+        plan: the simulation plan (2D or `fullwave3d.FullWavePlan3D`).
         frequency: frequency [Hz].
+        reference_speed: the k-space reference speed [m/s]
+            (`KWaveConfig.kspace_reference_speed`); None = the medium's largest speed.
     """
     slowest, fastest = plan.medium_speed_range
+    reference = fastest if reference_speed is None else reference_speed
     half_step = math.pi * frequency * plan.dt  # w dt / 2
-    sine = min(1.0, fastest / slowest * math.sin(half_step))
-    numerical = 2.0 / (fastest * plan.dt) * math.asin(sine)
-    exact = 2.0 * math.pi * frequency / slowest
-    return (numerical - exact) * plan.longest_path
+
+    def excess(speed: float) -> float:
+        sine = min(1.0, reference / speed * math.sin(half_step))
+        numerical = 2.0 / (reference * plan.dt) * math.asin(sine)
+        return abs(numerical - 2.0 * math.pi * frequency / speed) * plan.longest_path
+
+    return max(excess(slowest), excess(fastest))
 
 
 def _padded_points(shape: tuple[int, int], pml: tuple[int, int]) -> int:

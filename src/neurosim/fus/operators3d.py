@@ -36,7 +36,7 @@ from scipy import sparse
 from neurosim.common.grid import Grid3D
 from neurosim.fus.beamform3d import Beamformer3D, make_beamformer_3d
 from neurosim.fus.config import BeamformingConfig, OperatorSupportConfig
-from neurosim.fus.greens3d import check_same_array, medium_greens_3d
+from neurosim.fus.greens3d import TabulatedGreens3D, check_same_array, medium_greens_3d
 from neurosim.fus.operators import OperatorFactors
 from neurosim.fus.pulse import pulse_spectrum
 from neurosim.fus.synthesis import firing_phasors
@@ -102,7 +102,10 @@ def _tiles(
 
 
 def _medium_factors(
-    bank: RayBank, freqs: np.ndarray, sequence: PlaneWaveSequence, sources: np.ndarray
+    bank: RayBank | TabulatedGreens3D,
+    freqs: np.ndarray,
+    sequence: PlaneWaveSequence,
+    sources: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """`unit_scatterer_factors_3d` at a chunk of (uniformly spaced) frequencies for every
     source, as complex64: transmit (nf, n_transmits, n_src) and receive
@@ -121,7 +124,7 @@ def _medium_factors(
 
 
 def psf_operator_3d(
-    bank: RayBank,
+    bank: RayBank | TabulatedGreens3D,
     model_bank: RayBank,
     freqs: np.ndarray,
     pixel_grid: Grid3D,
@@ -134,11 +137,12 @@ def psf_operator_3d(
     """Sparse point-spread operator: IQ image of a unit scatterer at every source point.
 
     Args:
-        bank: the true medium.
+        bank: the true medium (a `TabulatedGreens3D` for a full-wave one, D-038).
         model_bank: the medium the beamformer assumes.
         freqs: frequencies [Hz], shape (nf,), uniformly spaced.
         pixel_grid: image grid.
-        sources: source positions [m], shape (n_src, 3), inside the bank ROI.
+        sources: source positions [m], shape (n_src, 3), inside the bank ROI (for a
+            `TabulatedGreens3D`, at its points).
         sequence: the transmits.
         beamforming: receive aperture options.
         support: the box of kept entries around each pixel.

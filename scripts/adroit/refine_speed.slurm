@@ -16,8 +16,12 @@ source /scratch/network/is1893/neuro-proj/scripts/adroit/env.sh
 export PYTHONPATH=$SLURM_SUBMIT_DIR/src
 D=/scratch/network/is1893/neuro-proj/outputs
 SEED=${SEED:-0}
-if [ "$SEED" = 0 ]; then SUBJECT=$D/recon3d/seed0 RUN=$D/sim3d/run3d.h5
-else SUBJECT=outputs/subjects/seed$SEED/recon3d RUN=outputs/subjects/seed$SEED/run/run3d.h5; fi
+# SUBJECT and RUN, if both set, replace the seed's (the full-wave subject of D-038).
+if [ -z "${SUBJECT:-}" ]; then
+  if [ "$SEED" = 0 ]; then SUBJECT=$D/recon3d/seed0 RUN=$D/sim3d/run3d.h5
+  else SUBJECT=outputs/subjects/seed$SEED/recon3d RUN=outputs/subjects/seed$SEED/run/run3d.h5; fi
+fi
+RUN=${RUN:?RUN must be set with SUBJECT}
 command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 python -W ignore scripts/refine_skull_speed3d.py --config configs/sim3d_demo.yaml --seed "$SEED" \
   --subject "$SUBJECT" --run "$RUN" --prior-data $D/prior3d/dataset.npz \

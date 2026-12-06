@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from neurosim.fus.greens3d import medium_greens_3d
+from neurosim.fus.greens3d import TabulatedGreens3D, medium_greens_3d
 from neurosim.fus.pulse import pulse_spectrum
 from neurosim.fus.synthesis import firing_phasors
 from neurosim.fus.types import PlaneWaveSequence, RayBank, VolumeScatterers
@@ -27,7 +27,10 @@ _CHUNK_VALUES = 2_000_000
 
 
 def unit_scatterer_factors_3d(
-    bank: RayBank, freqs: np.ndarray, sequence: PlaneWaveSequence, xyz: np.ndarray
+    bank: RayBank | TabulatedGreens3D,
+    freqs: np.ndarray,
+    sequence: PlaneWaveSequence,
+    xyz: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
     """The two factors of the channel spectrum of a unit point scatterer at each point.
 

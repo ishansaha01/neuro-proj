@@ -59,6 +59,7 @@ from neurosim.fus.config import (
     OperatorSupportConfig,
     default_matrix_transducer,
 )
+from neurosim.fus.greens3d import TabulatedGreens3D
 from neurosim.fus.noise import nominal_blood_echo_power_3d, noise_variance_for_power
 from neurosim.fus.operators import pd_operator
 from neurosim.fus.operators3d import psf_operator_3d
@@ -277,11 +278,17 @@ def roi_grid(cfg: VolumeRunConfig) -> Grid3D:
     return Grid3D(shape, voxels.spacing, tuple(origin))
 
 
-def medium_grid_3d(cfg: VolumeRunConfig, transducer: MatrixTransducer) -> Grid3D:
+def medium_grid_3d(
+    cfg: VolumeRunConfig, transducer: MatrixTransducer, spacing: Optional[float] = None
+) -> Grid3D:
     """Acoustic grid: from the array face (z = 0) to `medium_margin` below the ROI,
-    symmetric in x and y, reaching `medium_margin` beyond the aperture and the ROI."""
+    symmetric in x and y, reaching `medium_margin` beyond the aperture and the ROI.
+
+    spacing: grid spacing [m]; None = `cfg.medium_spacing` (the ray model's grid). The
+        full-wave truth (D-038) samples the head on a finer grid.
+    """
     roi = roi_grid(cfg)
-    spacing = cfg.medium_spacing
+    spacing = cfg.medium_spacing if spacing is None else spacing
     roi_x, roi_y, roi_z = roi.axes()
     half_aperture = 0.5 * max(transducer.n_x, transducer.n_y) * transducer.pitch
     half_width = max(half_aperture, abs(roi_x[0]), abs(roi_x[-1]), abs(roi_y[0]), abs(roi_y[-1]))
@@ -333,7 +340,7 @@ def _check_array_outside_head(medium: VolumeMedium, transducer: MatrixTransducer
 
 
 def dense_pd_operator(
-    bank: RayBank,
+    bank: RayBank | TabulatedGreens3D,
     model_bank: RayBank,
     freqs: np.ndarray,
     voxels: Grid3D,

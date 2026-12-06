@@ -108,7 +108,7 @@ def _recording_positions(
     return np.searchsorted(recorded, np.ravel_multi_index((rows, columns), sensor_mask.shape))
 
 
-def _tail_level_db(recording: np.ndarray) -> float:
+def tail_level_db(recording: np.ndarray) -> float:
     """Largest pressure in the final part of any time series, relative to that series' peak [dB]."""
     n_tail = max(1, int(_TAIL_FRACTION * recording.shape[1]))
     peak = np.abs(recording).max(axis=1)
@@ -156,7 +156,7 @@ def _element_spectra(problem: _Problem, element: int) -> tuple[np.ndarray, np.nd
     spectra = spectra_at(recording, plan.dt, problem.freqs)
     at_roi = _recording_positions(sensor_mask, plan.roi_rows[:, None], plan.roi_columns[None, :])
     at_elements = _recording_positions(sensor_mask, plan.array_row, plan.element_columns)
-    return spectra[:, at_roi], spectra[:, at_elements].mean(axis=-1), _tail_level_db(recording)
+    return spectra[:, at_roi], spectra[:, at_elements].mean(axis=-1), tail_level_db(recording)
 
 
 @contextlib.contextmanager
@@ -272,12 +272,12 @@ def _reference_spectra(problem: _Problem) -> tuple[np.ndarray, np.ndarray]:
     return roi_spectra, array_spectra
 
 
-def _check_reference_level(reference: np.ndarray, freqs: np.ndarray, cfg: KWaveConfig) -> None:
+def check_reference_level(reference: np.ndarray, freqs: np.ndarray, cfg: KWaveConfig) -> None:
     """Refuse to divide by a reference spectrum that is too weak anywhere.
 
     Args:
-        reference: reference pressure spectra, shape (nf, nz_roi, n_roi_shifts); every
-            entry is the denominator of at least one bank value.
+        reference: reference pressure spectra, shape (nf, ...); every entry is the
+            denominator of at least one bank value.
         freqs: frequencies [Hz], shape (nf,).
         cfg: backend settings (`min_reference_level_db`).
     """
@@ -369,25 +369,25 @@ def fullwave_bank(
     )
     layout = plan.reference
     reference_roi, reference_array = _reference_spectra(problem)
-    _check_reference_level(reference_roi, freqs, cfg)
+    check_reference_level(reference_roi, freqs, cfg)
     source_factor, factor_max_deviation, factor_median_deviation = _source_factor(
         problem, reference_roi
     )
 
     bank = np.empty((freqs.size, n_elements, *roi.shape), dtype=np.complex64)
     received = np.empty((freqs.size, n_elements, n_elements), dtype=np.complex128)
-    tail_level_db = -np.inf
+    worst_tail_db = -np.inf
     for element, (at_roi, at_elements, tail) in enumerate(_all_element_spectra(problem)):
         shifts = reference_shifts(plan.roi_columns, plan.element_columns[element])
         bank[:, element] = at_roi / reference_roi[:, :, np.searchsorted(layout.roi_shifts, shifts)]
         received[:, element] = at_elements
-        tail_level_db = max(tail_level_db, tail)
-    if tail_level_db > cfg.max_tail_level_db:
+        worst_tail_db = max(worst_tail_db, tail)
+    if worst_tail_db > cfg.max_tail_level_db:
         logger.warning(
             "the last %.0f %% of a recording still reaches %.1f dB relative to its peak "
             "(limit %.1f dB); increase kwave.reverberation_tail",
             100.0 * _TAIL_FRACTION,
-            tail_level_db,
+            worst_tail_db,
             cfg.max_tail_level_db,
         )
 
@@ -428,6 +428,6 @@ def fullwave_bank(
             "element_width_on_grid_m": n_footprint * plan.spacing,
             "source_factor_max_relative_deviation": factor_max_deviation,
             "source_factor_median_relative_deviation": factor_median_deviation,
-            "tail_level_db": tail_level_db,
+            "tail_level_db": worst_tail_db,
         },
     )

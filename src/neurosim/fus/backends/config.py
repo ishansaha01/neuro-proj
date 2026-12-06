@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Optional
 
 from neurosim.common.config import field
 
@@ -248,6 +248,18 @@ class KWaveConfig:
         "on the map and the loss follows the power law to about 1 %, at the price of a "
         "non-causal medium. True is refused when alpha_power is within 0.05 of 1, where the "
         "term is singular.",
+    )
+    kspace_reference_speed: Optional[float] = field(
+        None,
+        doc="Sound speed of the k-space correction [m/s]; None = k-Wave's default, the "
+        "largest speed of the grid. The scheme is exact at this speed and its phase error "
+        "grows with the ratio of it to the local speed, so in a head whose skull reaches "
+        "3400 m/s the default makes the soft tissue the worst-modelled part (at CFL 0.3 and "
+        "3 points per wavelength, about 1 % of phase speed at the top frequency; "
+        "`fullwave_plan.phase_error_bound`). Set to the soft-tissue speed it moves the error "
+        "to the thin skull. Below the largest speed the scheme is stable only for small "
+        "enough time steps; `fullwave_solver.simulate` refuses a step beyond k-Wave's own "
+        "limit (`kwave.utils.checks.check_stability`). E-FUS-039 checks it.",
     )
     n_workers: int = field(
         1,
