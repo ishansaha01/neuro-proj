@@ -95,6 +95,18 @@ def remove_skull(pm: Medium) -> Medium:
     return replace(pm, **maps)
 
 
+def remove_hidden_sound_speed(pm: Medium) -> Medium:
+    """Subtract `hidden_c`, the sound-speed part X-rays cannot see, from the sound speed.
+
+    What remains in the skull is the porosity-driven speed
+    (`head.materials.skull_sound_speed_from_porosity`), the most any CT-only speed map can
+    recover (docs/PLAN-skull-speed.md, step 1). Density and absorption depend on porosity
+    only, so they are unchanged; `hidden_c` is 0 outside the skull, so is everything else.
+    """
+    _skull_pixels(pm)
+    return replace(pm, sound_speed=(pm.sound_speed - pm.hidden_c).astype(np.float32))
+
+
 def apply_skull_effects(pm: Medium, effects: SkullEffects) -> Medium:
     """Switch skull effects off as requested by `effects`.
 

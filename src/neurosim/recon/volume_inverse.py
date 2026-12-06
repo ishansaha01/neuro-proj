@@ -30,6 +30,21 @@ from dataclasses import dataclass
 
 import numpy as np
 
+# Settings of the 3D linear inverses, shared by every script that runs them
+# (scripts/recon3d_control.py first; chosen there before looking at results).
+# Tikhonov strengths searched by GCV, as fractions of the largest squared singular value.
+GCV_ALPHAS = np.logspace(-12, 0, 49)
+# Principal components of the Gaussian prior: well under the 4800 training volumes.
+GAUSSIAN_PRIOR_COMPONENTS = 100
+# Noise levels searched by the evidence, as multiples of the GCV-Tikhonov misfit.
+EVIDENCE_SIGMA_GRID = np.logspace(-2, 2, 17)
+# The same range, fine enough to compare evidences between operators. Near its maximum
+# the log evidence per image falls by about n (d ln sigma)^2 when sigma is off by
+# d ln sigma, n the number of pixels: on the coarse grid (steps of x1.78) that is up to
+# about 400 nats for the 4913 voxels of the 3D demo, more than the differences between
+# operators; steps of x1.029 keep it under 1 nat.
+EVIDENCE_COMPARISON_GRID = np.logspace(-2, 2, 321)
+
 
 @dataclass(frozen=True)
 class Svd:
@@ -38,6 +53,13 @@ class Svd:
     u: np.ndarray
     s: np.ndarray
     vt: np.ndarray
+
+
+def mismatch_sigma(operator: np.ndarray, images: np.ndarray, estimate: np.ndarray) -> float:
+    """Per-pixel rms of `images - operator @ estimate`: the noise level a linear fit with
+    the model operator leaves unexplained (all columns pooled)."""
+    residual = images - operator @ estimate
+    return float(np.sqrt(np.mean(residual**2)))
 
 
 def svd(operator: np.ndarray) -> Svd:
@@ -186,8 +208,64 @@ def gaussian_map(
     return prior.mean[:, None] + gain @ (images - (np.asarray(operator) @ prior.mean)[:, None])
 
 
+@dataclass(frozen=True)
+class EvidenceFit:
+    """How well a model operator explains a set of images (`operator_evidence`).
+
+    log_evidence: log marginal likelihood per image at the best noise level; sigma: that
+    noise level [images' units]; at_grid_edge: True if it is the first or last of the grid
+    (the maximum may lie outside it); gain: the factor the operator was scaled by;
+    estimate: the Gaussian-prior posterior mean at that noise level, (n_voxels, n_images).
+    """
+
+    log_evidence: float
+    sigma: float
+    at_grid_edge: bool
+    gain: float
+    estimate: np.ndarray
+
+
+def operator_evidence(
+    operator: np.ndarray,
+    images: np.ndarray,
+    prior: GaussianPrior,
+    cell_volume: float,
+    alphas: np.ndarray,
+    sigma_grid: np.ndarray,
+) -> EvidenceFit:
+    """Score a model operator by the marginal likelihood of the images under it.
+
+    The operator is first scaled by `operator_gain` (one overall factor, from the data).
+    The noise level is searched on `sigma_grid` times the misfit of the GCV-Tikhonov fit
+    with that operator (`gcv_alpha` over `alphas`, `mismatch_sigma`), the rule of
+    `scripts/recon3d_control.py`; the evidence is maximised over it (type-II maximum
+    likelihood). Data only: the truth is never used.
+
+    operator: model operator in the images' units per unit source, (n_pix, n_voxels);
+        `cell_volume` [m^3] converts the prior's blood volume to its sources.
+    images: (n_pix, n_images).
+    """
+    b = np.asarray(operator, dtype=np.float64)
+    gain = operator_gain(b * cell_volume, images, prior.mean)
+    b = b * gain
+    decomposition = svd(b)
+    alpha = gcv_alpha(decomposition, images, alphas)
+    reference = mismatch_sigma(b, images, tikhonov(decomposition, images, alpha))
+    variances = (reference * np.asarray(sigma_grid, dtype=np.float64)) ** 2
+    cell_b = b * cell_volume
+    evidences = log_evidences(cell_b, images, prior, variances)
+    best = int(np.argmax(evidences))
+    return EvidenceFit(
+        log_evidence=float(evidences[best]),
+        sigma=float(np.sqrt(variances[best])),
+        at_grid_edge=best in (0, len(variances) - 1),
+        gain=float(gain),
+        estimate=gaussian_map(cell_b, images, prior, float(variances[best])),
+    )
+
+
 __all__ = [
-    "GaussianPrior", "Svd", "evidence_variance", "gaussian_gain", "gaussian_map",
-    "gaussian_prior", "gcv_alpha", "log_evidences", "nonnegative_tikhonov", "operator_gain", "svd",
-    "tikhonov", "tikhonov_gain",
+    "EvidenceFit", "GaussianPrior", "Svd", "evidence_variance", "gaussian_gain", "gaussian_map",
+    "gaussian_prior", "gcv_alpha", "log_evidences", "mismatch_sigma", "nonnegative_tikhonov",
+    "operator_evidence", "operator_gain", "svd", "tikhonov", "tikhonov_gain",
 ]

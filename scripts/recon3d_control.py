@@ -14,9 +14,10 @@ methods. Regularisation strengths are chosen by generalised cross-validation, fr
 operator alone; the sweep is scored against the truth and is labelled as such.
 
 With ``--prior-data`` (the training volumes of `scripts/make_prior3d_dataset.py`, other heads)
-it adds the Gaussian-prior MAP (`recon.volume_inverse.gaussian_map`), `N_COMPONENTS`
-principal components of those volumes, with two data-only choices of the mismatch level: the
-misfit of the Tikhonov solution with the same operator (`recon.volume_dps.mismatch_sigma`, the
+it adds the Gaussian-prior MAP (`recon.volume_inverse.gaussian_map`), on the
+`GAUSSIAN_PRIOR_COMPONENTS` principal components of those volumes, with two data-only choices
+of the mismatch level: the misfit of the Tikhonov solution with the same operator
+(`recon.volume_inverse.mismatch_sigma`, the
 rule D-033 set before any result) and the marginal likelihood of the images
 (`evidence_variance`, on a grid around it; a rule chosen after the first results). And an
 ablation without the CT: the same MAP for the uncorrected series with the no-skull operator,
@@ -34,8 +35,11 @@ import sys
 import numpy as np
 
 from neurosim.recon.control3d import load_subject
-from neurosim.recon.volume_dps import mismatch_sigma
 from neurosim.recon.volume_inverse import (
+    mismatch_sigma,
+    EVIDENCE_SIGMA_GRID,
+    GAUSSIAN_PRIOR_COMPONENTS,
+    GCV_ALPHAS,
     Svd,
     evidence_variance,
     gaussian_map,
@@ -47,9 +51,6 @@ from neurosim.recon.volume_inverse import (
     tikhonov,
 )
 
-ALPHAS = np.logspace(-12, 0, 49)
-N_COMPONENTS = 100  # chosen before looking: well under the 4800 training volumes
-SIGMA_GRID = np.logspace(-2, 2, 17)  # multiples of the Tikhonov misfit, for the evidence
 SWEEP = (1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1)
 COLUMNS = (
     ("r2", "R2", "+8.3f"),
@@ -79,7 +80,7 @@ def main(argv: list[str]) -> int:
     subject = load_subject(args.dir)
     prior = None
     if args.prior_data:
-        prior = gaussian_prior(np.load(args.prior_data)["train"], N_COMPONENTS)
+        prior = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
 
     def map_rows(
         rows: dict, label: str, operator: np.ndarray, decomposition: Svd, y: np.ndarray
@@ -87,13 +88,13 @@ def main(argv: list[str]) -> int:
         """The Gaussian-prior MAP rows of one model operator (nothing without a prior)."""
         if prior is None:
             return
-        alpha = gcv_alpha(decomposition, y, ALPHAS)
+        alpha = gcv_alpha(decomposition, y, GCV_ALPHAS)
         reference = mismatch_sigma(operator, y, tikhonov(decomposition, y, alpha))
         b = operator * subject.cell_volume
         rows[f"{label}: Gaussian-prior MAP, residual sigma {reference:.1e} (D-033 rule)"] = (
             subject.panel(gaussian_map(b, y, prior, reference**2))
         )
-        variance = evidence_variance(b, y, prior, (reference * SIGMA_GRID) ** 2)
+        variance = evidence_variance(b, y, prior, (reference * EVIDENCE_SIGMA_GRID) ** 2)
         rows[f"{label}: same, evidence sigma {np.sqrt(variance):.1e} (rule chosen later)"] = (
             subject.panel(gaussian_map(b, y, prior, variance))
         )
@@ -103,7 +104,7 @@ def main(argv: list[str]) -> int:
         truth_op, y = subject.problem(series, f"op_{series}")
         rows = {"as beamformed, blood-to-noise": subject.panel(y)}
         true_svd = svd(truth_op)
-        alpha = gcv_alpha(true_svd, y, ALPHAS)
+        alpha = gcv_alpha(true_svd, y, GCV_ALPHAS)
         rows[f"oracle: Tikhonov, true operator (GCV alpha {alpha:.0e})"] = subject.panel(
             tikhonov(true_svd, y, alpha)
         )
@@ -111,7 +112,7 @@ def main(argv: list[str]) -> int:
         if (subject.directory / f"pred_{series}.npy").exists():
             b, _ = subject.problem(series, f"pred_{series}")
             b_svd = svd(b)
-            alpha = gcv_alpha(b_svd, y, ALPHAS)
+            alpha = gcv_alpha(b_svd, y, GCV_ALPHAS)
             rows[f"CT-guided: Tikhonov, CT-predicted operator (GCV alpha {alpha:.0e})"] = (
                 subject.panel(tikhonov(b_svd, y, alpha))
             )

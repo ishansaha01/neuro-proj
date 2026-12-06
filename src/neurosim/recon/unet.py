@@ -47,6 +47,12 @@ class UNetConfig:
     dims: int = field(
         2, ge=2, le=3, doc="Spatial dimensions: 2 for CBV images, 3 for CBV volumes."
     )
+    in_channels: int = field(
+        1,
+        ge=1,
+        doc="Input channels: the noisy image, then any conditioning channels concatenated "
+        "to it (`recon.speed_prior`); the output always has one channel.",
+    )
 
     def __post_init__(self) -> None:
         if not self.channel_multipliers:
@@ -151,8 +157,9 @@ class UNet(nn.Module):
     """Denoiser network: ``(x_t, t) -> prediction`` with the shape of ``x_t``.
 
     forward(x, t):
-        x: noisy images in model space, float32, shape (batch, 1, n, n) (or (batch, 1, n, n,
-            n) with `dims` 3), with n divisible by `UNetConfig.downsampling`.
+        x: noisy images in model space, float32, shape (batch, in_channels, n, n) (or
+            (batch, in_channels, n, n, n) with `dims` 3), with n divisible by
+            `UNetConfig.downsampling`; channel 0 is the noisy image, the rest conditioning.
         t: timestep indices, integer, shape (batch,).
         Returns float32, shape (batch, 1, n, n). What the output means (here the
         v-prediction) is set by the training loss in `recon.diffusion`.
@@ -171,7 +178,7 @@ class UNet(nn.Module):
         self.time_mlp = nn.Sequential(
             nn.Linear(base, time_width), nn.SiLU(), nn.Linear(time_width, time_width)
         )
-        self.conv_in = conv(1, base, 3, padding=1)
+        self.conv_in = conv(cfg.in_channels, base, 3, padding=1)
 
         self.down_blocks = nn.ModuleList()
         self.downsamples = nn.ModuleList()
@@ -205,10 +212,15 @@ class UNet(nn.Module):
 
     def forward(self, x: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
         cfg = self.config
-        if x.ndim != cfg.dims + 2 or any(n % cfg.downsampling for n in x.shape[2:]):
+        if (
+            x.ndim != cfg.dims + 2
+            or x.shape[1] != cfg.in_channels
+            or any(n % cfg.downsampling for n in x.shape[2:])
+        ):
             raise ValueError(
                 f"input of shape {tuple(x.shape)}: a side is not divisible by "
-                f"{cfg.downsampling}, or the shape is not (batch, 1) plus {cfg.dims} sides"
+                f"{cfg.downsampling}, or the shape is not (batch, {cfg.in_channels}) plus "
+                f"{cfg.dims} sides"
             )
         time_embedding = self.time_mlp(timestep_embedding(t, cfg.base_channels))
         n_levels = len(cfg.channel_multipliers)

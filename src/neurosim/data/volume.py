@@ -250,6 +250,13 @@ class VolumeTrials:
     power_doppler: dict[str, np.ndarray]
 
 
+def subject_medium_3d(head: HeadVolume, frame: ProbeFrame, grid: Grid3D,
+                      cfg: VolumeRunConfig) -> VolumeMedium:
+    """The medium of a subject on `grid`: the head sampled in the probe frame, with the
+    skull effects of `cfg` (the true medium the analysis scripts compare against)."""
+    return apply_skull_effects(sample_frame(head, frame, grid, head.materials), cfg.effects)
+
+
 def sequence_3d(cfg: VolumeRunConfig) -> PlaneWaveSequence:
     """Every pair of the tilts along x and y."""
     tilts = cfg.tilts_deg
@@ -528,4 +535,5 @@ __all__ = [
     "roi_grid",
     "sequence_3d",
     "simulate_volume_trials",
+    "subject_medium_3d",
 ]
