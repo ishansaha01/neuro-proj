@@ -770,3 +770,21 @@ Reported without a threshold:
 Noise-free MAP R² comes from `score_operators3d.py` on `op_start`, `op_prior_mean` and `op_final`.
 
 One draw is run first. A failure is then read against the prior's own held-out quality before anything is changed.
+
+**Result (Adroit job 3510779, A100, 2.1 h; score job 3510780; commit a1480c3; draw 0): fails. The guided estimate stays at the prior's own mean, so the images add nothing.**
+
+| Map | PSF corr | `hidden_c` correlation | RMS error in skull [m/s] | Speckle evidence per image (fitted `b`) | Noise-free MAP R² (map r) |
+|---|---|---|---|---|---|
+| CT formula (`start`) | 0.407 | −0.06 | 344 | 3134 (0.83) | 0.529 (0.70) |
+| Prior mean (`prior_mean`) | 0.469 | 0.05 | 301 | 3204 (0.80) | 0.437 (0.63) |
+| **Final** | **0.462** | 0.13 | 302 | 3341 (0.71) | 0.474 (0.66) |
+| True skull | 1 | 1 | 0 | 3576 (0.585) | 1 |
+| 8a (oracle Gaussian prior, CT-visible start) | 0.942 | 0.83 | 141 | 3580 (0.585) | 0.775 |
+
+- **Fails** (0.462 < 0.6). **The images add nothing** to the learned prior: 0.462 against `prior_mean`'s 0.469, short of the +0.10 bar.
+- **Read against the prior's quality, as registered:** the prior itself does what its held-out scores said (skull RMS 344 to 301 m/s, the CT formula's bias removed). The failure is in the guidance: the estimate never leaves the prior's mean.
+- **Each proximal step barely moves:** the RMS move per step is 0.008 to 0.014 in model units, 2 to 4 m/s (`speed_scale` 300), against 8a's hidden field of about 200 m/s RMS. Within a step the evidence does rise (for example 3171 to 3310 at step 0), but the next denoiser estimate returns to the prior's mean (the anchors' evidence stays at 3170 to 3240 through step 10). Over 96 evaluations in all, the final map's evidence (3341) stays far below 8a's or the true skull's (3576).
+- **Two likely causes, not yet tested:**
+  1. **The optimiser restarts cold at every step.** `proximal_lbfgs` builds a new `torch.optim.LBFGS` each time, whose first step is scaled by `1 / |gradient|_1`. On a 64³ voxel map with an objective of about 4·10⁵, that step is tiny, and 8 evaluations leave no room to build curvature. 8a ran 30 evaluations per restart, on a whitened variable `z`.
+  2. **Raw voxels are badly conditioned:** 8a's variable was white noise under its prior, which preconditions the fit. Here `x` is the raw voxel residual, and the prior only acts through the anchor.
+- **Not a verdict on the learned prior.** A fix would precondition the proximal step (step in a smooth basis, or warm-start L-BFGS across steps) and give it the budget 8a needed. That is a new experiment (11b) to pre-register.

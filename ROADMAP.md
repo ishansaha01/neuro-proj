@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 11 result: the image guidance does not move the learned prior
+- **What:** records experiment 11's guided draw in `docs/PLAN-skull-speed.md` (Adroit jobs 3510779 and 3510780; commit a1480c3). **Fails:** final PSF correlation 0.462 (band: below 0.6), against 0.469 for the prior's mean, so the images add nothing (bar: +0.10). The proximal evidence steps move the map by only 2 to 4 m/s RMS each, and the denoiser returns to the prior's mean between steps.
+- **Diagnosis, to test:** `recon.skull_speed3d.proximal_lbfgs` restarts L-BFGS cold at every step (first step scaled by the gradient's L1 norm) with 8 evaluations, on raw voxels; 8a used 30 evaluations per restart on a whitened variable. The fix (preconditioned or warm-started proximal step) is a new pre-registered experiment, 11b, not run.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 11: the trained speed prior's unguided scores
 - **What:** records the first training of the conditional speed prior (Adroit job 3510683, 20 000 steps, 81 min on an A100; dataset array 3510682, 39 heads) in `docs/PLAN-skull-speed.md`. Unguided, it removes most of the CT formula's mean error in the skull and lowers the RMS error by 10 to 30% on subject 0 and the 4 held-out heads (344 to 310 m/s on subject 0). Its spread is far too small (95% coverage 0.33 to 0.42), and its held-out loss at the lowest noise level rose after step 11 000 while training kept the last weights.
 - **Opened:** keep the best held-out checkpoint in `scripts/train_speed_prior.py` (not changed now: experiment 11's guided run uses the registered weights).
