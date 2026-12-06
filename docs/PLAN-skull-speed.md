@@ -496,7 +496,7 @@ The Fisher count of experiment 6 used one noise variance and is to be recomputed
 Reading: the one-variance noise model was the main reason experiment 4 failed, and the misfit it caused was worth about 0.34 of operator match. What remains is small. A final 0.06 from the true operator scores about 4 per image better than the truth on held-out data, so a small misspecification is left (the 100-component blood prior, or the Gaussian shape of the speckle: experiment 7 measured a skewness of 0.54). It does not move the estimate far.
 
 Next:
-- Reconstructions with 8a's and 8b's operators (Adroit jobs 3509887, Gaussian MAP, and 3509888, diffusion): on experiment 2's path curve, PSF 0.94 lies between σ = 1 mm (0.958, MAP R² 0.70) and a = 0.75 (0.879, 0.63).
+- Reconstructions with 8a's and 8b's operators (Adroit jobs 3509887, Gaussian MAP, and 3509888, diffusion): on experiment 2's path curve, PSF 0.94 lies between σ = 1 mm (0.958, MAP R² 0.70) and a = 0.75 (0.879, 0.63). Done: noise-free MAP R² 0.775 (table at the end of "What a better skull buys in reconstruction").
 - Run B3 (below), to check run B's reading.
 - The Fisher count with the speckle-noise model, as fixed above, is now due.
 
@@ -538,3 +538,17 @@ Reading:
 - **PSF correlation is not the whole story.** The CT formula's operator has the lowest PSF correlation (0.404) and the best MAP R² below PSF 0.88 (0.595). Something it gets right (the gain pattern over the voxels, perhaps) matters to the MAP and not to the PSF score. To examine.
 - **With noise, single-image MAP reconstructions do not depend on the operator:** R² about 0.01 and map r about 0.38 for every operator, the true one included. The noise, not the skull, limits them; pooled scores and the signal-dependent noise model are needed before a better skull can show there.
 - **The diffusion recipe, not the operator, limits the diffusion rows:** with a near-exact operator (σ = 1 mm) it gets 0.119 against the MAP's 0.70, and it is not monotone in the PSF correlation. The CT-guided recipe (calibrated operator, Gaussian update at the D-033 mismatch level) is what to change; the oracle row uses the Tikhonov update.
+
+**With experiment 8's estimates** (Adroit jobs 3509887, MAP, and 3509888, diffusion; commit c75d798; same recipes as above):
+
+| Operator | PSF corr | Noise-free MAP R² | MAP map r | Noisy MAP R² | Diffusion R² | Diffusion map r |
+|---|---|---|---|---|---|---|
+| Experiment 4's final | 0.602 | 0.469 | 0.66 | 0.006 | 0.129 | 0.45 |
+| **8a final** | 0.942 | **0.775** | 0.87 | 0.007 | **0.166** | 0.48 |
+| **8b final** | 0.942 | **0.773** | 0.87 | 0.007 | **0.175** | 0.50 |
+| σ = 1 mm (reference) | 0.958 | 0.701 | 0.82 | 0.008 | 0.119 | 0.41 |
+| True | 1 | 1.000 | 1.00 | 0.008 | 0.994 (oracle) | 1.00 |
+
+- **The noise-free MAP gains 0.31 R²** over experiment 4's estimate (0.469 to 0.775), and beats the σ = 1 mm reference (0.701), although its PSF correlation is a little lower. PSF correlation again misses part of what the reconstruction uses, as with the CT formula.
+- **Single noisy images still do not depend on the operator** (R² about 0.007 for every row). Pooled or averaged noisy reconstructions are needed before the better skull can show with noise.
+- **Diffusion improves a little** (0.129 to 0.17) and stays limited by its recipe.

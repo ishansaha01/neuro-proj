@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — Reconstruct with experiment 8's skull estimates
+- **What:** experiment 8's final operators through the Gaussian-prior MAP (Adroit job 3509887) and diffusion by projection (3509888). Noise-free MAP R² rises from 0.469 with experiment 4's estimate to 0.775 (8a) and 0.773 (8b), above the σ = 1 mm reference (0.701). Diffusion goes from 0.129 to 0.166 and 0.175, still limited by its recipe. Single noisy images score the same with every operator (R² about 0.007). Table in `docs/PLAN-skull-speed.md`.
+- **Why:** to measure what the better estimate is worth in reconstruction.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — D-035 experiment 8: the speckle-noise refinement works (0.942); pre-register run B3
 - **What:** the skull-speed refinement with the signal-dependent noise evidence (Adroit jobs 3509341 and 3509342) reaches an operator PSF correlation of 0.942 (experiment 4, one noise variance: 0.602). That passes the 0.79 mark. The fitted `hidden_c` correlates 0.83 with the truth, with an RMS error of 141 m/s against the field's 260. The operator match rises at every ray update, and the fitted speckle level ends at the true skull's value. Both evidence checks miss narrowly: the final scores 4 per image above the true skull, on fitted and held-out images alike, so a small misspecification remains but no overfitting. Adds the pre-registration of run B3 (run B with the speckle-noise evidence), which checks whether run B's stall at 0.69 came from its noise model. Results and reading in `docs/PLAN-skull-speed.md`.
 - **Why:** experiment 7 showed the one-variance evidence ranked skulls wrongly. This tests whether fixing it fixes the estimate.
