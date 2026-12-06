@@ -44,6 +44,24 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 5. Commit (one logical change, short message) and push.
 6. Copy the small outputs (JSON, logs, `speeds.npz`) to `outputs/` on the Mac with `scp`. Leave the operators (93 MB each) on Adroit unless needed.
 
+## Data (Google Drive, not GitHub)
+
+Generated data (`outputs/`, ignored by git) is copied to a private Google Drive folder with rclone. `scripts/push_outputs.sh` does the copy. It only adds or updates files, never deletes, then checks every file's checksum and writes a `MANIFEST.txt` (host, time, commit, sizes).
+
+| On Drive (`neurosim-drive:neurosim-data/`) | Copied from |
+|---|---|
+| `mac/` | the Mac's `~/neuro-proj/outputs` |
+| `adroit-main/` | Adroit `/scratch/network/is1893/neuro-proj/outputs` (subject 0, the blood prior) |
+| `adroit-speedprior/` | Adroit `/scratch/network/is1893/neuro-proj-speedprior/outputs` (this branch's results) |
+
+- **Setup, once per account:**
+  1. Install rclone on the Mac.
+  2. Run `rclone config create neurosim-drive drive scope=drive.file`. It opens a Google sign-in. `drive.file` lets rclone see only the files it creates.
+  3. Copy `~/.config/rclone/rclone.conf` to the same path on Adroit (rclone is already installed there).
+- **After new results:** run the script again on the machine that has them. Only changed files are sent.
+- **To fetch:** `rclone copy neurosim-drive:neurosim-data/<copy>/<dir> outputs/<dir>`, then share the Drive folder with whoever takes over.
+- **Adroit's `/scratch` is purged when files go unused,** so Drive is the lasting copy.
+
 ## Adroit setup for this branch
 
 - **Data** (shared, from the main checkout): `/scratch/network/is1893/neuro-proj/outputs/`.

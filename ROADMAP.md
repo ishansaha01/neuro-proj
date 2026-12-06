@@ -291,6 +291,11 @@ The 0.5 threshold, window and constants are the published ones, fixed before any
 
 ## 3. Change log
 
+### 2026-12-06 — Generated data copied to Google Drive with rclone
+- **What:** new `scripts/push_outputs.sh` copies an `outputs/` directory to a private Google Drive folder with `rclone copy`. It never deletes, skips unchanged files, verifies with `rclone check` and writes a `MANIFEST.txt` with host, time, git commit and sizes. `docs/NEXT-STEPS.md` gains a "Data" section with the Drive layout (`mac/`, `adroit-main/`, `adroit-speedprior/`), the one-time setup and how to fetch.
+- **Why:** the user asked for the data to be pushed somewhere other than GitHub and chose Google Drive, all of it (about 12 GB). Adroit's `/scratch` is purged, and the handover needs the data as well as the code.
+- **Files:** `scripts/push_outputs.sh`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code, test or eval changes.
+
 ### 2026-12-06 — 3D structure scores: Fourier shell correlation and 3D SSIM (D-036)
 - **What:** `recon.metrics` gains `fourier_shells` (per-shell correlation and power ratio), `fsc_resolution`, `structural_similarity` (3D SSIM) and `reconstruction_volumes` (the calibrated held-out changes of `reconstruction_outputs` as volumes). `reconstruction_panel` gets `fsc_map_mm`, `fsc_frames_mm`, `ssim_map` and `ssim_frames` from them. It now calls `reconstruction_outputs` once and computes R^2 from it, with the same value as before. New `scripts/score_structure3d.py` scores a subject's reconstructions on one footing: the truth, the unreconstructed sensor images, MAPs with any operator at chosen multiples of the evidence noise level, and saved diffusion samples. It writes the panel and the FSC curves.
 - **Why:** D-036. The user asked for a score of the blood volume's 3D structure besides R^2.
