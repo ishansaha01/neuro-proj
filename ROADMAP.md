@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 12 result: diffusion at the evidence's noise level still trails the MAP
+- **What:** records experiment 12 (Adroit jobs 3511231 to 3511233; commit 7499d53) in `docs/PLAN-skull-speed.md`. With the fitted operators, diffusion's noise-free R² is 0.14 to 0.24 against the MAP's 0.78 to 0.86 on subjects 0 to 2, so by the pre-registered criteria the recipe is not fixed and diffusion does not improve on the MAP. The Gaussian MAP stays the reconstruction. The evidence's noise level did fix the average pattern (map correlation 0.48 → 0.84 on subject 0). R² stays low because diffusion invents image-to-image variation (2 to 4 times the truth's). Its maps are rougher than the MAP's (1.9 against 1.4 to 1.8), not smoother.
+- **D-034 unchanged:** the evidence noise level did not make diffusion competitive, so no D-036; `--noise-level mismatch` stays the default.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. The diagnostic script ran on Adroit from `outputs/dps_evidence/rough12.py` (not committed: a one-off measurement, its output in `roughness.json`).
+
 ### 2026-12-06 — Experiment 12: roughness added to the reported scores, with the diagnosis of the jagged MAP
 - **What:** before experiment 12's jobs started, adds the roughness of each task-minus-rest map to what it reports (no threshold), with a Mac diagnosis in `docs/PLAN-skull-speed.md`. The fitted skull's MAP is jagged (roughness 1.76 against the truth's 1.28) because of the operator's remaining mismatch, which the Gaussian prior's isotropic floor absorbs as voxel-scale texture: 76% of the error lies outside its 100 principal components.
 - **Why:** the user saw that the reconstruction with the fitted skull lacks the truth's spatial continuity, and asked whether diffusion could fix it.

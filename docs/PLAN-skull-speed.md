@@ -843,3 +843,26 @@ Reported without a threshold: the CT formula's rows, the peak error (an arg-max 
 - 76% of the error lies outside the prior's 100 principal components, in its isotropic floor. That floor's variance per voxel (1.1e-4) is far above the components' (1.7e-6 on average): the Gaussian prior treats voxel-by-voxel variation as likely, so the mismatch is explained by voxel-scale texture.
 - More regularisation smooths the map and even raises R² (σ × 3: 0.807), but σ × 3 is chosen here by looking at the truth. Shrinking the floor smooths it but loses the 18% of the true change the 100 components cannot represent (R² 0.706).
 - A prior that knows blood-volume changes are spatially coherent should avoid both. The diffusion prior is that candidate, unless the projection's Gaussian update (which carries the same floor) puts the texture back.
+
+**Result (Adroit jobs 3511231, 3511232, 3511233, A100, 2.5 min each; commit 7499d53; roughness and spread from `outputs/dps_evidence/roughness.json`): the recipe is not fixed, and diffusion does not improve on the MAP. The Gaussian MAP stays the reconstruction.**
+
+Fitted operators (8a's for subject 0, experiment 9's for subjects 1 and 2), noise-free; MAP and diffusion from the same calibration:
+
+| Subject | Method | R² | Map r | Rank r | Dice | Centroid [mm] | Roughness (truth) | Per-image spread (truth 0.86) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | MAP | **0.775** | 0.869 | 0.695 | 0.50 | 0.76 | 1.76 (1.28) | 0.86 |
+| 0 | Diffusion | 0.142 | 0.838 | 0.616 | 0.36 | 0.58 | 1.97 | 2.38 |
+| 1 | MAP | **0.855** | 0.915 | 0.756 | 0.70 | 0.51 | 1.51 (1.23) | 0.86 |
+| 1 | Diffusion | 0.241 | 0.866 | 0.693 | 0.41 | 0.44 | 1.87 | 1.84 |
+| 2 | MAP | **0.854** | 0.915 | 0.713 | 0.43 | 0.50 | 1.43 (1.10) | 0.86 |
+| 2 | Diffusion | 0.226 | 0.868 | 0.597 | 0.31 | 0.40 | 1.90 | 1.91 |
+
+The per-image spread is the RMS of each task image's deviation from the task mean, over the RMS of the change map. The truth's activity varies from image to image (0.86). The MAP, a linear map, keeps that ratio exactly.
+
+- **Recipe fixed: no.** Diffusion's R² is 0.14 to 0.24, 0.61 to 0.63 below the MAP's on every subject (bar: within 0.075).
+- **Diffusion improves on the MAP: no**, on all three subjects (R², rank correlation and Dice are all clearly lower).
+- **What the evidence's noise level did fix is the average pattern:** with 8a's operator, diffusion's map correlation rose from 0.48 (old recipe, job 3509888) to 0.84, close to the MAP's 0.87. Its R² did not move (0.166 to 0.142).
+- **Why R² stays low: diffusion invents image-to-image variation.** Each image's reconstruction deviates from the task mean 2 to 4 times more than the truth does (spread 1.8 to 3.7, against 0.86). R² scores every held-out image's change, so this variation costs it most of its score, while the task-mean map (map correlation) is nearly right. With the true operator and the Tikhonov update (oracle) the spread is the truth's (0.86 to 0.98) and R² is 0.86 to 0.99, so it appears with model operators only.
+- **Diffusion does not remove the jaggedness; it adds to it** (roughness 1.87 to 1.97, against the MAP's 1.43 to 1.76 and the truth's 1.10 to 1.28). The projection's Gaussian update carries the prior floor's voxel-scale texture into every step, the risk named above. With this data step the learned prior cannot smooth the map.
+
+What this leaves open (not run): a data step that pulls only along the directions the images determine (DDNM's range/null-space split with a regularised pseudo-inverse), more samples per image (4 now) to separate sampling noise from the spread, and a reconstruction that shares the baseline across the 120 images (`x_k = baseline + a_k · pattern`), which would constrain the image-to-image variation directly, for the MAP too.
