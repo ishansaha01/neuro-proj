@@ -558,6 +558,35 @@ Per subject, with experiment 4's primary score (PSF correlation of the re-traced
 
 Reported without a threshold: the CT-visible start's PSF correlation, the estimate's correlation with `hidden_c`, the evidence of the final against the true skull's, and the noise-free MAP R² of the start, the final and the CT formula's operator.
 
+**Result (Adroit jobs 3510092 and 3510095, refinements; 3510093 and 3510096, scores; commit bc22cb0; 1.8 h and 1.9 h on a GPU): the method generalises. Both subjects work (0.895 and 0.939).**
+
+| Subject | Start PSF | Final PSF | Verdict | `hidden_c` correlation | RMS error / field RMS [m/s] | Speckle evidence per image, final / true |
+|---|---|---|---|---|---|---|
+| 0 (experiment 8a) | 0.468 | 0.942 | works | 0.83 | 141 / 260 | 3580 / 3576 |
+| 1 | 0.727 | **0.895** | **works** | 0.60 | 174 / 213 | 4951.4 / 4940.0 |
+| 2 | 0.490 | **0.939** | **works** | 0.67 | 197 / 260 | 3717.0 / 3707.2 |
+
+PSF correlation of each ray update's frozen operator, with the correlation with `hidden_c` after it:
+
+| Subject | Update 1 | Update 2 | Update 3 |
+|---|---|---|---|
+| 1 | 0.913 (0.64) | 0.905 (0.60) | 0.895 (0.60) |
+| 2 | 0.888 (0.71) | 0.943 (0.70) | 0.941 (0.67) |
+
+Noise-free MAP R² (map correlation in brackets), `scripts/score_operators3d.py`:
+
+| Subject | CT formula (PSF) | CT-visible start | Final |
+|---|---|---|---|
+| 0 | 0.595 (0.404) | 0.414 | **0.775** |
+| 1 | 0.773 (0.548) | 0.669 | **0.855** (0.92) |
+| 2 | 0.640 (0.386) | 0.758 | **0.854** (0.92) |
+
+Reading:
+- **The estimate generalises by its primary score**, and the reconstruction follows: the final operator gives the best noise-free MAP on all three subjects (0.78 to 0.86), above both the CT formula and the CT-visible start.
+- **The speed itself is recovered less well on the new subjects** (correlation 0.60 and 0.67 against subject 0's 0.83). The operator is matched better than the speed: different skulls give nearly the same images, which is 6b's finding (about 140 determined directions out of many more).
+- **On subject 1 the updates after the first make things slightly worse** (0.913 to 0.895, correlation 0.64 to 0.60), and on both subjects the final skull's evidence is above the true skull's (by 11 and 10 per image). The fit is already past the truth by the evidence: it is fitting noise or the blood prior's mismatch with this subject. Experiment 10's oracles say which of the two.
+- **Single noisy images still do not depend on the operator** (noisy MAP R² 0.007 to 0.026 on every row, the true one included), as on subject 0.
+
 ### What a better skull buys in reconstruction (step 2 of the next steps, 5 Dec 2026)
 
 Experiment 4's start and final operators, with experiment 2's path operators as a reference curve, through the existing reconstructions of subject 0. No criterion was fixed beforehand: this measures, it does not gate.

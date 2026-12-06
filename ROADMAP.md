@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 9 result: the refinement generalises to subjects 1 and 2
+- **What:** records experiment 9's result in `docs/PLAN-skull-speed.md` (Adroit jobs 3510092, 3510093, 3510095, 3510096; commit bc22cb0). Experiment 8a's refinement, run unchanged, **works** on both new subjects by its pre-registered band: final PSF correlation 0.895 (subject 1, from 0.727) and 0.939 (subject 2, from 0.490), so the method generalises. The final operators also give the best noise-free MAP R² (0.855 and 0.854, against 0.773 and 0.640 for the CT formula).
+- **Also seen:** the speed is recovered less well than on subject 0 (correlation with `hidden_c` 0.60 and 0.67 against 0.83), and on both subjects the final skull's evidence exceeds the true skull's, so the fit passes the truth; experiment 10's oracle runs test whether the blood prior causes it.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 11: the learned speed prior guided by the images; a shared skull-fit setup
 - **What:**
   - **New script:** `scripts/guide_skull_speed3d.py` (`scripts/adroit/guide_speed.slurm`) samples the conditional speed prior given the CT with a proximal evidence step at every reverse step (DiffPIR).
