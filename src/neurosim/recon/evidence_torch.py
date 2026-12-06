@@ -80,6 +80,27 @@ def log_evidence(
     return _gaussian_log_likelihood(images, mean, covariance)
 
 
+def complete_data_log_likelihood(
+    operator: torch.Tensor,
+    images: torch.Tensor,
+    volumes: torch.Tensor,
+    cell_volume: float,
+    noise_variance: torch.Tensor,
+) -> torch.Tensor:
+    """Log likelihood per image of images whose blood volumes are known (scalar tensor).
+
+    operator, cell_volume, noise_variance: as `image_moments`; images: (n_pix, n_images);
+    volumes: blood volume of each image, (n_voxels, n_images). The gain `g` is the mean of the
+    images over the mean of `B x`, as `image_moments` sets it from the prior's mean.
+    """
+    predicted = (operator.to(images.dtype) * cell_volume) @ volumes
+    predicted = predicted * (images.mean() / predicted.mean())
+    variance = noise_variance.expand(images.shape[0])
+    misfit = (images - predicted).square() / variance[:, None]
+    return -0.5 * (misfit.sum(dim=0).mean() + torch.log(variance).sum()
+                   + images.shape[0] * math.log(2 * math.pi))
+
+
 def _gaussian_log_likelihood(images: torch.Tensor, mean: torch.Tensor,
                              covariance: torch.Tensor) -> torch.Tensor:
     """Mean over the images (columns) of `log N(y; mean, covariance)`, by Cholesky."""
@@ -160,5 +181,5 @@ def fit_signal_noise(
     return best
 
 
-__all__ = ["NOISE_STARTS", "NoiseFit", "fit_signal_noise", "image_moments", "log_evidence",
+__all__ = ["NOISE_STARTS", "NoiseFit", "complete_data_log_likelihood", "fit_signal_noise", "image_moments", "log_evidence",
            "prior_tensors", "signal_noise_variance"]

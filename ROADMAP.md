@@ -282,6 +282,19 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 10: the refinement with the blood volume known (oracle bounds)
+- **What:**
+  - `recon.evidence_torch.complete_data_log_likelihood`: the likelihood of images whose blood volumes are known, with the gain from the data as in the evidence.
+  - `--blood {prior,subject,known}` in `scripts/refine_skull_speed3d.py`: the training heads' Gaussian, a Gaussian of the subject's own true volumes, or the true volumes.
+  - The pre-registration of experiment 10 (10a: subject Gaussian; 10b: known volumes), chosen by the user.
+- **Why:** 10b bounds what any better blood estimate (diffusion EM, joint sampling) could do for the skull, before any of it is built.
+- **Evals:** none.
+- **Tests:** two unit tests in `tests/unit/recon/test_evidence_torch.py`:
+  - With a prior of no spread, the evidence equals the complete-data likelihood.
+  - The complete-data likelihood equals scipy's normal density, whatever the operator's scale.
+  - All recon unit tests pass (226).
+- **Files:** `src/neurosim/recon/evidence_torch.py`, `scripts/refine_skull_speed3d.py`, `tests/unit/recon/test_evidence_torch.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-06 — Propose how to bring diffusion priors into the skull fit
 - **What:** a proposal in `docs/PLAN-skull-speed.md`, from published blind inverse problem methods (BlindDPS, GibbsDDRM, Fast Diffusion EM, LatentDEM, Rozet et al. 2024). The proposed order:
   1. Oracle bounds (experiment 10: this subject's own Gaussian blood prior; known blood volumes).

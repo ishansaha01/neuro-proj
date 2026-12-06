@@ -25,6 +25,10 @@ operator, and the final scores, on the odd-numbered ones too (held-out evidence)
 `--noise signal` (experiment 8) uses the noise variance `a + b ybar^2` that grows with each
 voxel's mean image (`recon.evidence_torch.signal_noise_variance`), `a` and `b` fitted along,
 and adds that model's evidence (`fit_signal_noise`) to every score.
+`--blood` sets the blood-volume model of the fit (experiment 10, oracle bounds): `prior`, the
+Gaussian of the training heads; `subject`, a Gaussian fitted to this subject's own true
+volumes; `known`, the true volumes themselves (`complete_data_log_likelihood`). The scores
+always use the training heads' prior.
 
 Scale (demo): the frozen rays hold 1.65 GB, the operator's factors 8 GB on the device; one
 evaluation is two frozen-ray passes on the CPU (about 7 s each on 16 cores) and one operator
@@ -67,6 +71,7 @@ from neurosim.head.materials import skull_mask
 from neurosim.recon.control3d import load_subject, noisy_images
 from neurosim.recon.evidence_torch import (
     NOISE_STARTS,
+    complete_data_log_likelihood,
     fit_signal_noise,
     log_evidence,
     prior_tensors,
@@ -103,6 +108,8 @@ def main(argv: list[str]) -> int:
                         help="fit the even-numbered images, score on the odd-numbered ones too")
     parser.add_argument("--noise", choices=("constant", "signal"), default="constant",
                         help="one noise variance, or one growing with the signal")
+    parser.add_argument("--blood", choices=("prior", "subject", "known"), default="prior",
+                        help="blood-volume model of the fit; subject and known are oracles")
     args = parser.parse_args(argv)
     start = time.time()
     cfg = from_dict(VolumeRunConfig, load_yaml(args.config))
@@ -137,6 +144,11 @@ def main(argv: list[str]) -> int:
     held_out_np = all_images[:, 1::2] if args.hold_out else None
     prior_np = gaussian_prior(np.load(args.prior_data)["train"], GAUSSIAN_PRIOR_COMPONENTS)
     prior_t = prior_tensors(prior_np, device)
+    fit_prior_t = (prior_tensors(gaussian_prior(subject.truth, GAUSSIAN_PRIOR_COMPONENTS), device)
+                   if args.blood == "subject" else prior_t)
+    true_volumes = subject.truth.reshape(len(subject.truth), -1).T
+    true_volumes_t = torch.from_numpy(true_volumes[:, ::2] if args.hold_out
+                                      else true_volumes).to(device)
     truth = subject.operator(f"op_{SERIES}")
 
     def evidence_of(operator: np.ndarray, images: np.ndarray) -> dict:
@@ -190,8 +202,13 @@ def main(argv: list[str]) -> int:
             slowness = 1.0 / (visible_speed + prior_hidden.field(z))
             residual = (FrozenTravelTimes.apply(slowness, rays) - straight).to(device, torch.float32)
             operator = pd_operator_3d(model, residual)
-            evidence = log_evidence(operator.double() / floor_t[:, None], images, prior_t,
-                                    subject.cell_volume, noise_variance())
+            scaled = operator.double() / floor_t[:, None]
+            if args.blood == "known":
+                evidence = complete_data_log_likelihood(scaled, images, true_volumes_t,
+                                                        subject.cell_volume, noise_variance())
+            else:
+                evidence = log_evidence(scaled, images, fit_prior_t, subject.cell_volume,
+                                        noise_variance())
             return -(n_images * evidence) + 0.5 * z.square().sum(), evidence, operator
 
         optimizer = torch.optim.LBFGS([z, noise_logs], max_iter=args.evaluations,

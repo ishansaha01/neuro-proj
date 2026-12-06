@@ -7,12 +7,18 @@ import pytest
 import torch
 
 from neurosim.recon.evidence_torch import (
+    complete_data_log_likelihood,
     fit_signal_noise,
     log_evidence,
     prior_tensors,
     signal_noise_variance,
 )
-from neurosim.recon.volume_inverse import gaussian_prior, log_evidences, operator_gain
+from neurosim.recon.volume_inverse import (
+    GaussianPrior,
+    gaussian_prior,
+    log_evidences,
+    operator_gain,
+)
 
 
 def _problem(seed: int = 0):
@@ -73,6 +79,40 @@ def test_one_variance_per_pixel_equal_to_a_constant_is_the_constant():
     args = (torch.from_numpy(operator), torch.from_numpy(images), tensors, 1e-3)
     assert float(log_evidence(*args, variance.expand(operator.shape[0]).clone())) == pytest.approx(
         float(log_evidence(*args, variance)), rel=1e-12)
+
+
+def test_known_volumes_equal_the_evidence_of_a_prior_without_spread():
+    """With every image of one volume `x` and a prior of mean `x` and no variance, integrating
+    the volume out changes nothing: the evidence is the complete-data likelihood."""
+    operator, _, _ = _problem(5)
+    rng = np.random.default_rng(6)
+    x = rng.gamma(2.0, 1.0, size=operator.shape[1])
+    images = torch.from_numpy(1e-3 * (operator @ x)[:, None] + rng.normal(scale=0.05, size=(30, 8)))
+    point = GaussianPrior(x, np.zeros((x.size, 1)), 0.0)
+    variance = torch.from_numpy(rng.uniform(0.001, 0.01, size=operator.shape[0]))
+    evidence = log_evidence(torch.from_numpy(operator), images, prior_tensors(point, "cpu"), 1e-3,
+                            variance)
+    known = complete_data_log_likelihood(torch.from_numpy(operator), images,
+                                         torch.from_numpy(np.repeat(x[:, None], 8, axis=1)), 1e-3,
+                                         variance)
+    assert float(known) == pytest.approx(float(evidence), rel=1e-10)
+
+
+def test_known_volumes_equal_the_scipy_density_and_ignore_the_operator_scale():
+    from scipy.stats import norm
+
+    operator, images, _ = _problem(7)
+    volumes = np.random.default_rng(8).gamma(2.0, 1.0, size=(operator.shape[1], images.shape[1]))
+    variance = 0.004
+    predicted = operator @ volumes
+    predicted *= images.mean() / predicted.mean()
+    expected = norm.logpdf(images, predicted, np.sqrt(variance)).sum(axis=0).mean()
+    args = (torch.from_numpy(images), torch.from_numpy(volumes), 1e-3,
+            torch.tensor(variance, dtype=torch.float64))
+    assert float(complete_data_log_likelihood(torch.from_numpy(operator), *args)) == pytest.approx(
+        expected, rel=1e-10)
+    assert float(complete_data_log_likelihood(torch.from_numpy(operator * 9.0), *args)) == (
+        pytest.approx(expected, rel=1e-10))
 
 
 def test_the_signal_noise_fit_recovers_signal_dependent_noise():

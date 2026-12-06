@@ -648,3 +648,17 @@ The user asked whether the skull fit and the diffusion reconstruction could be c
    - The guidance is the gradient of the Gaussian evidence that 8a already computes, with the blood still integrated out analytically.
    - Plain gradient steps may be badly scaled. If so, precondition by experiment 6b's Fisher eigenvectors, or follow the variable-metric guidance used for diffusion priors in full-waveform inversion.
    - It does not need step 1. It is the step that matters for real skulls, whose hidden speed is not a Gaussian field of known statistics.
+
+### Step 5, experiment 10: what is knowing the blood volume worth? (criteria fixed before the runs, 6 Dec 2026)
+
+The user chose step 1 of the proposal above. Experiment 8a is run again on subject 0, unchanged except for the blood-volume model of the fit (`--blood`):
+- **Common settings:** noisy images, `--noise signal`, 3 ray updates of 30 evaluations.
+- **10a (`--blood subject`):** the evidence with a Gaussian fitted to this subject's own 120 true blood volumes (100 components), instead of the training heads'. It is an oracle: the prior is fitted to the very volumes behind the images.
+- **10b (`--blood known`):** the true blood volume of every image is given. The fit maximises the complete-data likelihood `y ~ N(g B x, diag(a + b ybar^2))` (`recon.evidence_torch.complete_data_log_likelihood`). No method can know the blood better, so 10b bounds every blood-side improvement: diffusion EM, joint sampling, or a better blood prior.
+- **Scoring:** as in experiment 8. Each run's final scores use the training heads' prior.
+
+Scores: the final re-traced operator's PSF correlation with `op_skull_das`, and the correlation of the estimate with `hidden_c` (8a: 0.942 and 0.826).
+- **Blood-side diffusion is worth building** if 10b reaches a correlation with `hidden_c` of 0.876 or more (0.05 above 8a), or a PSF correlation of 0.97 or more. Below both, knowing the blood does not improve the skull. The limit is then the noise or the skull prior, and step 2 of the proposal is dropped.
+- **The training heads' blood prior limits the fit** if 10a passes the same bar. A blood prior closer to the subject would then help, with or without diffusion.
+
+Reported without a threshold: the noise parameters, the hidden speed's RMS error, and each update's frozen-operator scores.
