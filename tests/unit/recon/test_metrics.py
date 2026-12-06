@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from scipy import ndimage
+
 from neurosim.common.seeding import SeedTree
 from neurosim.recon.gauge import gauge_free_basis, remove_gauge
 from neurosim.recon.metrics import (
@@ -14,7 +16,10 @@ from neurosim.recon.metrics import (
     centroid_distance,
     decoding_accuracy,
     delay_error,
+    FourierShells,
     dice_overlap,
+    fourier_shells,
+    fsc_resolution,
     image_spread,
     interval_coverage,
     map_correlation,
@@ -24,6 +29,7 @@ from neurosim.recon.metrics import (
     rank_correlation,
     reconstruction_panel,
     stratified_folds,
+    structural_similarity,
     task_change_map,
     task_t_map,
 )
@@ -199,6 +205,8 @@ def test_reconstruction_panel_is_perfect_for_the_truth_and_drops_for_a_shift():
     assert perfect["r2"] == pytest.approx(1.0)
     assert perfect["rank_correlation"] == pytest.approx(1.0)
     assert perfect["peak_error_mm"] == 0.0 and perfect["half_max_dice"] == 1.0
+    assert perfect["ssim_map"] == pytest.approx(1.0) and perfect["ssim_frames"] == pytest.approx(1.0)
+    assert perfect["fsc_map_mm"] == pytest.approx(2.0)  # the finest shell of an 8-voxel side
     moved = reconstruction_panel(np.roll(truth, 2, axis=3), truth, labels, mask, folds, 1e-3)
     assert moved["centroid_error_mm"] == pytest.approx(2.0)
     assert moved["r2"] < 0.5
@@ -260,3 +268,84 @@ def test_image_spread_of_a_response_whose_strength_varies():
     task = strength[labels == 1]
     assert image_spread(images, labels) == pytest.approx(task.std() / task.mean())
     assert image_spread(2.0 + (labels[:, None, None] == 1) * pattern, labels) == pytest.approx(0.0, abs=1e-12)
+
+
+def _shell_index(n: int) -> np.ndarray:
+    """Radial frequency of an n-cube's DFT samples in units of 1 / n, rounded."""
+    i = np.fft.fftfreq(n, 1.0 / n)
+    return np.rint(np.sqrt(sum(a**2 for a in np.meshgrid(i, i, i, indexing="ij")))).astype(int)
+
+
+def test_fourier_shells_find_where_an_estimate_stops_carrying_the_truth():
+    """Below shell 5 the estimate is the truth (times 3); above it, unrelated noise."""
+    n, spacing = 32, 1e-3
+    rng = _rng(20)
+    truth = rng.standard_normal((n, n, n))
+    noise = np.fft.fftn(rng.standard_normal((n, n, n)))
+    keep = _shell_index(n) <= 5
+    estimate = np.real(np.fft.ifftn(np.where(keep, 3.0 * np.fft.fftn(truth), noise)))
+    shells = fourier_shells(estimate, truth, spacing)
+    np.testing.assert_allclose(shells.frequency, np.arange(1, 17) / (n * spacing))
+    np.testing.assert_allclose(shells.correlation[:5], 1.0, atol=1e-9)
+    np.testing.assert_allclose(shells.power_ratio[:5], 9.0, rtol=1e-9)
+    assert np.all(np.abs(shells.correlation[5:]) < 0.15)  # about 1/sqrt(shell size) by chance
+    assert 1.0 / shells.frequency[5] < fsc_resolution(shells) < 1.0 / shells.frequency[4]
+
+
+def test_fourier_shells_pool_the_images_of_a_series():
+    rng = _rng(21)
+    truth, estimate = rng.standard_normal((2, 3, 6, 6, 6))
+    pooled = fourier_shells(estimate, truth, 1e-3)
+    cross = sum(np.real(np.fft.fftn(e) * np.conj(np.fft.fftn(t))) for e, t in zip(estimate, truth))
+    power_e = sum(np.abs(np.fft.fftn(e)) ** 2 for e in estimate)
+    power_t = sum(np.abs(np.fft.fftn(t)) ** 2 for t in truth)
+    shell = _shell_index(6)
+    expected = [cross[shell == k].sum() / np.sqrt(power_e[shell == k].sum() * power_t[shell == k].sum())
+                for k in (1, 2, 3)]
+    np.testing.assert_allclose(pooled.correlation, expected, rtol=1e-12)
+
+
+def test_fsc_resolution_interpolates_and_has_two_limits():
+    frequency = np.array([100.0, 200.0, 300.0])
+    crossing = FourierShells(frequency, np.array([0.9, 0.7, 0.3]), np.ones(3))
+    assert fsc_resolution(crossing) == pytest.approx(1.0 / 250.0)
+    assert fsc_resolution(crossing._replace(correlation=np.array([0.9, 0.8, 0.6]))) == pytest.approx(1.0 / 300.0)
+    assert fsc_resolution(crossing._replace(correlation=np.array([0.4, 0.8, 0.9]))) == np.inf
+    assert fsc_resolution(crossing._replace(correlation=np.array([0.9, np.nan, 0.9]))) == pytest.approx(1.0 / 200.0)
+
+
+def test_structural_similarity_equals_its_definition_at_a_voxel():
+    """At the centre of a 15-cube the Gaussian window (radius 6 voxels) sees no edge, so the
+    index is the weighted moments of Wang et al. (2004), written out."""
+    rng = _rng(22)
+    truth = rng.standard_normal((15, 15, 15))
+    estimate = 0.6 * truth + rng.standard_normal(truth.shape) + 0.3
+    taps = np.exp(-0.5 * (np.arange(-6, 7) / 1.5) ** 2)
+    weights = np.einsum("i,j,k->ijk", taps, taps, taps)
+    weights /= weights.sum()
+    x, y = estimate[1:14, 1:14, 1:14], truth[1:14, 1:14, 1:14]
+    mx, my = (weights * x).sum(), (weights * y).sum()
+    vx, vy = (weights * (x - mx) ** 2).sum(), (weights * (y - my) ** 2).sum()
+    cxy = (weights * (x - mx) * (y - my)).sum()
+    data_range = 4.0
+    c1, c2 = (0.01 * data_range) ** 2, (0.03 * data_range) ** 2
+    expected = (2 * mx * my + c1) * (2 * cxy + c2) / ((mx**2 + my**2 + c1) * (vx + vy + c2))
+    centre = np.zeros(truth.shape, dtype=bool)
+    centre[7, 7, 7] = True
+    assert structural_similarity(estimate, truth, centre, data_range) == pytest.approx(expected, rel=1e-9)
+
+
+def test_blur_keeps_the_coarse_structure_and_loses_ssim():
+    """A blurred truth: the coarse shells still correlate, the fine shells lose power, and
+    SSIM, which also scores local contrast, drops below 1."""
+    rng = _rng(23)
+    truth = ndimage.gaussian_filter(rng.standard_normal((24, 24, 24)), 1.0, mode="wrap")
+    blurred = ndimage.gaussian_filter(truth, 1.5, mode="wrap")
+    shells = fourier_shells(blurred, truth, 1e-3)
+    # A real, positive filter keeps every frequency's phase; only its gain varying across a
+    # shell's width (most at the fine shells) keeps the correlation below 1.
+    assert np.all(shells.correlation[:3] > 0.99) and np.all(shells.correlation > 0.9)
+    assert shells.power_ratio[-1] < 0.01 < shells.power_ratio[0]
+    mask = np.ones(truth.shape, dtype=bool)
+    assert structural_similarity(truth, truth, mask, np.ptp(truth)) == pytest.approx(1.0)
+    assert structural_similarity(blurred, truth, mask, np.ptp(truth)) < 0.8

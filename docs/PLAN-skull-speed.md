@@ -911,3 +911,24 @@ The panel now also reports `roughness` and `image_spread` (`recon.metrics.map_ro
   - **Diffusion improves on the MAP** under D-034's rule on at least 2 of the 3 subjects. "Clearly" means as in experiment 12: none of R², map correlation, rank correlation and Dice lower by more than 0.02, centroid error not worse by more than 1 mm, and one of the four higher by 0.05 or more. Only then is diffusion carried into a joint skull-and-blood sampler.
 
 Reported without a threshold: every configuration's full panel (CT rows too), and the R² of 13a and 13b.
+
+### Blood reconstructions scored for 3D structure (D-036; reported without thresholds, 6 Dec 2026)
+
+**Question (the user's):** R^2 compares voxel by voxel; does a score of the blood volume's 3D structure rank the approaches differently?
+
+**Scores:** D-036's Fourier shell correlation resolution and 3D SSIM, each for the task-minus-rest map and pooled over every image. Next to them: R^2, map correlation and roughness, and the FSC curves and per-shell power ratios.
+
+**Rows:** `scripts/score_structure3d.py` on subjects 0 to 2, all in the noise-free control:
+- the truth;
+- the sensor's own images;
+- the Gaussian-prior MAP with the true operator, the CT formula's and the fitted operator (8a and 9; on subject 0 also 11b's), each at the evidence's noise level and at 3 times it (the smoother MAP found while diagnosing the fitted map's jaggedness);
+- experiment 12's diffusion samples (CT formula, fitted and oracle operators).
+
+Experiment 13's samples are added when they land.
+
+**Reading:** descriptive; no threshold and no verdict. The scores' parameters are the published ones (D-036).
+
+A first look on subject 0, run on the Mac while writing the code:
+- the map's FSC sits at the grid's limit (2.1 mm) for every MAP with a non-CT operator;
+- on the 17-voxel side there are only 8 shells, so the 0.5 criterion separates only coarse failures there;
+- the criterion stays, and the curves are reported with it.

@@ -31,7 +31,7 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
   - **13b:** diffusion's roughness falls below the MAP's (1.76, 1.51, 1.43) on 2 of 3 subjects.
   - **13c (the verdict):** experiment 12's criteria. Recipe fixed if R² is within 0.075 of the MAP's on each subject. Diffusion improves on the MAP under D-034's rule on 2 of 3 subjects.
 - **What experiment 12 showed** (figure `outputs/figures/experiment12_diffusion_vs_map.png` on the Mac): diffusion's task-average map is nearly right, and it tracks each frame's response strength. Each single frame, though, carries its own speckle-like texture away from the response, which R² (every voxel of every frame) punishes.
-- **If 13c passes:** add a D-036 making the passing recipe the default of `recon3d_dps.py`, then build the joint skull-and-blood sampler.
+- **If 13c passes:** add a D entry making the passing recipe the default of `recon3d_dps.py`, then build the joint skull-and-blood sampler.
 - **If 13a explains the spread but 13c still fails:** try more samples, or score the frames' posterior mean differently.
 - **If nothing passes:** the remaining fix is the shared-baseline model `x_k = baseline + a_k · pattern` (next steps).
 

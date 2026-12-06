@@ -280,7 +280,22 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ---
 
+**D-036 — 3D structure scores in the reconstruction panel.** *Decided 6 Dec, on the user's question whether anything besides R^2 scores the blood volume's 3D structure.*
+R^2 and the map correlation compare voxel by voxel: they do not say at what scale an estimate is right or wrong. A smooth estimate with the right shape and a jagged one with the same voxel error score alike. `recon.metrics.reconstruction_panel` gains four columns, on the calibrated held-out changes that R^2 scores (`reconstruction_volumes`). The suffix says what is compared: `_map` is the task-minus-rest map, `_frames` is every image pooled.
+- **`fsc_map_mm`, `fsc_frames_mm`: Fourier shell correlation** (van Heel and Schatz 2005), the standard resolution measure of 3D cryo-EM and, as its 2D ring version, of ultrasound localisation microscopy.
+  - The estimate's and the truth's Fourier coefficients are correlated shell by shell in spatial frequency. The score is the finest period whose shell still correlates at 0.5 or more. 0.5 is the criterion for a map against a known model (Rosenthal and Henderson 2003); the 0.143 criterion is for half-maps.
+  - It ignores amplitude within a shell: a blurred estimate with the right pattern keeps a high FSC. So `fourier_shells` also gives each shell's power ratio to the truth: above 1 is too much structure at that scale (texture), below 1 is too little (blur).
+- **`ssim_map`, `ssim_frames`: 3D structural similarity** (Wang et al. 2004), with Wang's window and constants in 3D. Local means, contrasts and correlation are compared in a Gaussian window of 1.5 voxels, so blur and voxel texture both lower it.
+
+The 0.5 threshold, window and constants are the published ones, fixed before any reconstruction was scored. The new columns are reported, not judged. Experiments 12 and 13 keep the D-034 columns they were pre-registered with. Whether the new columns join D-034's rule ("no column clearly worse") for later comparisons is for the user to decide.
+
 ## 3. Change log
+
+### 2026-12-06 — 3D structure scores: Fourier shell correlation and 3D SSIM (D-036)
+- **What:** `recon.metrics` gains `fourier_shells` (per-shell correlation and power ratio), `fsc_resolution`, `structural_similarity` (3D SSIM) and `reconstruction_volumes` (the calibrated held-out changes of `reconstruction_outputs` as volumes). `reconstruction_panel` gets `fsc_map_mm`, `fsc_frames_mm`, `ssim_map` and `ssim_frames` from them. It now calls `reconstruction_outputs` once and computes R^2 from it, with the same value as before. New `scripts/score_structure3d.py` scores a subject's reconstructions on one footing: the truth, the unreconstructed sensor images, MAPs with any operator at chosen multiples of the evidence noise level, and saved diffusion samples. It writes the panel and the FSC curves.
+- **Why:** D-036. The user asked for a score of the blood volume's 3D structure besides R^2.
+- **Files:** `src/neurosim/recon/metrics.py`, `scripts/score_structure3d.py`, `tests/unit/recon/test_metrics.py`, `ROADMAP.md`, `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`.
+- **Tests:** five new tests: a band-split estimate whose FSC is 1 below a cut and near 0 above; pooling over images; the resolution's interpolation and limits; SSIM against its definition written out at an interior voxel; and blur, which keeps the coarse FSC but loses fine power and SSIM. The panel test checks the new columns for a perfect estimate. 237 recon tests pass. No eval changes: these are scores, not physics claims.
 
 ### 2026-12-06 — Experiment 11b result: the guided learned speed prior works from the real CT
 - **What:** records experiment 11b in `docs/PLAN-skull-speed.md` (Adroit jobs 3511198 and 3511199; commit 97c761b). Final PSF correlation 0.801 from the real CT's formula (0.407) and the learned prior's mean (0.469): it works (band ≥ 0.79), the images add 0.33 (bar 0.10), and the diagnosis of experiment 11 holds (first move 0.161, bar 0.14). Correlation with `hidden_c` 0.54, RMS error 233 m/s. Its noise-free MAP R² is 0.778, level with 8a's 0.775. `docs/NEXT-STEPS.md` now lists experiment 13 as the running work, with 11b and 12 under results.
@@ -297,7 +312,7 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ### 2026-12-06 — Experiment 12 result: diffusion at the evidence's noise level still trails the MAP
 - **What:** records experiment 12 (Adroit jobs 3511231 to 3511233; commit 7499d53) in `docs/PLAN-skull-speed.md`. With the fitted operators, diffusion's noise-free R² is 0.14 to 0.24 against the MAP's 0.78 to 0.86 on subjects 0 to 2, so by the pre-registered criteria the recipe is not fixed and diffusion does not improve on the MAP. The Gaussian MAP stays the reconstruction. The evidence's noise level did fix the average pattern (map correlation 0.48 → 0.84 on subject 0). R² stays low because diffusion invents image-to-image variation (2 to 4 times the truth's). Its maps are rougher than the MAP's (1.9 against 1.4 to 1.8), not smoother.
-- **D-034 unchanged:** the evidence noise level did not make diffusion competitive, so no D-036; `--noise-level mismatch` stays the default.
+- **D-034 unchanged:** the evidence noise level did not make diffusion competitive, so no new D entry; `--noise-level mismatch` stays the default.
 - **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. The diagnostic script ran on Adroit from `outputs/dps_evidence/rough12.py` (not committed: a one-off measurement, its output in `roughness.json`).
 
 ### 2026-12-06 — Experiment 12: roughness added to the reported scores, with the diagnosis of the jagged MAP
