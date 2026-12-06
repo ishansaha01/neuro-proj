@@ -502,6 +502,11 @@ Next:
 
 **Run B3: run B with the speckle-noise evidence (criterion fixed before the run, 5 Dec 2026).** Run B (noise-free images, one noise variance) stopped at 0.692, and B2 at 0.685; their reading was a local maximum or the frozen rays. 8a passed 0.79 on noisy images with the speckle model, so run B's limit may have been its noise model instead. B3: `--images clean --noise signal`, 3 ray updates of 30 evaluations, otherwise run B. **The noise model was run B's limit** if B3 reaches 0.79. If it stays below 0.79, run B's reading stands for the noise-free images.
 
+**Experiment 6b: the Fisher count under the speckle-noise model (reading fixed before the run, 5 Dec 2026).** As fixed above once 8a worked: experiment 6 again, with the noise variance `a + b ybar^2` at its best for the true operator (`--noise signal`). 200 Lanczos steps instead of 100, because experiment 6's count was still rising at its budget (about 4 h on an A40). Read as in experiment 6, by `N1`, the converged Ritz values above 1:
+- At step 100, compared with experiment 6's 77 at the same budget: does the speckle model give the images more information about `hidden_c`, or less?
+- At step 200: below 10, 10 to 100, or 100 and more (a lower bound if it reaches 200).
+The count is descriptive now: 8a already works with all of `z` free. It tells whether fitting only the leading directions could make the fit cheaper or steadier, and how far past the prior the images reach.
+
 ### What a better skull buys in reconstruction (step 2 of the next steps, 5 Dec 2026)
 
 Experiment 4's start and final operators, with experiment 2's path operators as a reference curve, through the existing reconstructions of subject 0. No criterion was fixed beforehand: this measures, it does not gate.

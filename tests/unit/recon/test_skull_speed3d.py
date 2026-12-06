@@ -69,9 +69,11 @@ def test_the_prior_field_has_unit_variance_per_unit_noise_and_is_zero_outside_th
     assert all(np.all(f[~mask] == 0.0) for f in fields)
 
 
-def test_fisher_products_equal_the_fisher_information_of_finite_differences():
+@pytest.mark.parametrize("per_pixel", [False, True])
+def test_fisher_products_equal_the_fisher_information_of_finite_differences(per_pixel):
     """In the span of three directions, `V^T F V` from products equals the Fisher matrix of
-    the Gaussian image model built from central differences of its mean and covariance."""
+    the Gaussian image model built from central differences of its mean and covariance, with
+    one noise variance or one per pixel."""
     medium = slab_volume(GRID, SOFT, BONE, 9.3 * GRID.spacing, 7 * GRID.spacing, alpha_power=1.1)
     rays, bank = freeze_rays(medium, ARRAY, ROI, CFG)
     voxels = Grid3D((3, 2, 3), 0.75e-3, (-0.75e-3, -0.5e-3, 10.0e-3))
@@ -90,6 +92,8 @@ def test_fisher_products_equal_the_fisher_information_of_finite_differences():
     with torch.no_grad():
         base = pd_operator_3d(model, torch.from_numpy(travel_times(rays, 1.0 / speed) - straight))
     image_mean, variance, n_images = 0.3, 1e-3 * float((base * scale[:, None]).mean()) ** 2, 7
+    if per_pixel:
+        variance = variance * rng.uniform(0.2, 5.0, voxels.n_voxels)
     fisher = HiddenSpeedFisher(rays, model, prior, speed, straight, scale, evidence_prior,
                                1e-3, image_mean, variance, n_images)
     directions = rng.normal(size=(3, speed.size))
@@ -100,7 +104,7 @@ def test_fisher_products_equal_the_fisher_information_of_finite_differences():
         with torch.no_grad():
             return image_moments(pd_operator_3d(model, residual) * scale[:, None], evidence_prior,
                                  1e-3, torch.tensor(image_mean, dtype=torch.float64),
-                                 torch.tensor(variance, dtype=torch.float64))
+                                 torch.as_tensor(variance, dtype=torch.float64))
 
     step = 1e-4
     derivatives = []

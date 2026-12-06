@@ -17,4 +17,4 @@ D=/scratch/network/is1893/neuro-proj/outputs
 command -v nvidia-smi >/dev/null && nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 python -W ignore scripts/fisher_skull_speed3d.py --config configs/sim3d_demo.yaml --seed 0 \
   --subject $D/recon3d/seed0 --run $D/sim3d/run3d.h5 --prior-data $D/prior3d/dataset.npz \
-  --out outputs/fisher_speed/${OUT_NAME:-seed0} --steps ${STEPS:-100} --device ${DEVICE:-cuda}
+  --out outputs/fisher_speed/${OUT_NAME:-seed0} --steps ${STEPS:-100} --device ${DEVICE:-cuda} ${EXTRA_ARGS:-}

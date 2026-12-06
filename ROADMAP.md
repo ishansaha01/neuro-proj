@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — Fisher information under the speckle-noise model; pre-register experiment 6b
+- **What:** `HiddenSpeedFisher` takes one noise variance per pixel as well as one value. `scripts/fisher_skull_speed3d.py` gets `--noise signal`: the variance is `a + b ybar^2`, at its best for the true operator (`fit_signal_noise`). The Slurm wrapper passes `EXTRA_ARGS`. Adds the pre-registration of experiment 6b (the Fisher count with this model, 200 Lanczos steps).
+- **Why:** experiment 6 counted with one noise variance, which experiment 7 showed ranks skulls wrongly; the plan fixed a recount if experiment 8a worked, and it did.
+- **Evals:** none. The Fisher unit test now also runs with a per-pixel variance against finite differences.
+- **Files:** `src/neurosim/recon/skull_speed3d.py`, `scripts/fisher_skull_speed3d.py`, `scripts/adroit/fisher_speed.slurm`, `tests/unit/recon/test_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — Reconstruct with experiment 8's skull estimates
 - **What:** experiment 8's final operators through the Gaussian-prior MAP (Adroit job 3509887) and diffusion by projection (3509888). Noise-free MAP R² rises from 0.469 with experiment 4's estimate to 0.775 (8a) and 0.773 (8b), above the σ = 1 mm reference (0.701). Diffusion goes from 0.129 to 0.166 and 0.175, still limited by its recipe. Single noisy images score the same with every operator (R² about 0.007). Table in `docs/PLAN-skull-speed.md`.
 - **Why:** to measure what the better estimate is worth in reconstruction.

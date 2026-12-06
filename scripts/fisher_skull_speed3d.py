@@ -8,8 +8,10 @@ At the subject's true medium, with rays frozen there, the Fisher information of 
 `skull_das` images in the white noise `z` of the Gaussian hidden-speed prior
 (`recon.skull_speed3d.HiddenSpeedFisher`), and its largest eigenvalues from `--steps`
 Lanczos products (`recon.skull_speed3d.lanczos`). The noise variance is the evidence's best
-for the images under the true frozen operator (`recon.volume_inverse.operator_evidence`,
-fine grid), so this is the information of the run's images under the evidence's model. In
+for the images under the true frozen operator, so this is the information of the run's
+images under the evidence's model: one variance (`--noise constant`,
+`recon.volume_inverse.operator_evidence`, fine grid) or the speckle form `a + b ybar^2`
+(`--noise signal`, `recon.evidence_torch.fit_signal_noise`; D-035 experiment 8). In
 `z` the prior is `N(0, I)`: each eigenvalue above 1 is one combination of the hidden speed
 the images set better than the prior does.
 
@@ -55,7 +57,7 @@ from neurosim.head.ablations import remove_hidden_sound_speed
 from neurosim.head.generate import generate_head
 from neurosim.head.materials import skull_mask
 from neurosim.recon.control3d import load_subject, noisy_images
-from neurosim.recon.evidence_torch import prior_tensors
+from neurosim.recon.evidence_torch import fit_signal_noise, prior_tensors, signal_noise_variance
 from neurosim.recon.forward3d import delay_model_3d, pd_operator_3d
 from neurosim.recon.skull_speed3d import HiddenSpeedFisher, gaussian_hidden_speed, lanczos
 from neurosim.recon.volume_inverse import (
@@ -81,6 +83,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--out", required=True)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--modes", type=int, default=12)
+    parser.add_argument("--noise", choices=("constant", "signal"), default="constant",
+                        help="one noise variance, or one growing with the signal")
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args(argv)
     start = time.time()
@@ -120,18 +124,30 @@ def main(argv: list[str]) -> int:
     residual = torch.from_numpy(travel_times(rays, 1.0 / speed) - straight).to(device, torch.float32)
     with torch.no_grad():
         operator = pd_operator_3d(model, residual).cpu().numpy().astype(np.float64)
-    fit = operator_evidence(operator / floor[:, None], images, prior_np, subject.cell_volume,
-                            GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
+    evidence_prior = prior_tensors(prior_np, device)
+    if args.noise == "signal":
+        images_t = torch.from_numpy(images).to(device)
+        noise_fit = fit_signal_noise(torch.from_numpy(operator / floor[:, None]).to(device), images_t,
+                                     evidence_prior, subject.cell_volume)
+        noise = {"signal_noise": {"log_evidence": noise_fit.log_evidence,
+                                  "electronic": noise_fit.electronic, "speckle": noise_fit.speckle}}
+        variance = signal_noise_variance(images_t.mean(dim=1).cpu(),
+                                         torch.tensor(noise_fit.electronic),
+                                         torch.tensor(noise_fit.speckle)).numpy()
+    else:
+        fit = operator_evidence(operator / floor[:, None], images, prior_np, subject.cell_volume,
+                                GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
+        noise = {"sigma": fit.sigma, "evidence_at_grid_edge": fit.at_grid_edge}
+        variance = fit.sigma**2
     fisher = HiddenSpeedFisher(rays, model, prior_hidden, speed, straight,
-                               torch.from_numpy(1.0 / floor), prior_tensors(prior_np, device),
-                               subject.cell_volume, float(images.mean()), fit.sigma**2,
+                               torch.from_numpy(1.0 / floor), evidence_prior,
+                               subject.cell_volume, float(images.mean()), variance,
                                images.shape[1])
     setup_seconds = time.time() - start
-    print(json.dumps({"setup_seconds": setup_seconds, "sigma": fit.sigma,
-                      "evidence_at_grid_edge": fit.at_grid_edge}), flush=True)
+    print(json.dumps({"setup_seconds": setup_seconds, **noise}), flush=True)
 
     result = {
-        "sigma": fit.sigma, "evidence_at_grid_edge": fit.at_grid_edge, "prior_std": prior_hidden.std,
+        **noise, "prior_std": prior_hidden.std,
         "n_parameters": int(speed.size), "n_images": int(images.shape[1]), "args": vars(args),
         "setup_seconds": setup_seconds,
         **{k: run_provenance[k] for k in ("config_hash", "root_seed", "git_commit")},

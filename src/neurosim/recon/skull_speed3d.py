@@ -31,7 +31,9 @@ evidence_torch.image_moments`), so the Fisher information of `n` images in `z` i
     F = n [ J_mu^T S^-1 J_mu + 1/2 (d S)^T (S^-1 (x) S^-1) (d S) ],
     F_ij = n [ d_i mu^T S^-1 d_j mu + 1/2 tr(S^-1 d_i S S^-1 d_j S) ],
 
-with the rays frozen at the linearisation medium and the noise variance fixed. In `z` the
+with the rays frozen at the linearisation medium and the noise variance fixed (one value,
+or one per pixel as in `recon.evidence_torch.signal_noise_variance`, which depends on the
+data and not on the speed). In `z` the
 prior is `N(0, I)`, so the eigenvalues of `F` compare with 1: a direction with eigenvalue
 above 1 is set more by the images than by the prior. `F` is never formed: a product `F v`
 is the directional derivative of `(mu, S)` along `v` (forward mode, `recon.forward3d.
@@ -133,13 +135,13 @@ class HiddenSpeedFisher:
     `c_ref` of every ray [s], (n_elements, n_points); scale: factor of each operator row
     into the images' units, (n_pix,) (one over the noise floor); evidence_prior: from
     `recon.evidence_torch.prior_tensors`; cell_volume [m^3]; image_mean: mean of the
-    images; noise_variance: `v` [images' units squared].
+    images; noise_variance: `v` [images' units squared], one value or one per pixel (n_pix,).
     """
 
     def __init__(self, rays: FrozenRays, model: DelayModel3D, prior: GaussianHiddenSpeed,
                  speed: np.ndarray, straight: np.ndarray, scale: torch.Tensor,
                  evidence_prior: tuple[torch.Tensor, torch.Tensor, float], cell_volume: float,
-                 image_mean: float, noise_variance: float, n_images: int) -> None:
+                 image_mean: float, noise_variance: float | np.ndarray, n_images: int) -> None:
         device, real = model.greens.device, model.node_weights.dtype
         self.rays, self.model, self.prior, self.n_images = rays, model, prior, n_images
         self.shape = speed.shape
@@ -148,7 +150,7 @@ class HiddenSpeedFisher:
         self.residual = torch.from_numpy(times - straight).to(device, real).requires_grad_(True)
         scale = scale.to(device, torch.float64)
         image_mean_t = torch.tensor(image_mean, dtype=torch.float64, device=device)
-        variance = torch.tensor(noise_variance, dtype=torch.float64, device=device)
+        variance = torch.as_tensor(noise_variance, dtype=torch.float64, device=device)
 
         def moments(operator: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
             return image_moments(operator.double() * scale[:, None], evidence_prior, cell_volume,
