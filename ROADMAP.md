@@ -268,6 +268,18 @@ All images of one sample share their noise draws (common random numbers): on the
 
 (3) The CT-predicted operator is 135 to 218 times too dim. A single factor of the operator is estimated from the data (`operator_gain`: the mean image over the operator's prediction for the prior's mean volume, within 10 % of the best factor), and CT-guided methods may use the calibrated operator. Why the CT-derived skull attenuates about 22 dB more than the true one is a simulator question in its own right, opened as a ROADMAP item.
 
+**D-035 — Estimate the skull's hidden speed by posterior sampling with the physics in the loop.** *Decided 4 Dec by the user, choosing among three routes after step 5's first experiments (docs/PLAN-skull-speed.md, section 7).*
+The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated from the subject's own ultrasound images. The other routes are set aside. A map learned from CT to speed cannot predict this part: in the simulator it is drawn independently of the porosity, and ten exact prior draws all scored below leaving it out. A network trained to read the speed off the data directly is set aside for now, because it needs thousands of simulated subjects and cannot show when it is wrong.
+- **Unknown:** `hidden_c` on a 1 mm grid inside the skull of the acoustic box. Experiment 1 showed the operator needs it at about 1 mm.
+- **Likelihood:** the marginal likelihood (evidence) of all of a subject's images, with the blood volume integrated out under the Gaussian prior (`recon.volume_inverse`), which experiment 2 showed peaks at the true skull. The blood volume is not sampled jointly with the speed at first. With the run's noise each image's blood volume is nearly unconstrained (per-image R^2 about 0.01 even with the true operator), and in blind deconvolution the joint maximum over image and blur prefers wrong blurs while integrating the image out does not (Levin, Weiss, Durand and Freeman, CVPR 2009 and 2011). The blood volume is reconstructed afterwards from the speed samples with the existing diffusion by projection (D-034). The joint form of blind posterior sampling (BlindDPS: Chung et al., CVPR 2023) is kept as a later comparison.
+- **Forward model:**
+  - Rays are frozen in the current medium and updated in an outer loop, about three times from the CT-visible skull (experiment 3).
+  - Along frozen rays travel time is linear in the slowness. The delays and their gradient are computed without a matrix, by integrating along the rays and by the adjoint (spreading along the same rays), with the tracer's own stepping.
+  - Amplitudes and absorption stay at the frozen rays' values: with the true ones the operator gains only 0.02 in PSF correlation.
+  - The operator is assembled in torch with automatic differentiation, on a GPU. Only the medium's Green's functions depend on the speed; the beamformer weights and the reference Green's function are fixed.
+- **Prior on `hidden_c`:** first a Gaussian field with the simulator's statistics (correlation length and RMS: an oracle on the statistics, not on the field). Then the learned conditional diffusion prior (`recon.speed_prior`), with the evidence's gradient as guidance.
+- **First test:** subject 0, with criteria fixed before the run, and the Fisher information of the evidence at the true skull to count how many combinations of `hidden_c` the data determine.
+
 **D-036 — Score what a decoder would use: an averaged acquisition, and maps of condition averages.** *Proposed 4 Dec (written by Claude at the user's request to improve the scores; the three settings are the user's to confirm).*
 With the run's acquisition (0.4 s of frames per image, one image per second) an image holds 1.2 to 2.1 independent speckle looks, and every score against the ground truth is near zero for every series, the no-skull reference included (change log, 3 Dec, D-030). In the page's noise lab three measurement settings took the demo subject's decoding R^2 from about 0.1 to 0.8-0.9 (change log, 3 Dec, D-031). They are now a named preset, `configs/lab_averaged.yaml`, scored on every subject by `scripts/decode_sim3d.py --lab`:
 - acquisition time per image 2.5 times the run's: 1.0 s, the whole time between images;
@@ -298,6 +310,230 @@ For 1, `scripts/adroit/recon3d_control.slurm` exports a subject's operators and 
 ---
 
 ## 3. Change log
+
+### 2026-12-06 — Merge `feat/speed-prior` into the handoff branch; decisions renumbered; one operator metric
+- **What:** this branch (`feat/combined-decoding-speed-prior`) is `feat/averaged-decoding` with `feat/speed-prior` (at `97c761b`) merged in, so the averaged-acquisition scoring and the skull-speed work are in one tree. Nothing was pushed to either of those branches.
+  - **Decisions renumbered.** Both branches defined D-035 on 4 Dec. `feat/speed-prior`'s D-035 (the skull's hidden speed from the data) keeps its number; this branch's D-035, D-036 and D-037 are now **D-036** (averaged acquisition and condition-average maps), **D-037** (the three single-change tests) and **D-038** (the filtered decoder; 12 dB less blood echo for 1 MHz), in the ROADMAP, the code, the configs and `HANDOFF.md`. The commit messages of 4 Dec still carry the old numbers.
+  - **Duplicate removed.** `recon.volume_inverse.operator_mismatch` (this branch, 4 Dec) and `recon.metrics.operator_agreement` (`feat/speed-prior`, 3 Dec) measured the same thing: the gain, the relative error after one gain, and the mean row correlation of a model operator against the true one. `operator_mismatch` and its two unit tests are removed; `scripts/recon3d_control.py` prints `operator_agreement` (gain in dB, `shape_error`, `psf_correlation`) and still saves it as `operator_mismatch.json`. The 4 Dec entries below that name `operator_mismatch` describe the removed function; its `relative_error` is `shape_error`, its `row_correlation` is `psf_correlation`.
+  - **Change log order.** The 4 Dec entries of this branch sit below `feat/speed-prior`'s 4 Dec entries (they were written earlier that day).
+- **Why:** the user asked for the two lines of work to be combined, with `feat/speed-prior` as the base to build on.
+- **To know when reading the 4 Dec entries of this branch:** they were written without knowledge of `feat/speed-prior`. Their conclusion that calibration from the ultrasound data "does not work yet" is about the 2D image-criterion calibration (D-023) on its eval scenes. In 3D, D-035's evidence-based refinement with a speckle-noise model does recover the skull (experiments 8 and 9). `HANDOFF.md` section 4.2 is superseded by that; section 0 of `HANDOFF.md` says so.
+- **Not done:** no full-size run of anything from this branch; the refined skull operators of D-035 have not been scored under the averaged acquisition of D-036, which is the experiment that joins the two.
+- **Evals:** none changed or run. **Unit tests:** 953 pass on the merged tree (Linux, 2 cores); `test_tissue_displacement_is_a_function_of_absolute_time` left out, which fails on untouched `main` there (a last-digit mismatch in an exact comparison). `scripts/recon3d_control.py` checked on a reduced subject: it prints shape error 0.969 and PSF correlation 0.334 for the delays-only CT operator, the 0.969 and 0.33 of the 4 Dec entry. **Files:** merge of 52 files from `feat/speed-prior`; by hand `ROADMAP.md`, `scripts/recon3d_control.py`, `scripts/adroit/recon3d_control.slurm`, `scripts/adroit/README.md`, `HANDOFF.md`, `src/neurosim/recon/volume_inverse.py` and `tests/unit/recon/test_volume_inverse.py` (theirs).
+
+### 2026-12-06 — Experiment 11b: the guided prior with a preconditioned proximal step (pre-registered)
+- **What:** `recon.skull_speed3d.proximal_lbfgs` takes an optional `basis = (move, shape)`: the step `x − anchor = move(z)` is optimised over `z` (one function for both cases, no copy). `scripts/guide_skull_speed3d.py --step-basis skull` steps in the white noise of 8a's Gaussian hidden-speed prior, restricted to the skull; `voxels`, the default, is experiment 11's step unchanged. Pre-registers experiment 11b in `docs/PLAN-skull-speed.md`: the skull basis, 6 steps of 30 evaluations, refreeze every 2, with experiment 11's criteria and a check of the diagnosis (first move at least 10 times experiment 11's).
+- **Why:** experiment 11's proximal steps moved the map by 2 to 4 m/s, too little to test the learned prior.
+- **Files:** `src/neurosim/recon/skull_speed3d.py`, `scripts/guide_skull_speed3d.py`, `tests/unit/recon/test_skull_speed3d.py` (new test: the basis step solves the restricted quadratic proximal problem in closed form), `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No eval changes.
+
+### 2026-12-06 — Experiment 11 result: the image guidance does not move the learned prior
+- **What:** records experiment 11's guided draw in `docs/PLAN-skull-speed.md` (Adroit jobs 3510779 and 3510780; commit a1480c3). **Fails:** final PSF correlation 0.462 (band: below 0.6), against 0.469 for the prior's mean, so the images add nothing (bar: +0.10). The proximal evidence steps move the map by only 2 to 4 m/s RMS each, and the denoiser returns to the prior's mean between steps.
+- **Diagnosis, to test:** `recon.skull_speed3d.proximal_lbfgs` restarts L-BFGS cold at every step (first step scaled by the gradient's L1 norm) with 8 evaluations, on raw voxels; 8a used 30 evaluations per restart on a whitened variable. The fix (preconditioned or warm-started proximal step) is a new pre-registered experiment, 11b, not run.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 11: the trained speed prior's unguided scores
+- **What:** records the first training of the conditional speed prior (Adroit job 3510683, 20 000 steps, 81 min on an A100; dataset array 3510682, 39 heads) in `docs/PLAN-skull-speed.md`. Unguided, it removes most of the CT formula's mean error in the skull and lowers the RMS error by 10 to 30% on subject 0 and the 4 held-out heads (344 to 310 m/s on subject 0). Its spread is far too small (95% coverage 0.33 to 0.42), and its held-out loss at the lowest noise level rose after step 11 000 while training kept the last weights.
+- **Opened:** keep the best held-out checkpoint in `scripts/train_speed_prior.py` (not changed now: experiment 11's guided run uses the registered weights).
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 10 result: knowing the blood does not improve the skull
+- **What:** records experiment 10's oracle runs in `docs/PLAN-skull-speed.md` (Adroit jobs 3510649 to 3510652; commit bc22cb0). With the subject's own blood prior (10a) the final PSF correlation is 0.931 and the correlation with `hidden_c` 0.764; with the blood known (10b) 0.920 and 0.748. Both are below 8a (0.942, 0.826) and far below the pre-registered bar (0.97 or 0.876). By the pre-registered rule, blood-side diffusion (step 2 of the proposal) is dropped.
+- **Also seen:** both oracles were still improving at their last ray update, and neither final skull scores above the true skull's evidence (8a's did), which points to the training heads' blood prior as the cause of experiment 9's overshoot. Their operators give a better noise-free MAP R² (0.837 against 0.775).
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 9 result: the refinement generalises to subjects 1 and 2
+- **What:** records experiment 9's result in `docs/PLAN-skull-speed.md` (Adroit jobs 3510092, 3510093, 3510095, 3510096; commit bc22cb0). Experiment 8a's refinement, run unchanged, **works** on both new subjects by its pre-registered band: final PSF correlation 0.895 (subject 1, from 0.727) and 0.939 (subject 2, from 0.490), so the method generalises. The final operators also give the best noise-free MAP R² (0.855 and 0.854, against 0.773 and 0.640 for the CT formula).
+- **Also seen:** the speed is recovered less well than on subject 0 (correlation with `hidden_c` 0.60 and 0.67 against 0.83), and on both subjects the final skull's evidence exceeds the true skull's, so the fit passes the truth; experiment 10's oracle runs test whether the blood prior causes it.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 11: the learned speed prior guided by the images; a shared skull-fit setup
+- **What:**
+  - **New script:** `scripts/guide_skull_speed3d.py` (`scripts/adroit/guide_speed.slurm`) samples the conditional speed prior given the CT with a proximal evidence step at every reverse step (DiffPIR).
+  - **New functions:**
+    - `recon.skull_speed3d.proximal_lbfgs`, the proximal step.
+    - `recon.skull_speed3d.frozen_operator`, speed to operator along frozen rays.
+    - `recon.speed_prior.speed_tensor` (differentiable; `to_speed` now uses it).
+    - `recon.speed_prior.load_speed_prior`, moved from `scripts/sample_speed_prior.py`.
+    - `recon.control3d.run_ct`, the run's CT, moved from the same script.
+  - **New module:** `recon.skull_fit3d` holds the subject setup that `refine_skull_speed3d.py` wrote inline: media, geometry, beamformer, images, frozen rays and re-traced operators. The refinement now uses it, unchanged in behaviour.
+  - **Changed hook:** `GaussianDiffusion.sample`'s `project` hook now also receives the timestep. The DDNM projection of `recon.volume_dps` ignores it.
+  - **Pre-registration** of experiment 11. The speed-prior dataset (40 heads) and training are submitted (Adroit 3510682, 3510683).
+- **Why:**
+  - The user asked to queue the proposal's step 3 alongside experiment 10.
+  - The second shared script would otherwise have repeated the refinement's setup and physics chain.
+- **Evals:** none.
+- **Tests:**
+  - `test_skull_speed3d.py`:
+    - The frozen operator equals the operator of the frozen travel times and has a finite gradient.
+    - The proximal step solves a quadratic proximal problem.
+  - `test_diffusion.py`: the projection hook receives every sampling timestep.
+  - All unit tests pass (938).
+- **Files:**
+  - Library: `src/neurosim/recon/{skull_fit3d,skull_speed3d,speed_prior,control3d,diffusion,volume_dps}.py`.
+  - Scripts: `scripts/{guide_skull_speed3d,refine_skull_speed3d,sample_speed_prior}.py`, `scripts/adroit/guide_speed.slurm`.
+  - Tests: `tests/unit/recon/{test_skull_speed3d,test_diffusion}.py`.
+  - Records: `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-06 — Experiment 10: the refinement with the blood volume known (oracle bounds)
+- **What:**
+  - `recon.evidence_torch.complete_data_log_likelihood`: the likelihood of images whose blood volumes are known, with the gain from the data as in the evidence.
+  - `--blood {prior,subject,known}` in `scripts/refine_skull_speed3d.py`: the training heads' Gaussian, a Gaussian of the subject's own true volumes, or the true volumes.
+  - The pre-registration of experiment 10 (10a: subject Gaussian; 10b: known volumes), chosen by the user.
+- **Why:** 10b bounds what any better blood estimate (diffusion EM, joint sampling) could do for the skull, before any of it is built.
+- **Evals:** none.
+- **Tests:** two unit tests in `tests/unit/recon/test_evidence_torch.py`:
+  - With a prior of no spread, the evidence equals the complete-data likelihood.
+  - The complete-data likelihood equals scipy's normal density, whatever the operator's scale.
+  - All recon unit tests pass (226).
+- **Files:** `src/neurosim/recon/evidence_torch.py`, `scripts/refine_skull_speed3d.py`, `tests/unit/recon/test_evidence_torch.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-06 — Propose how to bring diffusion priors into the skull fit
+- **What:** a proposal in `docs/PLAN-skull-speed.md`, from published blind inverse problem methods (BlindDPS, GibbsDDRM, Fast Diffusion EM, LatentDEM, Rozet et al. 2024). The proposed order:
+  1. Oracle bounds (experiment 10: this subject's own Gaussian blood prior; known blood volumes).
+  2. Then diffusion EM on the blood, warm-started from 8a, only if the bounds show headroom.
+  3. Independently, the evidence-guided diffusion skull prior that D-035 already planned.
+- **Why:** the user asked whether guidance could combine the skull fit with the diffusion reconstruction. Nothing is decided or run.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-06 — Record run B3: with the speckle-noise model, the noise-free fit reaches PSF correlation 0.960
+- **What:** the result of run B3, run B on noise-free images with the speckle-noise evidence (refinement job 3509889, scoring job 3510246).
+  - The final operator's PSF correlation is 0.960, against the 0.79 criterion. Run B reached 0.69.
+  - The correlation with `hidden_c` is 0.836.
+  - The noise-free MAP R² is 0.750.
+- **Why:** run B3 tested whether run B's limit was its noise model. It was, so run B's earlier reading is withdrawn.
+- **Known defect:** on noise-free images, `fit_signal_noise`'s refit in the refinement script's scoring step fails a Cholesky factorisation. The noisy-image runs are not affected. B3's operators were scored with the one-noise-level evidence instead.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — Record experiment 6b: the images determine about 140 directions of `hidden_c`
+- **What:** the result of experiment 6b, the Fisher count under the speckle-noise model, with 200 Lanczos steps (Adroit job 3510086).
+  - At step 100, `N1` = 74, against experiment 6's 77.
+  - At step 200, `N1` = 141, and it stopped rising from step 174. The degrees of freedom come to 140.
+- **Why:** pre-registered once 8a worked. It bounds how much of `hidden_c` the images can resolve.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — Pre-register experiment 9: the refinement on subjects 1 and 2
+- **What:** the pre-registration of experiment 9, which runs experiment 8a's refinement unchanged on two more subjects. Adds `scripts/adroit/subject3d.slurm` (simulate a subject and export its operators into `outputs/subjects/seed<n>`). `refine_speed.slurm` and `score_operators.slurm` take `SEED`, subject 0 by default. The existing multi-seed runs used an older config, so the subjects are simulated again.
+- **Why:** every result of D-035 so far is from subject 0.
+- **Evals:** none.
+- **Files:** `scripts/adroit/subject3d.slurm`, `scripts/adroit/refine_speed.slurm`, `scripts/adroit/score_operators.slurm`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — Fisher information under the speckle-noise model; pre-register experiment 6b
+- **What:** `HiddenSpeedFisher` takes one noise variance per pixel as well as one value. `scripts/fisher_skull_speed3d.py` gets `--noise signal`: the variance is `a + b ybar^2`, at its best for the true operator (`fit_signal_noise`). The Slurm wrapper passes `EXTRA_ARGS`. Adds the pre-registration of experiment 6b (the Fisher count with this model, 200 Lanczos steps).
+- **Why:** experiment 6 counted with one noise variance, which experiment 7 showed ranks skulls wrongly; the plan fixed a recount if experiment 8a worked, and it did.
+- **Evals:** none. The Fisher unit test now also runs with a per-pixel variance against finite differences.
+- **Files:** `src/neurosim/recon/skull_speed3d.py`, `scripts/fisher_skull_speed3d.py`, `scripts/adroit/fisher_speed.slurm`, `tests/unit/recon/test_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — Reconstruct with experiment 8's skull estimates
+- **What:** experiment 8's final operators through the Gaussian-prior MAP (Adroit job 3509887) and diffusion by projection (3509888). Noise-free MAP R² rises from 0.469 with experiment 4's estimate to 0.775 (8a) and 0.773 (8b), above the σ = 1 mm reference (0.701). Diffusion goes from 0.129 to 0.166 and 0.175, still limited by its recipe. Single noisy images score the same with every operator (R² about 0.007). Table in `docs/PLAN-skull-speed.md`.
+- **Why:** to measure what the better estimate is worth in reconstruction.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 8: the speckle-noise refinement works (0.942); pre-register run B3
+- **What:** the skull-speed refinement with the signal-dependent noise evidence (Adroit jobs 3509341 and 3509342) reaches an operator PSF correlation of 0.942 (experiment 4, one noise variance: 0.602). That passes the 0.79 mark. The fitted `hidden_c` correlates 0.83 with the truth, with an RMS error of 141 m/s against the field's 260. The operator match rises at every ray update, and the fitted speckle level ends at the true skull's value. Both evidence checks miss narrowly: the final scores 4 per image above the true skull, on fitted and held-out images alike, so a small misspecification remains but no overfitting. Adds the pre-registration of run B3 (run B with the speckle-noise evidence), which checks whether run B's stall at 0.69 came from its noise model. Results and reading in `docs/PLAN-skull-speed.md`.
+- **Why:** experiment 7 showed the one-variance evidence ranked skulls wrongly. This tests whether fixing it fixes the estimate.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — Fix the signal-noise refinement on a GPU
+- **What:** the noise parameters of `scripts/refine_skull_speed3d.py` now live on the CPU with `z`, and their variance moves to the device. On a GPU, L-BFGS failed to gather the gradients of `z` (CPU) and the noise parameters (GPU) into one vector, so experiment 8a crashed after its first evaluation (Adroit job 3509240; 8b, 3509241, was cancelled). Commit 9015277 had moved the parameter to the device; experiments 4 and 5 ran before it and are unaffected.
+- **Why:** to run experiment 8.
+- **Evals:** none.
+- **Files:** `scripts/refine_skull_speed3d.py`, `ROADMAP.md`.
+
+### 2026-12-05 — What a better skull buys in reconstruction
+- **What:** experiment 4's operators and experiment 2's path operators through the Gaussian-prior MAP (Adroit job 3509023) and diffusion by projection (3509024). Noise-free, MAP R² rises slowly with PSF correlation (0.41 at 0.468, 0.47 for experiment 4's estimate at 0.602, 0.51 at 0.79) and steeply near the truth (0.70 at 0.958, 0.83 at 0.975); diffusion with the CT-guided recipe goes from 0.058 to 0.129 for experiment 4's estimate but only reaches 0.119 with a near-exact operator, so its recipe limits it. The CT formula's operator (PSF 0.404) gives the MAP 0.595, better than every estimate below PSF 0.88: PSF correlation misses something the reconstruction uses. With noise, single-image MAP scores are the same for every operator (R² about 0.01, the true one included). Tables in `docs/PLAN-skull-speed.md`.
+- **Why:** to measure what a better skull estimate is worth in reconstruction.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 5, run B2: a larger budget does not help
+- **What:** run B2 (noise-free, 5 ray updates of 40 evaluations; Adroit job 3508959) ends at PSF correlation 0.685 (run B: 0.692), its correlation with `hidden_c` falling from 0.62 to 0.52 while its evidence rises (13 464 against the truth's 25 000). Pre-registered reading: a local maximum or the frozen rays, not the budget. Table in `docs/PLAN-skull-speed.md`.
+- **Why:** run B2's criterion, fixed before run B's result.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 7 passes; experiment 8 set up (refinement with signal-dependent noise)
+- **What:** experiment 7 (Adroit job 3509022): with the noise variance `a + b ybar^2` the true skull's evidence (3576 per image) is above experiment 4's final skull's (3468) and the start's (3299), and peaks at the truth along experiment 2's path; all three criteria hold (with one variance the final skull led by 107). The fitted `b` at the truth (0.585) matches the run's measured speckle (0.60). `scripts/refine_skull_speed3d.py` gains `--noise signal` (`a`, `b` fitted along with `z`; every score also gets the signal-noise evidence); the history records `noise_parameters` instead of `sigma`. Experiment 8's criteria are fixed in `docs/PLAN-skull-speed.md` before its runs.
+- **Why:** experiment 7's pre-registered consequence of passing.
+- **Evals:** none.
+- **Files:** `scripts/refine_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 5, runs A and B: not overfitting (a misspecified likelihood), and the search stops near 0.70 without noise
+- **What:** results of `scripts/refine_skull_speed3d.py --hold-out` (Adroit job 3508899) and `--images clean` (3508900), commit 440235a. Run A: the final skull scores 1421 per image on 60 held-out noisy images, the true skull 1347, so a wrong skull explains unseen images better (not overfitting; the likelihood is misspecified); held-out evidence rises past the best update (PSF 0.652 at update 2, final 0.612), so it is no stopping rule. Run B: on noise-free images the true skull's evidence (25 000) is far above the final's (12 822), but the PSF correlation stops at 0.692 (0.711 after the first update, then slowly worse): the objective is right, the search stops on a lower maximum. Tables in `docs/PLAN-skull-speed.md`.
+- **Why:** experiment 5's criteria, fixed before the runs.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — Reconstructions with any skull_das operator; Adroit wrappers for scoring
+- **What:** `scripts/recon3d_dps.py` gains `--operators name=path ...` (each operator scored with the CT-guided row's recipe: one gain from the data, the Gaussian update at the D-033 mismatch level; the recipe is one local function shared with the CT row) and `--out`; volumes go next to the results file. `scripts/adroit/recon3d_dps.slurm` passes further arguments through and sets `PYTHONPATH` to the submitting checkout (it lacked the required `--prior-data`, so it could not run as written). New `scripts/adroit/score_operators.slurm` runs `scripts/score_operators3d.py` on CPUs.
+- **Why:** to measure what a better skull estimate buys in reconstruction (experiment 4's start and final operators, and experiment 2's path as a reference curve), on Adroit.
+- **Evals:** none.
+- **Files:** `scripts/recon3d_dps.py`, `scripts/adroit/{recon3d_dps.slurm,score_operators.slurm}`, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 7: an evidence whose noise grows with the signal
+- **What:** `recon.evidence_torch` takes a per-voxel noise variance, with the speckle form `signal_noise_variance` (`a + b ybar^2`, `ybar` the voxel's mean over the images) and `fit_signal_noise` (L-BFGS over `log a`, `log b` from three starts; the signal covariance is built once per operator; the Gaussian log-likelihood is one helper shared with `log_evidence`). `scripts/rank_noise_models3d.py` (`scripts/adroit/rank_noise_models.slurm`) scores operators under the one-variance and the signal-dependent noise models on the same images. `docs/PLAN-skull-speed.md` records why (run A's first held-out score: the fitted skull 1382.5 against the true one's 1347.2 on unseen images; the runs' noise variance `0.0056 + 0.60 s^2`, skewness 0.54) and fixes experiment 7's criterion before the run.
+- **Why:** experiment 4's wrong maximum is not overfitting but a misspecified likelihood: the evidence assumes one noise variance where speckle grows with the signal.
+- **Evals:** none. Unit tests: a per-voxel variance equal to a constant gives the constant's evidence; the fit recovers `a` and `b` of synthetic signal-dependent noise within a factor of two and beats every single variance. Unit suite: 933 passed.
+- **Files:** `src/neurosim/recon/evidence_torch.py`, `scripts/rank_noise_models3d.py`, `scripts/adroit/rank_noise_models.slurm`, `tests/unit/recon/test_evidence_torch.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 6: Fisher information of the images in the hidden speed
+- **What:** `recon.skull_speed3d.HiddenSpeedFisher` gives products with the Fisher information of a subject's images in the white noise `z` of the Gaussian hidden-speed prior, under the evidence's Gaussian image model (the mean and covariance of `recon.evidence_torch.image_moments`, now shared with `log_evidence`), with the rays frozen and the noise variance fixed. A product is the forward-mode derivative of the operator along a delay change (`recon.forward3d.pd_operator_jvp_3d`, `dH = 2 Re(conj(A) dA)`; the chunk loop and source interpolation are now shared with `pd_operator_3d`), whitened by the image covariance, pulled back by reverse mode and the frozen-ray adjoint. `recon.skull_speed3d.lanczos` finds the largest eigenvalues (full reorthogonalisation). `scripts/fisher_skull_speed3d.py` runs it at the true medium of subject 0 (`scripts/adroit/fisher_speed.slurm`); the reading of its counts is fixed beforehand in `docs/PLAN-skull-speed.md`. New seed stream `fisher_lanczos` (appended) for the Lanczos start.
+- **Why:** experiment 4's estimate fit the noise; the Fisher information counts how many combinations of the hidden speed the images can set at all, which decides whether to fit the field freely, a few of its directions, or lean on a learned prior.
+- **Evals:** none (a diagnostic). Unit tests: the operator's directional derivative matches a central difference; Fisher products match the Fisher matrix of central differences in a three-direction subspace (relative 7e-9); Lanczos matches `eigh`. Full unit suite: 931 passed.
+- **Files:** `src/neurosim/recon/{skull_speed3d.py,forward3d.py,evidence_torch.py}`, `src/neurosim/common/seeding.py`, `scripts/fisher_skull_speed3d.py`, `scripts/adroit/fisher_speed.slurm`, `tests/unit/recon/{test_skull_speed3d.py,test_forward3d.py}`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-05 — One helper for the subject's true medium
+- **What:** the subject's true medium on a grid, `apply_skull_effects(sample_frame(head, frame, grid, head.materials), cfg.effects)`, was written out in six scripts; it is now `data.volume.subject_medium_3d(head, frame, grid, cfg)`, used by all six (`refine_skull_speed3d.py`, `hidden_path3d.py`, `hidden_prior_ensemble3d.py`, `sample_speed_prior.py`, `speed_ceiling3d.py`, `make_speed_prior_dataset.py`). The scripts' outputs do not change. `data.volume.build_volume_scene` keeps its own sampling (it also samples the voxel grid from the same frame).
+- **Why:** CLAUDE.md section 2 (no duplication); found while adding a seventh copy for experiment 6.
+- **Evals:** none affected. Unit suite: 931 passed.
+- **Files:** `src/neurosim/data/volume.py`, the six scripts above, `ROADMAP.md`.
+
+### 2026-12-05 — D-035 experiment 5: held-out and noise-free refinements, criteria fixed before the runs
+- **What:** `scripts/refine_skull_speed3d.py` gains `--images clean` (fit the noise-free images `A X` in the noisy images' units) and `--hold-out` (fit the even-numbered images; score each ray update's frozen operator, and the start, final and true operators, on the odd-numbered ones too). The evidence scoring is one local function instead of an inline block. The Slurm script of experiments 4 and 5 moves into the repo as `scripts/adroit/refine_speed.slurm` (extra arguments through `EXTRA_ARGS`, 3.5 h limit). `docs/PLAN-skull-speed.md` fixes the criteria of experiment 5 before the runs: is experiment 4's wrong maximum overfitting to the noise draw, the noise itself, the search, or the objective.
+- **Why:** experiment 4's final skull scored above the true one; these two runs tell the causes apart. Run B2 (noise-free, 5 ray updates of 40 evaluations) was added before any result of run B, to tell a budget limit from a local maximum.
+- **Evals:** none.
+- **Files:** `scripts/refine_skull_speed3d.py`, `scripts/adroit/refine_speed.slurm`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-04 — D-035 first test (experiment 4): partial, 0.602; the evidence prefers a wrong skull
+- **What:** `scripts/refine_skull_speed3d.py` on subject 0 (Adroit job 3507478, commit 3853382, 119 min). Fitted to the 120 noisy images from the idealised CT, the re-traced operator reaches PSF correlation 0.602 (start 0.468; criteria fixed beforehand: 0.79 works, below 0.6 fails), so the result is partial. The final skull's evidence (1457 per image) is above the true skull's (1350), with the same scoring function, and the estimate correlates 0.39 with the true `hidden_c` at an RMS error (294 m/s) above the field's own RMS (260). The second ray update was closer to the truth (0.635, correlation 0.46) than the third. So the data carry information about the field, but the objective's maximum lies away from the truth. Next: the same run on noise-free images, and the Fisher information at the truth. Outputs and log are in `outputs/refine_speed/` (Mac and Adroit).
+- **Why:** the first test of D-035.
+- **Evals:** none.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-04 — D-035 refinement: fits a 20 GB GPU, beamformer built once
+- **What:** `recon.forward3d` sizes its frequency chunks to a quarter of the GPU's free memory (the CPU keeps the fixed size), so the demo's refinement fits the 20 GB GPU slices of Adroit's queue as well as an A100. `delay_model_3d` takes an optional `beamformer`, so `scripts/refine_skull_speed3d.py` builds the conventional beamformer's weights once instead of at every ray update, and logs the freeze and factor times of each update. Chunking changes only the rounding.
+- **Why:** the GPU queue had only 20 GB slices free; the A100s were all busy.
+- **Evals:** none affected. Unit tests unchanged and passing.
+- **Files:** `src/neurosim/recon/forward3d.py`, `scripts/refine_skull_speed3d.py`, `ROADMAP.md`.
+
+### 2026-12-04 — D-035: the differentiable chain from hidden speed to evidence; experiment 4 criteria
+- **What:**
+  - `fus.operators3d.operator_factors_3d`: the arrays `psf_operator_3d` multiplies, exported (as `fus.operators.operator_factors` in 2D).
+  - `recon.forward3d`: the dense 3D power Doppler operator in torch, differentiable in the bank's delays; frequency chunks are recomputed in the backward pass. Equal to `data.volume.dense_pd_operator` within 2e-4 of its peak; gradient equal to a central difference within 1e-6.
+  - `recon.evidence_torch`: the evidence of `recon.volume_inverse.log_evidences` with the data gain, by Cholesky, differentiable in the operator and the noise level (equal within 1e-10).
+  - `recon.skull_speed3d`: frozen travel times as a torch function (backward = the frozen-ray adjoint), and the Gaussian hidden-speed prior as filtered white noise. The filter is the simulator's own (`head.fields.grid_random_field`, checked equal). The scale follows from the CT-visible skull and r2, as in `head.microstructure.hidden_sound_speed`. The unknown lives on the medium grid (0.5 mm) inside the skull; its effective resolution is set by the prior's 3 mm correlation length, and it matches the grid of `recon.speed_prior`.
+  - `scripts/refine_skull_speed3d.py`: the first test of D-035 on subject 0. Its criteria are fixed in docs/PLAN-skull-speed.md (step 5, experiment 4) before the run.
+- **Why:** D-035.
+- **Evals:** none added (the unit tests check agreement with the existing numpy code; the physics is that of the evals already covering it).
+- **Files:** the modules and script above, `tests/unit/recon/test_forward3d.py`, `test_evidence_torch.py`, `test_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-04 — D-035: the skull's hidden speed from the data; travel times along frozen rays and their gradient; eval E-FUS-037 (failing)
+- **What:**
+  - D-035 (decided by the user): estimate `hidden_c` on a 1 mm skull grid from the subject's images, with the physics in the loop: the evidence of all images (blood volume integrated out) as the likelihood, a prior over the speed, rays frozen and updated in an outer loop, the operator in torch.
+  - `fus.backends.frozen_ray3d`: `freeze_rays` keeps the eikonal fields of a medium's bank (1.65 GB for the demo); `travel_times` integrates any slowness along those rays; `travel_time_gradient` is its adjoint, the gradient of a weighted sum of travel times with respect to every node's slowness; `frozen_bank` puts the frozen delays into the medium's bank. Demo timings (Mac): freezing 78 s, travel times 6.9 s, gradient 7.3 s. With the freezing medium's own slowness it gives back the bank's delays exactly, and with the true skull along CT-visible rays it reproduces experiment 3 (105.35 ns RMS).
+  - `fus.backends.bent_ray3d`: the ray step is now one function, `_advance`, used by the tracer and by the frozen rays, so both walk the same rays; `grid_bounds` and `ray_steps` replace the step settings computed inline; `trace_bent_rays3d` and `bent_ray3d_bank` take an optional `keep_field`. The bank is bit-identical to before (checked on a slab with 1.2 us of delay).
+  - **E-FUS-037 fails.** Along rays frozen in a tilted slab, a hidden-speed-like change (RMS 9 to 74 m/s) gives a mean error that is positive and grows as the square of the change (0.7, 2.5, 8.7, 33 ns), as Fermat's principle predicts. The spread around it, though, is first order: fitted exponent 1.23 against 1.6 to 2.4. Diagnosis:
+    - The spread does not shrink on a 0.25 mm grid. It is the same for rays along grid axes or diagonals and for oblique ones, so it is not the eikonal artefact of D-026.
+    - The likely cause is that the tracer's re-traced travel time is not stationary with respect to its own path. E-FUS-036, also failing, finds its times up to 0.085 period from the least-time value. To verify.
+  - **In practice:** the change of delays that frozen rays predict correlates 0.90 with the tracer's own change at every size, with an error of 43 to 49 % of it. Gradient steps go the right way, and each ray update makes the model exact again. This is enough to build the refinement on; the cause stays an open item.
+  - The registry row of E-FUS-037 was added with the generator's own row function: the result files of the other evals are not on this machine, and regenerating the whole file would have marked them "not built".
+- **Why:** D-035 needs travel times and their gradient for any candidate skull without re-tracing every time.
+- **Evals:** E-FUS-037 added (failing). E-FUS-029, 030 and 036 rely on the refactored tracer; its output is unchanged.
+- **Files:** `src/neurosim/fus/backends/frozen_ray3d.py`, `src/neurosim/fus/backends/bent_ray3d.py`, `tests/unit/fus/backends/test_frozen_ray3d.py`, `evals/fus/test_e_fus_037_frozen_ray_second_order.py`, `evals/REGISTRY.md`, `ROADMAP.md`, `docs/PLAN-skull-speed.md`.
 
 ### 2026-12-04 — Handoff: `HANDOFF.md` and the day's scratch scripts
 - **What:** `HANDOFF.md` at the repository root (state of the work, what to run on the cluster, the findings of 4 Dec, and the next steps in order), and `handoff/` with the scratch scripts, configs and outputs behind the four exploration entries below and the reduced runs of the three code entries. The entries below say those scripts were "not in the repository" and "handed to the user": from this commit they are in `handoff/explorations/` on this branch.
@@ -411,6 +647,58 @@ For 1, `scripts/adroit/recon3d_control.slurm` exports a subject's operators and 
 - **Seen on that run, to carry into the full-size tables:** with the preset *and* the measurement noise off, decoding R^2 is 0.876 for every series, not 1. The trailing average lags the response: the mean of the last 5 images follows a(t), a(t-1), ..., a(t-4), and a linear decoder cannot undo that from one averaged image. So the preset's ceiling is about 0.88 on this task design, and `--lab configs/lab_averaged.yaml --control` reports it for any run. A decoder given the last images as separate features, or a shorter average with a longer acquisition, would not pay this; not built.
 - **Evals:** none (no new physics claim; the noise model is the statistical tier's, E-FUS-022 and E-FUS-035). Unit tests, `tests/unit/recon/test_volume_metrics.py`: at the run's settings `lab_series` carries the run's truth and response; a draw is reproducible from the seed stream; without measurement noise every series decodes the response; the preset raises the decoding score of a synthetic run (by 0.30 to 0.64 over seeds 0 to 7; bar 0.2); a delayed response is scored against the delayed truth; the map of a clear signal is located.
 - **Files:** `src/neurosim/recon/volume_metrics.py`, `scripts/{decode_sim3d.py,plot_cases3d.py}`, `scripts/adroit/{decode_sim3d.slurm,README.md}` (the README gains a section on running the jobs on Della, not yet run there), `configs/lab_averaged.yaml`, `tests/unit/recon/test_volume_metrics.py`, `tests/unit/data/test_configs.py` (the preset loads and its acquisition fits between the demo's images), `ROADMAP.md`.
+
+### 2026-12-03 — Skull-speed plan, step 5: frozen rays are not accurate enough; prior draws do not help
+- **What:**
+  - Experiment 3 (scratch script on the Mac, commit 0b4741a, criterion fixed in that commit): rays traced through the CT-visible medium, with the true medium integrated along them, give delays 105 ns RMS from the true bank (limit 36 ns; the CT-visible medium's own rays: 327 ns) and an operator with PSF correlation 0.888 (limit 0.95). Both fail. The frozen times are 65 ns too long on average, the sign Fermat's principle predicts. A control (CT-visible medium along CT-visible rays) reproduces the CT-visible bank to float32 rounding, so the failure is ray bending, not the construction. The refinement needs ray updates in an outer loop.
+  - The same check with rays frozen halfway (a = 0.5; criterion fixed in commit 9bbadb0): delays 41.6 ns RMS (fails narrowly), operator PSF correlation 0.969 (passes). The error falls by 2.5 when the change halves, so about three ray updates along the path meet both criteria.
+  - Oracle prior ensemble (Adroit array 3504943, tasks 0 to 12): ten exact prior draws of `hidden_c` are unrelated to the true field (correlation −0.21 to 0.17) and all have lower evidence than the CT-visible map (1819 to 4357 per image against 5008, noise-free, coarse grid). Tasks 13 to 34 cancelled; rescoring on the fine grid is Adroit job 3505331.
+- **Why:** to decide whether a frozen-ray surrogate can carry the step-5 refinement, and whether sampling the prior can stand in for it.
+- **Evals:** none (diagnostics).
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
+### 2026-12-03 — Skull-speed plan, step 5: the operator needs `hidden_c` to 1 mm, and the noisy data can find it locally
+- **What:**
+  - Experiment 1 (Adroit array 3504934; side session): the operator rebuilt with the true `hidden_c` smoothed by σ reaches PSF correlation 0.994, 0.958, 0.790, 0.664, 0.553 at σ = 0.5, 1, 2, 3, 5 mm; the skull mean of `hidden_c` alone gives 0.458 (CT-visible: 0.468). So step 5 must estimate a field at about 1 mm, not the few global constants the plan first proposed.
+  - Experiment 2 (`scripts/hidden_path3d.py`, Adroit array 3505007, commit d858b32; scored on the Mac): along a × the true `hidden_c`, the evidence of the noisy images rises monotonically from a = 0 to 1 (592 to 1351 per image), peaks at the truth (a = 1.1: 1343, a = 1.25: 1220) and orders the smoothed maps as the PSF correlation does. All three conditions fixed before the run hold (docs/PLAN-skull-speed.md, section 7): a refinement guided by the data is worth building.
+  - **A scoring error, found and fixed before concluding:** maximising the evidence over the 17-level noise grid of `scripts/recon3d_control.py` (steps of ×1.78) costs up to about 400 per image (n (Δ ln σ)² with n = 4913), more than the differences between operators, and made the noisy path non-monotone (conditions 1 and 2 failed). `recon.volume_inverse.EVIDENCE_COMPARISON_GRID` (321 levels, same range) resolves the maximum to under 1 per image and is used wherever evidences are compared (`scripts/score_operators3d.py`, `scripts/hidden_prior_ensemble3d.py`). The criterion is unchanged; both scorings are kept. The reconstruction control keeps its coarse grid, so its results do not change.
+  - With the run's noise, the per-image Gaussian MAP R² is about 0.01 for every operator, the true one included (1.00 noise-free): the noise-free control (D-033) hides how much the noise alone costs.
+  - Timing (Mac): one rebuild is a 69 s bank (almost all eikonal solving; tracing is 0.2 s per 83 elements) plus 76 s of operator assembly.
+- **Why:** to decide what step 5 has to estimate and whether the data can guide it.
+- **Evals:** none (diagnostics).
+- **Files:** `docs/PLAN-skull-speed.md`, `src/neurosim/recon/volume_inverse.py`, `scripts/score_operators3d.py`, `scripts/hidden_prior_ensemble3d.py`, `ROADMAP.md`.
+
+### 2026-12-03 — Skull-speed plan, step 5 tooling: hidden-speed ensembles, evidence scoring, a conditional speed prior
+- **What:**
+  - `scripts/hidden_prior_ensemble3d.py`: rebuilds the `skull_das` operator for exact prior draws of `hidden_c` given the true porosity (streams `("hidden_soundspeed", k)`, k ≥ 1), or for draws of a learned prior, and scores each against the truth and the data; an aggregate step adds the mean operator and the evidence-weighted MAP. The ceiling of "sample from a prior given the CT, weight by the data".
+  - `scripts/hidden_path3d.py`: operators along a path from the CT-visible skull to the true one (`alpha_<a>`: a times the true `hidden_c`; `sigma_<s>mm`: `hidden_c` smoothed in the skull). `scripts/score_operators3d.py` scores saved operators against the truth and against both the noise-free and the noisy images of the run.
+  - `recon.volume_inverse.operator_evidence`: one gain from the data, then the type-II maximum-likelihood evidence and the Gaussian-prior MAP, the rule of `scripts/recon3d_control.py`, now shared. `recon.control3d.noisy_images`: the run's simulated power Doppler images in the control's units (divided by the noise floor, minus its expected power of 1; on seed 0 a fit gives slope 1.002, offset 1.000).
+  - `recon.speed_prior`, `scripts/make_speed_prior_dataset.py`, `scripts/train_speed_prior.py`, `scripts/sample_speed_prior.py`: a conditional diffusion model of the speed residual (true minus the CT formula's map) given the CT, on the acoustic box; `UNetConfig.in_channels` lets the U-Net take conditioning channels (default 1: existing checkpoints load unchanged). Not trained yet.
+  - Duplication removed: the inverse settings copied in four scripts (`GCV_ALPHAS`, `GAUSSIAN_PRIOR_COMPONENTS`, `EVIDENCE_SIGMA_GRID`) now live in `recon.volume_inverse`; `mismatch_sigma` moved there from `recon.volume_dps` (plain numpy, so the CPU-only control script no longer imports torch through it).
+- **Why:** step 5 of docs/PLAN-skull-speed.md, after step 1 showed a CT-only map cannot fix the operator.
+- **Evals:** none (diagnostics). Unit tests: `tests/unit/recon/test_speed_prior.py`, `test_control3d.py`, and `operator_evidence` in `test_volume_inverse.py`; 912 unit tests pass.
+- **Files:** the scripts and modules above, `src/neurosim/recon/unet.py`, `src/neurosim/recon/volume_dps.py`, `scripts/recon3d_control.py`, `scripts/recon3d_dps.py`, `scripts/plot_recon3d.py`, the tests, `ROADMAP.md`.
+
+### 2026-12-03 — Skull-speed plan, step 1: a CT-only speed map cannot fix the operator
+- **What:** step 1 of docs/PLAN-skull-speed.md run on subject 0 (`scripts/speed_ceiling3d.py`, commit 7d4dc64, Adroit array 3504906). The `skull_das` operator rebuilt through the CT-visible speed (true speed minus `hidden_c`, true density and absorption) has PSF correlation 0.468 with the true operator, against 0.404 for the exported CT operator. The rebuild through the true medium reproduces the true operator (PSF correlation 1.000, shape error 1e-4). The plan's gate (≤ 0.6, fixed before the run) says most of the gap is `hidden_c`: steps 2 to 4 are skipped, and step 5 (estimating the speed from the ultrasound data) is next, pending the user's decision. A delay proxy on four held-out subjects agrees: straight-column travel times differ from the truth by 240 to 285 ns RMS across the box for the CT map, of which 235 to 263 ns is `hidden_c` and 89 to 102 ns the CT's own error (period 500 ns). An exploratory first look at step 2 (scratch scripts, fitted on seeds 1 to 4) found that recalibrating HU_bone and c_bone removes the CT's slow bias (2314 → 2470 m/s against 2516) but not the delay pattern (95 → 100-115 ns), and that Wiener sharpening has little to gain (fitted CT blur σ = 0.56 voxel in-plane, 0.42 along z). The skull is too thick mostly because the CT scans material fractions taken from 1 mm voxel-centre labels, with no partial volume, while the acoustic medium's edges come from the signed distance at 0.5 mm; recorded in the plan as a limitation of the CT model (D-028).
+- **Why:** the plan's first gate decides whether CT-only work is worth doing.
+- **Evals:** none added or changed (a diagnostic). The plan's proposed E-DATA-015 and E-DATA-016 are not built, since steps 2 to 4 are skipped.
+- **Files:** `docs/PLAN-skull-speed.md` (status line, section 7), `ROADMAP.md`.
+
+### 2026-12-03 — Step-1 tooling of the skull-speed plan: CT-visible speed and operator agreement
+- **What:**
+  - `head.ablations.remove_hidden_sound_speed`: the medium with `hidden_c` taken out of the sound speed, the most a CT-only speed map can recover; density and absorption unchanged.
+  - `recon.metrics.operator_agreement`: the gain (dB), shape error and PSF correlation of a predicted operator against the true one, the metric of the plan's section 2 and of the proposed E-DATA-016. It replaces the scratch scripts' version, which averaged every 7th row; on the exported operator of seed 0 every row gives PSF correlation 0.404 (0.40 strided), gain +19.8 dB, shape error 0.957, as before.
+  - `scripts/speed_ceiling3d.py`: rebuilds the `skull_das` operator through the CT-visible medium (or the true one, as a check) and scores it; also reports the speed maps' errors on the medium box.
+- **Why:** step 1 of docs/PLAN-skull-speed.md, the gate that decides whether CT-only work is worth doing.
+- **Evals:** none (a diagnostic). Unit tests in `tests/unit/head/test_ablations.py` and `tests/unit/recon/test_metrics.py`.
+- **Files:** `src/neurosim/head/ablations.py`, `src/neurosim/recon/metrics.py`, `scripts/speed_ceiling3d.py`, the two test files, `ROADMAP.md`.
+
+### 2026-12-03 — Plan: a better skull sound-speed map (docs/PLAN-skull-speed.md)
+- **What:** a written plan, no code. Operator rebuilds on subject 0 (scratch scripts; Mac and Adroit job 3504887) swapped the CT-derived medium's maps for the true ones one at a time. True sound speed alone takes the CT-predicted operator's PSF correlation from 0.42 to 0.98; true density or absorption alone leaves it at about 0.4. So the sound-speed map, not absorption or density, causes the operator's shape error. The CT's bone is too slow (2333 vs 2474 m/s mean in true bone) and too thick (13 vs 11 voxels through the probe centre). The plan's first step measures how much of that gap a CT-only map could close at best, `hidden_c` aside. Hand-written correction, a learned CT-to-speed map, and estimation from the ultrasound data follow, each behind a gate fixed in the plan.
+- **Why:** CT-guided reconstruction fails (R^2 0.03) while the same method with the true operator reaches 0.99 (D-034).
+- **Evals:** none added. E-DATA-015 and E-DATA-016 are proposed in the plan, with thresholds.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
 
 ### 2026-12-03 — Metric panel and diffusion by projection (D-034); why the CT-predicted operator is too dim
 - **What:**

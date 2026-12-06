@@ -562,6 +562,39 @@ def travel_time_error(model_bank: GreensBank, true_bank: GreensBank, gauge: str)
     return weighted_delay_rms(model_delay - true_delay, weight, gauge)
 
 
+def operator_agreement(truth: np.ndarray, prediction: np.ndarray) -> dict[str, float]:
+    """How well a predicted power Doppler operator matches the true one, up to one gain.
+
+    truth, prediction: operators, shape (n_pixels, n_sources); row p is how pixel p
+        responds to a unit source at every source point (its point-spread function).
+
+    Returns:
+        gain_db: 10 log10 of the least-squares gain g that scales the prediction onto the
+            truth [dB] (power operators, so 10 log10); positive when the prediction is too dim.
+        shape_error: ||truth - g prediction|| / ||truth|| (Frobenius) after that one gain.
+        psf_correlation: mean Pearson correlation of matching rows, over the rows that are
+            constant in neither operator (docs/PLAN-skull-speed.md section 2; E-DATA-016).
+    """
+    truth = np.asarray(truth, dtype=np.float64)
+    prediction = np.asarray(prediction, dtype=np.float64)
+    if truth.shape != prediction.shape or truth.ndim != 2:
+        raise ValueError(f"operators of shapes {truth.shape} and {prediction.shape}")
+    gain = np.sum(truth * prediction) / np.sum(prediction * prediction)
+    shape_error = np.linalg.norm(truth - gain * prediction) / np.linalg.norm(truth)
+    centred_truth = truth - truth.mean(axis=1, keepdims=True)
+    centred_prediction = prediction - prediction.mean(axis=1, keepdims=True)
+    norms = np.linalg.norm(centred_truth, axis=1) * np.linalg.norm(centred_prediction, axis=1)
+    kept = norms > 0.0
+    if not kept.any():
+        raise ValueError("every row is constant in one of the operators")
+    correlation = np.sum(centred_truth * centred_prediction, axis=1)[kept] / norms[kept]
+    return {
+        "gain_db": float(10.0 * np.log10(gain)),
+        "shape_error": float(shape_error),
+        "psf_correlation": float(correlation.mean()),
+    }
+
+
 def non_finite_reason(arrays: dict[str, np.ndarray]) -> str | None:
     """Why a method's output cannot be scored: a description of its non-finite values, or None.
 

@@ -36,8 +36,10 @@ from scipy import sparse
 from neurosim.common.grid import Grid3D
 from neurosim.fus.beamform3d import Beamformer3D, make_beamformer_3d
 from neurosim.fus.config import BeamformingConfig, OperatorSupportConfig
-from neurosim.fus.greens3d import check_same_array
+from neurosim.fus.greens3d import check_same_array, medium_greens_3d
+from neurosim.fus.operators import OperatorFactors
 from neurosim.fus.pulse import pulse_spectrum
+from neurosim.fus.synthesis import firing_phasors
 from neurosim.fus.synthesis3d import unit_scatterer_factors_3d
 from neurosim.fus.types import PlaneWaveSequence, RayBank
 
@@ -176,3 +178,54 @@ def psf_operator_3d(
                 data[tile.offset : tile.offset + kept.size] += pulse[f] * kept
     n_pix = beamformer.apodization.shape[1]
     return sparse.csr_matrix((data, (rows, columns)), shape=(n_pix, sources.shape[0]))
+
+
+def operator_factors_3d(
+    bank: RayBank,
+    model_bank: RayBank,
+    freqs: np.ndarray,
+    pixel_grid: Grid3D,
+    sources: np.ndarray,
+    sequence: PlaneWaveSequence,
+    beamforming: BeamformingConfig = BeamformingConfig(),
+    beamformer: Beamformer3D | None = None,
+) -> OperatorFactors:
+    """The arrays `psf_operator_3d` multiplies together, for assembly outside this package
+    (`recon.forward3d`), in the layout of `fus.operators.OperatorFactors` (its `n_angles`
+    is the number of transmits). With them the dense operator is
+
+        A[p, s] = sum_f pulse[f] * (tx_weights[f].T @ tx_phasors[f] @ greens[f])[p, s]
+                                 * (rx_weights[f].T @ greens[f])[p, s].
+
+    Memory: `nf * (n_elements * (n_src + n_pix) + n_transmits * (n_pix + n_elements))`
+    complex64 values (8 GB for the demo's 100 frequencies, 1024 elements and 4913 voxels).
+
+    Args: as `psf_operator_3d`; the whole pixel grid is exported (a dense operator).
+    """
+    check_same_array(bank, model_bank)
+    freqs = np.asarray(freqs, dtype=np.float64)
+    sources = np.asarray(sources, dtype=np.float64).reshape(-1, 3)
+    if beamformer is None:
+        beamformer = make_beamformer_3d(pixel_grid, model_bank, freqs, sequence, beamforming)
+    n_transmits = sequence.directions().shape[0]
+    n_elements = bank.transducer.n_elements
+    n_pix = beamformer.apodization.shape[1]
+    tx_weights = np.empty((freqs.size, n_transmits, n_pix), dtype=np.complex64)
+    rx_weights = np.empty((freqs.size, n_elements, n_pix), dtype=np.complex64)
+    greens = np.empty((freqs.size, n_elements, sources.shape[0]), dtype=np.complex64)
+    for freq_slice, tx_chunk, rx_chunk in beamformer.weight_chunks():
+        tx_weights[freq_slice] = tx_chunk
+        rx_weights[freq_slice] = rx_chunk
+        for start in range(0, sources.shape[0], _SOURCE_CHUNK):
+            stop = start + _SOURCE_CHUNK
+            greens[freq_slice, :, start:stop] = medium_greens_3d(
+                bank, sources[start:stop], freqs[freq_slice])
+    return OperatorFactors(
+        freqs=freqs,
+        pulse=pulse_spectrum(bank.transducer, freqs),
+        tx_weights=tx_weights,
+        tx_phasors=firing_phasors(bank.transducer, sequence, freqs, bank.c_ref).astype(
+            np.complex64),
+        rx_weights=rx_weights,
+        greens=greens,
+    )

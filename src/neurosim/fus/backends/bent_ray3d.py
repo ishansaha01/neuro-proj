@@ -65,7 +65,9 @@ traced independently, so the results do not depend on the thread count.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 from numba import njit, prange
@@ -83,7 +85,7 @@ from neurosim.fus.backends.bent_ray_paths import (
     layer_normals,
 )
 from neurosim.fus.backends.config import BentRayConfig
-from neurosim.fus.backends.eikonal3d import solve_eikonal3d
+from neurosim.fus.backends.eikonal3d import EikonalField3D, solve_eikonal3d
 from neurosim.fus.backends.geometry import check_medium, check_volume_geometry, inside_volume
 from neurosim.fus.types import MatrixTransducer, RayBank
 from neurosim.head.types import VolumeMedium
@@ -244,6 +246,47 @@ def _median3(first, second, third):  # pragma: no cover - compiled
     return max(min(first, second), min(max(first, second), third))
 
 
+@njit(inline="always")
+def _advance(u, source, source_slowness, integrands, origin, spacing, lowest, highest, step,
+             capture, steps_left, forced, position, direction, lead, midpoint,
+             values):  # pragma: no cover - compiled
+    """One midpoint step of a ray from `position` back towards `source`, in place.
+
+    On entry `direction` is the unit vector along grad T at `position`. Reads grad T, the
+    slowness and alpha0 at the step's midpoint (into `midpoint`, `direction`, `values`),
+    moves `position` against `direction`, and returns the step length [m], the flat index
+    of the voxel nearest the midpoint, whether the ray is now closed by force, and whether
+    it was already parked on the source. Within `capture` of the source, or once
+    `steps_left` has run out, the ray heads straight for the source (`lead`)."""
+    ox = position[0] - source[0]
+    oy = position[1] - source[1]
+    oz = position[2] - source[2]
+    distance = math.sqrt(ox * ox + oy * oy + oz * oz)
+    if steps_left <= 0 and distance > capture:
+        forced = True
+    homing = distance <= capture or forced
+    parked = distance == 0.0
+    length = min(step, distance) if homing else step
+    if homing and not parked:
+        lead[0], lead[1], lead[2] = ox / distance, oy / distance, oz / distance
+    else:
+        lead[0], lead[1], lead[2] = direction[0], direction[1], direction[2]
+    for axis in range(3):
+        midpoint[axis] = min(max(position[axis] - 0.5 * length * lead[axis], lowest[axis]),
+                             highest[axis])
+    nearest = _read(u, source, source_slowness, integrands, origin, spacing,
+                    midpoint[0], midpoint[1], midpoint[2], direction, values)
+    if homing:
+        direction[0], direction[1], direction[2] = lead[0], lead[1], lead[2]
+    if homing and distance <= step:
+        position[0], position[1], position[2] = source[0], source[1], source[2]
+    else:
+        for axis in range(3):
+            position[axis] = min(max(position[axis] - length * direction[axis],
+                                     lowest[axis]), highest[axis])
+    return length, nearest, forced, parked
+
+
 @njit
 def _trace_one(u, source, source_slowness, integrands, pixels, origin, spacing, lowest,
                highest, point, grid_time, max_speed, step, capture, lag, contrast,
@@ -284,31 +327,12 @@ def _trace_one(u, source, source_slowness, integrands, pixels, origin, spacing, 
     steps_left = math.ceil(_PATH_LENGTH_MARGIN * max_speed * grid_time / step)
     parked_steps = 0
     sample = 0
+    position = np.array((px, py, pz))
+    midpoint = np.empty(3)
     while parked_steps < lag + 2:
-        ox, oy, oz = px - source[0], py - source[1], pz - source[2]
-        distance = math.sqrt(ox * ox + oy * oy + oz * oz)
-        if steps_left <= 0 and distance > capture:
-            forced = True
-        homing = distance <= capture or forced
-        parked = distance == 0.0
-        length = min(step, distance) if homing else step
-        if homing and not parked:
-            lead[0], lead[1], lead[2] = ox / distance, oy / distance, oz / distance
-        else:
-            lead[0], lead[1], lead[2] = direction[0], direction[1], direction[2]
-        mx = min(max(px - 0.5 * length * lead[0], lowest[0]), highest[0])
-        my = min(max(py - 0.5 * length * lead[1], lowest[1]), highest[1])
-        mz = min(max(pz - 0.5 * length * lead[2], lowest[2]), highest[2])
-        nearest = _read(u, source, source_slowness, integrands, origin, spacing,
-                        mx, my, mz, direction, values)
-        if homing:
-            direction[0], direction[1], direction[2] = lead[0], lead[1], lead[2]
-        if homing and distance <= step:
-            px, py, pz = source[0], source[1], source[2]
-        else:
-            px = min(max(px - length * direction[0], lowest[0]), highest[0])
-            py = min(max(py - length * direction[1], lowest[1]), highest[1])
-            pz = min(max(pz - length * direction[2], lowest[2]), highest[2])
+        length, nearest, forced, parked = _advance(
+            u, source, source_slowness, integrands, origin, spacing, lowest, highest, step,
+            capture, steps_left, forced, position, direction, lead, midpoint, values)
 
         # Accumulate this sample (bent_ray_paths._accumulate_sample, one ray).
         speed = pixels[nearest, 0]
@@ -404,6 +428,19 @@ def _safe_ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     )
 
 
+def grid_bounds(grid: Grid3D) -> tuple[np.ndarray, np.ndarray]:
+    """Lowest and highest node positions (x, y, z) [m] of the grid, the box rays stay in."""
+    lowest = np.asarray(grid.origin, dtype=np.float64)
+    return lowest, lowest + grid.spacing * (np.asarray(grid.shape) - 1)
+
+
+def ray_steps(grid: Grid3D, cfg: BentRayConfig) -> tuple[float, float, int]:
+    """The ray step [m], the capture distance around the source [m] and the interface lag
+    [steps] of the tracer on this grid."""
+    step = cfg.step_fraction * grid.spacing
+    return step, _CAPTURE_CELLS * grid.spacing, math.ceil(_ANGLE_LAG_CELLS * grid.spacing / step)
+
+
 def batch_size(grid: Grid3D, n_sources: int, cfg: BentRayConfig) -> int:
     """Sources solved together within `cfg.max_batch_bytes` (at least one)."""
     per_source = _BYTES_PER_NODE_SOURCE * grid.n_voxels
@@ -416,6 +453,7 @@ def trace_bent_rays3d(
     sources: np.ndarray,
     points: np.ndarray,
     cfg: BentRayConfig,
+    keep_field: Callable[[EikonalField3D], None] | None = None,
 ) -> BentRayIntegrals3D:
     """Find the refracted ray from every source to every point, in one eikonal batch.
 
@@ -426,6 +464,8 @@ def trace_bent_rays3d(
         sources: source (element centre) positions (x, y, z) [m], shape (n_sources, 3).
         points: field points (x, y, z) [m], shape (n_points, 3).
         cfg: settings of the backend.
+        keep_field: called with the batch's eikonal fields, which define its rays
+            (`frozen_ray3d`); None = discard them.
 
     Returns:
         `BentRayIntegrals3D` with arrays of shape (n_sources, n_points).
@@ -441,15 +481,15 @@ def trace_bent_rays3d(
         raise ValueError("every source and every field point must lie inside the medium grid")
     slowness = np.ascontiguousarray(maps.integrands[..., 0])
     field = solve_eikonal3d(slowness, grid, sources, cfg.sweep_tolerance, cfg.max_sweeps)
+    if keep_field is not None:
+        keep_field(field)
     eikonal_time = np.stack([field.travel_time(s, points) for s in range(sources.shape[0])])
-    lowest = np.asarray(grid.origin, dtype=np.float64)
-    highest = lowest + grid.spacing * (np.asarray(grid.shape) - 1)
-    step = cfg.step_fraction * grid.spacing
-    lag = math.ceil(_ANGLE_LAG_CELLS * grid.spacing / step)
+    lowest, highest = grid_bounds(grid)
+    step, capture, lag = ray_steps(grid, cfg)
     traced = _trace_batch(
         field.excess_time, sources, field.source_slowness, maps.integrands, maps.pixels,
         lowest, grid.spacing, lowest, highest, points, eikonal_time, maps.max_sound_speed,
-        step, _CAPTURE_CELLS * grid.spacing, lag, cfg.interface_contrast,
+        step, capture, lag, cfg.interface_contrast,
     )
     travel_time, alpha0_path, transmission_squared, tube_in_plane, tube_across = traced[:5]
     min_cosine, forced = traced[5], traced[6] > 0.5
@@ -486,12 +526,13 @@ def bent_ray3d_bank(
     transducer: MatrixTransducer,
     roi: Grid3D,
     cfg: BentRayConfig,
+    keep_field: Callable[[slice, EikonalField3D], None] | None = None,
 ) -> RayBank:
     """Ray-parameter bank of the 3D bent-ray model (module docstring).
 
     The elements are solved in batches of `batch_size`; each batch's eikonal fields are
-    discarded once its rays are traced, so only the three float32 values per element and
-    ROI node are kept.
+    discarded once its rays are traced (unless `keep_field` keeps them), so only the three
+    float32 values per element and ROI node are kept.
 
     Args:
         medium: the volume medium (probe frame); sound_speed [m/s], density [kg/m^3],
@@ -499,6 +540,8 @@ def bent_ray3d_bank(
         transducer: the matrix array (element centres at z = 0).
         roi: grid the bank is stored on, inside the medium grid, z > 0.
         cfg: settings of the backend.
+        keep_field: called with each batch's elements (a slice of the element index) and
+            eikonal fields; None = discard them.
 
     Returns:
         `RayBank` with backend "bent_ray". `meta` holds the solver, the grid spacing and
@@ -521,7 +564,8 @@ def bent_ray3d_bank(
     batch = batch_size(medium.grid, transducer.n_elements, cfg)
     for first in range(0, transducer.n_elements, batch):
         chunk = slice(first, first + batch)
-        rays = trace_bent_rays3d(medium, maps, elements[chunk], points, cfg)
+        keep = None if keep_field is None else partial(keep_field, chunk)
+        rays = trace_bent_rays3d(medium, maps, elements[chunk], points, cfg, keep)
         residual[chunk] = rays.travel_time - rays.path_length / C_REF
         amplitude[chunk] = rays.amplitude
         alpha0_path[chunk] = rays.alpha0_path

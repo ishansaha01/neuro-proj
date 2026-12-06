@@ -202,12 +202,12 @@ def test_shared_noise_gives_identical_items_and_default_draws_are_unchanged():
 def test_projection_hook_is_applied_to_every_estimate_and_the_result():
     calls = []
 
-    def project(x0):
-        calls.append(x0.shape)
+    def project(x0, t):
+        calls.append(t)
         return torch.full_like(x0, 0.25)
 
     result = DIFFUSION.sample(
         _linear_model, SHAPE, _generator(8), n_steps=6, eta=0.0, project=project
     )
-    assert len(calls) == 6
+    assert calls == DIFFUSION.sampling_timesteps(6)
     torch.testing.assert_close(result, torch.full(SHAPE, 0.25))

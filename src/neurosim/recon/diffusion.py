@@ -217,7 +217,7 @@ class GaussianDiffusion:
         eta: float,
         guidance: Guidance | None = None,
         x0_clip: tuple[float, float] | None = None,
-        project: Callable[[torch.Tensor], torch.Tensor] | None = None,
+        project: Callable[[torch.Tensor, int], torch.Tensor] | None = None,
         shared_noise: int = 1,
     ) -> torch.Tensor:
         """Run the reverse process from pure noise.
@@ -238,9 +238,11 @@ class GaussianDiffusion:
             ``-zeta * grad``. The hook sees the unclipped `x0_hat`.
         x0_clip: optional ``(low, high)`` clamp of `x0_hat` inside the unguided step
             (use ``(transform.model_floor, inf)`` to keep CBV non-negative).
-        project: optional map of the (clipped) denoised estimate before the step, e.g. the
-            data-consistency projection of range-null-space sampling (DDNM, Wang et al. 2023,
-            ICLR), applied at every step and so also to the returned image.
+        project: optional map ``project(x0_hat, t)`` of the (clipped) denoised estimate
+            before the step, given the current timestep index `t`, e.g. the data-consistency
+            projection of range-null-space sampling (DDNM, Wang et al. 2023, ICLR) or a
+            proximal data step whose weight follows the noise level (DiffPIR, Zhu et al.
+            2023, CVPR workshops); applied at every step and so also to the returned image.
         shared_noise: number of consecutive batch items that share every noise draw
             (common random numbers: each item's distribution is unchanged, and differences
             between items lose the sampler's own variance). Must divide the batch size.
@@ -269,7 +271,7 @@ class GaussianDiffusion:
             if x0_clip is not None:
                 x0_hat = x0_hat.clamp(*x0_clip)
             if project is not None:
-                x0_hat = project(x0_hat)
+                x0_hat = project(x0_hat, t)
             adds_noise = eta > 0.0 and t_next >= 0
             noise = draw() if adds_noise else None
             x = self.step(x.detach(), x0_hat, t, t_next, eta, noise)

@@ -1,11 +1,10 @@
-"""recon.volume_inverse and recon.volume_dps.mismatch_sigma: linear inverses of 3D images."""
+"""recon.volume_inverse: linear inverses of 3D images."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from neurosim.recon.volume_dps import mismatch_sigma
 from neurosim.recon.volume_inverse import (
     GaussianPrior,
     evidence_variance,
@@ -14,9 +13,10 @@ from neurosim.recon.volume_inverse import (
     gaussian_prior,
     gcv_alpha,
     log_evidences,
+    mismatch_sigma,
     nonnegative_tikhonov,
+    operator_evidence,
     operator_gain,
-    operator_mismatch,
     svd,
     tikhonov,
     tikhonov_gain,
@@ -176,23 +176,26 @@ def test_operator_gain_recovers_a_global_factor():
     assert operator_gain(operator, images, np.ones(20)) == pytest.approx(150.0, rel=0.05)
 
 
-def test_operator_mismatch_is_zero_for_a_scaled_copy_and_one_for_an_unrelated_operator():
-    rng = np.random.default_rng(17)
-    true = rng.uniform(0.0, 1.0, (40, 40))
-    scaled = operator_mismatch(true / 150.0, true)
-    assert scaled["gain"] == pytest.approx(150.0)
-    assert scaled["relative_error"] == pytest.approx(0.0, abs=1e-12)
-    assert scaled["row_correlation"] == pytest.approx(1.0)
-    # Zero-mean and independent of the true operator: no gain helps, and rows do not match.
-    unrelated = operator_mismatch(rng.standard_normal((40, 40)), true)
-    assert unrelated["relative_error"] > 0.95
-    assert abs(unrelated["row_correlation"]) < 0.1
+def _evidence_problem(seed: int = 14):
+    """A blurring operator, a low-rank Gaussian prior with positive mean, noisy images."""
+    rng = np.random.default_rng(seed)
+    n, k = 30, 4
+    index = np.arange(n)
+    operator = np.exp(-0.5 * ((index[:, None] - index[None, :]) / 1.5) ** 2)
+    prior = GaussianPrior(np.full(n, 2.0), 0.3 * rng.standard_normal((n, k)), 1e-4)
+    x = prior.mean[:, None] + prior.components @ rng.standard_normal((k, 200))
+    images = operator @ x + 0.05 * rng.standard_normal((n, 200))
+    return operator, prior, images
 
 
-def test_operator_mismatch_grows_with_the_error_of_the_model():
-    rng = np.random.default_rng(19)
-    true = np.eye(30) + 0.1 * rng.uniform(0.0, 1.0, (30, 30))
-    near = operator_mismatch(true + 0.05 * rng.standard_normal((30, 30)), true)
-    far = operator_mismatch(true + 0.5 * rng.standard_normal((30, 30)), true)
-    assert near["relative_error"] < far["relative_error"]
-    assert near["row_correlation"] > far["row_correlation"]
+def test_operator_evidence_prefers_the_true_operator_and_ignores_its_scale():
+    operator, prior, images = _evidence_problem()
+    alphas, grid = np.logspace(-8, 0, 17), np.logspace(-2, 2, 17)
+    true = operator_evidence(operator, images, prior, 1.0, alphas, grid)
+    shifted = operator_evidence(np.roll(operator, 3, axis=1), images, prior, 1.0, alphas, grid)
+    assert true.log_evidence > shifted.log_evidence + 1.0
+    assert true.gain == pytest.approx(1.0, rel=0.05)
+    scaled = operator_evidence(4.0 * operator, images, prior, 1.0, alphas, grid)
+    assert scaled.gain == pytest.approx(true.gain / 4.0, rel=1e-9)
+    assert scaled.log_evidence == pytest.approx(true.log_evidence, rel=1e-9)
+    assert true.estimate.shape == (30, 200) and not true.at_grid_edge

@@ -1,5 +1,22 @@
 # Handoff: state of the work on 4 Dec 2026, and what to do next
 
+> **Update, 6 Dec 2026.** This file was written on 4 Dec without knowledge of the branch
+> `feat/speed-prior`, which has since been merged into this one (branch
+> `feat/combined-decoding-speed-prior`; ROADMAP change log, 6 Dec). Three things below are
+> out of date because of it:
+> - **Decision numbers.** What this file calls D-036, D-037 and D-038 were D-035, D-036 and
+>   D-037 when it was written; D-035 is now the skull-speed decision of `feat/speed-prior`.
+> - **"Estimating the skull from the ultrasound data works: No"** (section 0) and all of
+>   **section 4.2** are about the 2D image-criterion calibration only. In 3D, D-035's
+>   evidence-based fit with a speckle-noise model recovers the skull on three subjects
+>   (`docs/PLAN-skull-speed.md`, experiments 8 and 9). Build on that; do not spend time on
+>   section 4.2 unless the 2D pipeline is going into the write-up.
+> - **The most useful next experiment is new:** score D-035's refined skull operators with
+>   measurement noise under the averaged acquisition of D-036. Its results so far are mostly
+>   noise-free, and the averaging results here use only the CT and true skull models.
+> - `recon.volume_inverse.operator_mismatch` no longer exists; `scripts/recon3d_control.py`
+>   prints `recon.metrics.operator_agreement` instead (same three quantities).
+
 Written by Claude at the end of a one-day working session with a team member, for whoever
 takes over. Read this first, then `ROADMAP.md` (its change log has every number quoted here,
 newest first) and `CLAUDE.md` (the working rules: one eval per physics claim, a source for
@@ -46,7 +63,7 @@ a result. The cluster commands are ready (section 2).
 | Commit | What |
 |---|---|
 | `f9194f4` (D-036) | `scripts/decode_sim3d.py --lab <yaml>` scores saved 3D runs under other measurement settings without re-simulating (`recon.volume_metrics.lab_series`). Preset `configs/lab_averaged.yaml`: 1 s acquisition, 5x frame rate, 5-image trailing average. Every series also gets the condition-average map scores (`map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`, `centroid_error_mm`). Della instructions in `scripts/adroit/README.md`. |
-| `14d7a9d` (D-037) | Three single-change configs: `sim3d_ct_delays.yaml` (CT model by its travel times only: `RayBank.delay_only`, `VolumeRunConfig.ct_model_delays_only`), `sim3d_1mhz.yaml`, `sim3d_fine_ct.yaml` (0.5 mm box head and CT). `recon.volume_inverse.operator_mismatch`, printed by `scripts/recon3d_control.py`. Job script `scripts/adroit/recon3d_control.slurm`. |
+| `14d7a9d` (D-037) | Three single-change configs: `sim3d_ct_delays.yaml` (CT model by its travel times only: `RayBank.delay_only`, `VolumeRunConfig.ct_model_delays_only`), `sim3d_1mhz.yaml`, `sim3d_fine_ct.yaml` (0.5 mm box head and CT). an operator-mismatch diagnostic printed by `scripts/recon3d_control.py`. Job script `scripts/adroit/recon3d_control.slurm`. |
 | `e5eaa15` (D-038) | `recon.metrics.filtered_response_r2` (the last 5 images kept apart: spatial readout, then a 5-tap filter), reported as `response_r2_filtered`. Presets `lab_long_acquisition.yaml` and `lab_averaged_minus12db.yaml`. `data.noise_lab.trailing_mean` shared by the lab and the decoder. |
 | this commit | This file, and `handoff/explorations/`: the scratch scripts, configs and outputs behind every exploration quoted in the change log. They are **not** package code and are not covered by tests; delete the folder before merging if you want `main` clean. |
 
