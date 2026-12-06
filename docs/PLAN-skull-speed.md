@@ -692,6 +692,29 @@ Scores: the final re-traced operator's PSF correlation with `op_skull_das`, and 
 
 Reported without a threshold: the noise parameters, the hidden speed's RMS error, and each update's frozen-operator scores.
 
+**Result (Adroit jobs 3510649 and 3510650, refinements on A100s, 1.8 h and 1.7 h; 3510651 and 3510652, scores; commit bc22cb0): neither oracle passes. Knowing the blood does not improve the skull, so blood-side diffusion (step 2 of the proposal) is dropped.**
+
+| Run | Final PSF | `hidden_c` correlation | RMS error [m/s] | Fitted `a`, `b` | Speckle evidence per image (training prior), final / true | Noise-free MAP R² |
+|---|---|---|---|---|---|---|
+| 8a (training heads' blood prior) | **0.942** | **0.826** | 141 | 0.0050, 0.585 | 3580 / 3576 | 0.775 |
+| 10a (the subject's own blood prior) | 0.931 | 0.764 | 162 | 0.0051, 0.587 | 3565 / 3576 | **0.837** |
+| 10b (blood known) | 0.920 | 0.748 | 166 | 0.0050, 0.595 | 3563 / 3576 | **0.837** |
+| Bar | 0.97 | 0.876 | | | | |
+
+Each update's frozen operator (PSF, then correlation with `hidden_c`):
+
+| Run | Update 1 | Update 2 | Update 3 |
+|---|---|---|---|
+| 8a | 0.825 (0.71) | 0.933 (0.82) | 0.942 (0.83) |
+| 10a | 0.802 (0.58) | 0.873 (0.72) | 0.931 (0.76) |
+| 10b | 0.795 (0.60) | 0.882 (0.72) | 0.917 (0.75) |
+
+Reading:
+- **The verdict follows the pre-registered rule:** 10b is below both bars, so the blood is not what limits the skull at this noise level and with this budget. The limit is the noise, the skull prior or the fit itself.
+- **Both oracles end slightly below 8a, and are still climbing at the last update** (10b: 0.795, 0.882, 0.917), where 8a had levelled off. With the blood known or tightly fitted, the objective is sharper and 3 updates of 30 evaluations have not converged. A longer run might pass 8a, but reaching the bar (0.05 above 8a's correlation) would need a much larger change than the last update's +0.02; not run.
+- **Unlike 8a, neither oracle's final skull scores above the true skull's evidence.** With the subject's own blood, the fit no longer overshoots the truth. Experiment 9's overshoot on subjects 1 and 2 is then plausibly the training heads' blood prior: it moves the skull a little to explain blood patterns the prior finds unlikely.
+- **The oracles' operators reconstruct better** (noise-free MAP R² 0.837 against 8a's 0.775) despite their lower PSF correlation, a third case of PSF correlation missing part of what the reconstruction uses.
+
 ### Step 5, experiment 11: the learned speed prior, guided by the images (criteria fixed before the run, 6 Dec 2026)
 
 The user asked for step 3 of the proposal to be queued alongside experiment 10. It is the second stage of D-035: the oracle Gaussian prior on `hidden_c` is replaced by the conditional diffusion prior of the speed given the CT (`recon.speed_prior`), and the images guide its sampling.

@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 10 result: knowing the blood does not improve the skull
+- **What:** records experiment 10's oracle runs in `docs/PLAN-skull-speed.md` (Adroit jobs 3510649 to 3510652; commit bc22cb0). With the subject's own blood prior (10a) the final PSF correlation is 0.931 and the correlation with `hidden_c` 0.764; with the blood known (10b) 0.920 and 0.748. Both are below 8a (0.942, 0.826) and far below the pre-registered bar (0.97 or 0.876). By the pre-registered rule, blood-side diffusion (step 2 of the proposal) is dropped.
+- **Also seen:** both oracles were still improving at their last ray update, and neither final skull scores above the true skull's evidence (8a's did), which points to the training heads' blood prior as the cause of experiment 9's overshoot. Their operators give a better noise-free MAP R² (0.837 against 0.775).
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 9 result: the refinement generalises to subjects 1 and 2
 - **What:** records experiment 9's result in `docs/PLAN-skull-speed.md` (Adroit jobs 3510092, 3510093, 3510095, 3510096; commit bc22cb0). Experiment 8a's refinement, run unchanged, **works** on both new subjects by its pre-registered band: final PSF correlation 0.895 (subject 1, from 0.727) and 0.939 (subject 2, from 0.490), so the method generalises. The final operators also give the best noise-free MAP R² (0.855 and 0.854, against 0.773 and 0.640 for the CT formula).
 - **Also seen:** the speed is recovered less well than on subject 0 (correlation with `hidden_c` 0.60 and 0.67 against 0.83), and on both subjects the final skull's evidence exceeds the true skull's, so the fit passes the truth; experiment 10's oracle runs test whether the blood prior causes it.
