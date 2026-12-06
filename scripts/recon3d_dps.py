@@ -13,8 +13,11 @@ guidance; the gradient guidance of DPS did not fit the data even with the true o
 - oracle: the true operator, the Tikhonov pseudo-inverse (GCV strength) as the update, a bound;
 - CT-guided: the CT-predicted operator times one gain from the data
   (`recon.volume_inverse.operator_gain`), the linear-Gaussian update of the Gaussian prior of the
-  training volumes (`gaussian_gain`) with the mismatch level of the D-033 rule (the misfit of
-  the Tikhonov solution with that operator).
+  training volumes (`gaussian_gain`) with the noise level of ``--noise-level``: ``mismatch``,
+  the D-033 rule (the misfit of the Tikhonov solution with that operator); ``evidence``, the
+  level and gain of maximum evidence (`recon.volume_inverse.operator_evidence`, as
+  `scripts/score_operators3d.py` scores the MAP; docs/PLAN-skull-speed.md experiment 12). With
+  ``evidence`` each such row also gets the Gaussian-prior MAP at that level (``<row> MAP``).
 
 - with ``--operators name=path ...`` (``skull_das`` only): each given operator (raw units, as
   `scripts/export_operators3d.py` saves them; for example a skull-speed estimate of D-035)
@@ -41,12 +44,14 @@ from neurosim.recon.control3d import load_subject
 from neurosim.recon.seeding import SAMPLING_STREAM, torch_generator
 from neurosim.recon.volume_dps import posterior_reconstruct
 from neurosim.recon.volume_inverse import (
-    mismatch_sigma,
+    EVIDENCE_COMPARISON_GRID,
     GAUSSIAN_PRIOR_COMPONENTS,
     GCV_ALPHAS,
     gaussian_gain,
     gaussian_prior,
     gcv_alpha,
+    mismatch_sigma,
+    operator_evidence,
     operator_gain,
     svd,
     tikhonov,
@@ -69,6 +74,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--operators", nargs="*", default=[], metavar="NAME=PATH",
                         help="extra skull_das operators, scored like the CT-predicted one")
     parser.add_argument("--out", help="results file (default dps_methods.json in --dir)")
+    parser.add_argument("--noise-level", choices=("mismatch", "evidence"), default="mismatch",
+                        help="noise level of the calibrated rows' update")
     args = parser.parse_args(argv)
     subject = load_subject(args.dir)
     prior = load_prior(args.prior)
@@ -104,20 +111,26 @@ def main(argv: list[str]) -> int:
             series, "oracle", truth_op, y, tikhonov_gain(decomposition, alpha)
         )
 
-        def calibrated(row: str, b: np.ndarray) -> dict[str, float]:
+        def calibrated(label: str, row: str, b: np.ndarray) -> None:
             """The CT-guided recipe with model operator `b` (noise-floor units)."""
-            b = b * operator_gain(b * cell, y, gaussian.mean)
-            b_svd = svd(b)
-            sigma = mismatch_sigma(b, y, tikhonov(b_svd, y, gcv_alpha(b_svd, y, GCV_ALPHAS)))
-            return run(series, row, b, y, gaussian_gain(b * cell, gaussian, sigma**2) * cell)
+            if args.noise_level == "evidence":
+                fit = operator_evidence(b, y, gaussian, cell, GCV_ALPHAS, EVIDENCE_COMPARISON_GRID)
+                b, sigma = b * fit.gain, fit.sigma
+                rows[f"{label} MAP"] = subject.panel(fit.estimate)
+            else:
+                b = b * operator_gain(b * cell, y, gaussian.mean)
+                b_svd = svd(b)
+                sigma = mismatch_sigma(b, y, tikhonov(b_svd, y, gcv_alpha(b_svd, y, GCV_ALPHAS)))
+            rows[label] = run(series, row, b, y,
+                              gaussian_gain(b * cell, gaussian, sigma**2) * cell)
 
-        rows["CT-guided: calibrated CT operator, Gaussian update"] = calibrated(
-            "ct", subject.problem(series, f"pred_{series}")[0])
+        calibrated("CT-guided: calibrated CT operator, Gaussian update", "ct",
+                   subject.problem(series, f"pred_{series}")[0])
         if series == "skull_das":
             floor = subject.noise_floor(series)[:, None]
             for name, path in (item.split("=", 1) for item in args.operators):
-                rows[f"{name}: calibrated operator, Gaussian update"] = calibrated(
-                    name, np.load(path).astype(np.float64) / floor)
+                calibrated(f"{name}: calibrated operator, Gaussian update", name,
+                           np.load(path).astype(np.float64) / floor)
         results[series] = rows
     out.write_text(json.dumps(results, indent=1), encoding="utf-8")
     return 0

@@ -282,6 +282,11 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 12: why diffusion trails the Gaussian MAP, and its fix (pre-registered)
+- **What:** `scripts/recon3d_dps.py --noise-level evidence` gives the calibrated rows' projection update the noise level and gain of maximum evidence (`recon.volume_inverse.operator_evidence`, the MAP's rule in `score_operators3d.py`, reused rather than copied), and writes the MAP at that level next to each diffusion row. `mismatch`, the default, is the D-034 recipe unchanged. Pre-registers experiment 12 in `docs/PLAN-skull-speed.md`: subjects 0 to 2, the CT formula's and the fitted operators, with criteria for "recipe fixed" (diffusion R² within 0.075 of the MAP's on each subject) and "diffusion improves on the MAP" (the D-034 panel rule, on 2 of 3 subjects).
+- **Why:** the diagnosis recorded with it. The D-033 noise level (the GCV-Tikhonov misfit) is 17 to 22 times below the evidence's for the CT and 8a operators, and the Gaussian MAP at that level falls from 0.775 to 0.257 R² (8a) and from 0.595 to 0.155 (CT), the level the diffusion rows reached. D-034's rule is kept as the default until the run decides; a change of recipe will get a new D entry.
+- **Files:** `scripts/recon3d_dps.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No eval changes; the script's new path reuses tested functions (smoke run: the MAP rows reproduce 0.595 and 0.775).
+
 ### 2026-12-06 — Experiment 11b: the guided prior with a preconditioned proximal step (pre-registered)
 - **What:** `recon.skull_speed3d.proximal_lbfgs` takes an optional `basis = (move, shape)`: the step `x − anchor = move(z)` is optimised over `z` (one function for both cases, no copy). `scripts/guide_skull_speed3d.py --step-basis skull` steps in the white noise of 8a's Gaussian hidden-speed prior, restricted to the skull; `voxels`, the default, is experiment 11's step unchanged. Pre-registers experiment 11b in `docs/PLAN-skull-speed.md`: the skull basis, 6 steps of 30 evaluations, refreeze every 2, with experiment 11's criteria and a check of the diagnosis (first move at least 10 times experiment 11's).
 - **Why:** experiment 11's proximal steps moved the map by 2 to 4 m/s, too little to test the learned prior.

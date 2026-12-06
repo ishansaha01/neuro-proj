@@ -801,3 +801,29 @@ The user asked for 11b after experiment 11's failure. It tests the diagnosis abo
 - **The diagnosis holds** if the RMS move per step exceeds 10 times experiment 11's (0.14 in model units, 40 m/s) at the first step. If the steps move but the final map still returns to the prior's mean (anchor evidence flat between steps), the cause is the prior's overconfidence (spread 70 m/s against an error of 300), not the step.
 
 Reported without a threshold: each step's move, anchor and estimate scores and evidence; noise-free MAP R² of the three maps (`score_operators3d.py`); 8a's 0.942 and 0.826 for comparison.
+
+### Step 5, experiment 12: the diffusion reconstruction with the evidence's noise level (criteria fixed before the run, 6 Dec 2026)
+
+The user asked to fix the blood diffusion recipe, step 2 of the path toward one joint sampler (skull and blood together), after experiment 11b was submitted. With a near-exact operator, diffusion by projection scored a noise-free R² of 0.12 to 0.17 where the Gaussian MAP scored 0.70 to 0.78 ("What a better skull buys in reconstruction").
+
+**Diagnosis, before any diffusion run** (linear algebra on the Mac, subject 0, noise-free `skull_das` images, `scripts/recon3d_dps.py`'s calibration). The two methods choose their noise level by different rules:
+- **Diffusion (D-034 recipe):** the misfit of the GCV-Tikhonov fit with the model operator (`mismatch_sigma`, the D-033 rule).
+- **MAP (`score_operators3d.py`):** maximum evidence (`operator_evidence`).
+
+| Operator | Mismatch σ | Evidence σ | Ratio | MAP R² at the mismatch σ | MAP R² at the evidence σ |
+|---|---|---|---|---|---|
+| True | 7.9e-9 | 2.2e-9 | 0.28 | 1.000 | 1.000 |
+| 8a final | 3.7e-4 | 6.3e-3 | 16.8 | **0.257** | **0.775** |
+| CT formula | 4.2e-3 | 9.4e-2 | 22.4 | **0.155** | **0.595** |
+
+The Tikhonov fit absorbs most of the model operator's mismatch into a wrong volume, so its misfit is 17 to 22 times smaller than the mismatch really is. A gain built on it trusts the data far too much, and even the MAP falls from 0.775 to 0.257 with it. The diffusion's 0.17 is about that level. The diagnosis is that the noise level, not the network, limits the diffusion rows.
+
+**The run** (`scripts/recon3d_dps.py --noise-level evidence`, `scripts/adroit/recon3d_dps.slurm`, one GPU): the projection's update `K` is the linear-Gaussian gain at the evidence's noise level, and the operator's gain is the evidence's (`operator_evidence`, shared with `score_operators3d.py`). Everything else is the D-034 recipe: 50 steps, 4 samples per image, shared noise, noise-free `skull_das` images. The same job writes the MAP at that noise level, so both come from one calibration. Operators:
+- Subject 0: the CT formula's (`pred_skull_das`) and 8a's final.
+- Subjects 1 and 2: the CT formula's and experiment 9's final.
+
+**Criteria**, on the fitted operators (8a's, experiment 9's), noise-free panel (`recon.metrics.reconstruction_panel`):
+- **The recipe is fixed** if diffusion's R² is within 0.075 of the MAP's on each of the three subjects (subject 0: at least 0.700).
+- **Diffusion improves on the MAP** (D-034: a method improves only if no column gets clearly worse) on a subject if none of R², map correlation, rank correlation and half-maximum Dice is lower by more than 0.02, the centroid error is not larger by more than 1 mm, and at least one of the four scores is higher by 0.05 or more. If it improves on at least 2 of the 3 subjects, diffusion is worth carrying into a joint skull-and-blood sampler (step 3). Otherwise the Gaussian MAP stays the reconstruction, and a joint sampler would use the Gaussian blood model already in the evidence.
+
+Reported without a threshold: the CT formula's rows, the peak error (an arg-max on a 1 mm grid, too jumpy to gate on), the prior-only and oracle rows, and the subject-0 rows of the old recipe for comparison.
