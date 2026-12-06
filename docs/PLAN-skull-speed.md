@@ -1045,3 +1045,31 @@ Reported without a threshold: every grid point's PSF correlation, hidden-speed c
   0.05 is below the noise-free gaps between them (0.05 to 0.14).
 
 Reported without a threshold: every row's panel and FSC, the scales chosen and whether they sit at the grid's edge, and how close the pooled fitted map comes to the pooled true one.
+
+**Result (Adroit job 3511541, class partition, commit 5c8a193, 90 s per subject; `outputs/noisy_change/seed{0,1,2}.json`).** Map correlation with the true task-minus-rest map; subjects 0 / 1 / 2:
+
+| Row | Map r | Rank r | Half-max Dice | Centroid, mm | FSC, mm |
+|---|---|---|---|---|---|
+| change image, unreconstructed | 0.02 / 0.00 / 0.04 | 0.07 / 0.05 / 0.08 | 0.00 / 0.05 / 0.07 | 4.9 / 4.1 / 4.8 | ∞ / ∞ / 15.3 |
+| per image MAP, true skull | 0.38 / 0.34 / 0.37 | 0.39 / 0.22 / 0.38 | 0.14 / 0.17 / 0.26 | 3.9 / 3.3 / 3.7 | 11.3 / ∞ / 10.3 |
+| per image MAP, CT formula | 0.61 / 0.50 / 0.50 | 0.42 / 0.35 / 0.33 | 0.32 / 0.33 / 0.18 | 2.3 / 2.9 / 3.1 | 2.6 / ∞ / 9.0 |
+| per image MAP, fitted | 0.36 / 0.34 / 0.35 | 0.31 / 0.20 / 0.39 | 0.04 / 0.12 / 0.21 | 3.8 / 3.3 / 3.7 | 13.0 / ∞ / 10.5 |
+| **pooled, true skull** | 0.76 / 0.75 / 0.70 | 0.57 / 0.56 / 0.47 | 0.25 / 0.44 / 0.09 | 1.1 / 1.6 / 2.1 | 2.5 / 2.3 / 2.8 |
+| **pooled, CT formula** | 0.73 / 0.46 / 0.62 | 0.60 / 0.33 / 0.28 | 0.25 / 0.07 / 0.06 | 1.3 / 2.1 / 2.0 | 2.7 / 6.2 / 5.7 |
+| **pooled, fitted** | 0.76 / 0.71 / 0.71 | 0.61 / 0.57 / 0.41 | 0.25 / 0.47 / 0.05 | 1.1 / 2.1 / 2.0 | 2.5 / 2.4 / 2.9 |
+
+None of the evidence's noise levels or change scales sits at its grid's edge. The pooled scales are 0.004 to 0.05 of the blood-volume prior's std.
+
+- **15a: passes.** With the true operator, pooling raises the map correlation by 0.37, 0.41 and 0.33 (bar 0.10 on every subject). It also restores the operators' order: under the per-image MAP the true skull was last, and pooled it is level with or above the CT formula everywhere.
+- **15b: passes, on 2 of 3 subjects.** Pooled, the fitted operator beats the CT formula:
+  - **Subject 1:** by 0.245 in map correlation (rank +0.24, Dice +0.40, centroid equal).
+  - **Subject 2:** by 0.080 (rank +0.14, Dice −0.007 within the 0.02 allowed, centroid equal).
+  - **Subject 0:** by 0.038, short of 0.05; the CT formula is already strong there (0.73).
+  - **So the skull fit's gain shows through the run's noise, once all images are pooled.**
+- Reported: the pooled fitted map is as good as the pooled true one on every subject (map r 0.763 / 0.709 / 0.705 against 0.757 / 0.748 / 0.702). Under the run's noise, the remaining error of the fitted skull costs nothing measurable.
+
+**Reading.**
+1. Per-image reconstruction was the bottleneck under noise, not the skull. Each image's MAP at its own noise level is mostly prior: averaging 120 of them keeps the prior's shape, and that ranked the operators by how much the prior's shape happens to resemble the response.
+2. Pooling first and reconstructing once uses the difference of 60 task and 60 rest images: about 8 times less noise than one image.
+3. Half-maximum Dice stays low on subject 2 for every operator (0.05–0.09). The pooled maps are smooth (roughness 0.6–1.3 against the truth's 1.1–1.3), and their half-maximum region is wider than the truth's.
+4. The prior for the change is the blood-volume covariance scaled (D-037's assumption). A prior built for responses could sharpen it.

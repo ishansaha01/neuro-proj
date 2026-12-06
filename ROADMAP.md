@@ -299,6 +299,15 @@ The per-image reconstructions stay for the noise-free control.
 
 ## 3. Change log
 
+### 2026-12-06 — Experiment 15 result: pooled, the fitted skull's gain shows through the run's noise
+- **What:** records experiment 15 in `docs/PLAN-skull-speed.md` (Adroit job 3511541, commit 5c8a193).
+  - **15a passes:** pooling raises the true operator's map correlation from 0.34–0.38 (per-image MAP) to 0.70–0.76.
+  - **15b passes on 2 of 3 subjects:** pooled, the fitted operator beats the CT formula by 0.245 and 0.080 in map correlation on subjects 1 and 2, other columns not clearly worse. Subject 0 gains 0.038, under the 0.05 bar.
+  - The pooled fitted maps equal the pooled true ones (0.71–0.76).
+  - `docs/NEXT-STEPS.md` records item 3 as done.
+- **Why:** NEXT-STEPS item 3. Under noise the per-image reconstruction could not show a better skull.
+- **Files:** `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
 ### 2026-12-06 — Experiment 15 pre-registered: pooled reconstruction of the task response from noisy images (D-037)
 - **What:**
   - `recon.volume_inverse` gains `change_image`, `change_evidences`, `change_estimate` and `ChangeFit` (D-037), with `CHANGE_SCALE_GRID`. `log_evidences` and the new evidence share one `_image_spectrum`, a refactor with the same values.

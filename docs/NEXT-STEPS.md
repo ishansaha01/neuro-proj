@@ -19,6 +19,7 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 | 11b | The same, with 8a's preconditioned step | Works (0.801) from the real CT; images add +0.33; noise-free MAP R² 0.778 (8a: 0.775) |
 | 12 | Is diffusion reconstruction of blood limited by its noise level? | Partly: the average map is fixed (map r 0.48 → 0.84), R² is not (0.14 to 0.24 against the MAP's 0.78 to 0.86); the MAP stays |
 | **14** | Can the skull fit do without the simulator's prior hyperparameters (correlation length, r²)? | **Running** (9 GPU jobs, subject 0; see below) |
+| 15 | Does the fitted skull's gain show through the run's noise? | Yes, once the images are pooled (D-037): pooled map r 0.71–0.76 for the fitted skull, equal to the true skull's, against 0.46–0.73 for the CT formula; per-image MAPs could not show it |
 | 13 | Does a Wiener data step or more samples fix diffusion's per-frame texture? | No: 16 samples cut the image-to-image spread 60–66% and lift R² to 0.33–0.48, but the texture stays (R² still 0.40–0.43 below the MAP); the Wiener step makes it rougher. The MAP stays |
 
 ## Running now
@@ -96,7 +97,7 @@ Generated data (`outputs/`, ignored by git) is copied to a private Google Drive 
    - the idealised CT (true density, absorption and outline).
 
    Without both, nothing carries over to real skulls.
-3. **Show the gain with noise.** Single noisy images reconstruct equally badly with every operator, the true one included (R² about 0.01). Pooled or averaged noisy reconstructions are needed before a better skull can show there.
+3. **Done (6 Dec): the gain shows with noise when the images are pooled** (experiment 15, D-037). Next would be a prior built for task responses instead of the blood-volume covariance (half-maximum Dice is still low on subject 2), and the pooled reconstruction for experiment 14's settings once chosen.
 
 ## Open items
 
