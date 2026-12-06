@@ -282,6 +282,12 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ## 3. Change log
 
+### 2026-12-05 — Pre-register experiment 9: the refinement on subjects 1 and 2
+- **What:** the pre-registration of experiment 9, which runs experiment 8a's refinement unchanged on two more subjects. Adds `scripts/adroit/subject3d.slurm` (simulate a subject and export its operators into `outputs/subjects/seed<n>`). `refine_speed.slurm` and `score_operators.slurm` take `SEED`, subject 0 by default. The existing multi-seed runs used an older config, so the subjects are simulated again.
+- **Why:** every result of D-035 so far is from subject 0.
+- **Evals:** none.
+- **Files:** `scripts/adroit/subject3d.slurm`, `scripts/adroit/refine_speed.slurm`, `scripts/adroit/score_operators.slurm`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+
 ### 2026-12-05 — Fisher information under the speckle-noise model; pre-register experiment 6b
 - **What:** `HiddenSpeedFisher` takes one noise variance per pixel as well as one value. `scripts/fisher_skull_speed3d.py` gets `--noise signal`: the variance is `a + b ybar^2`, at its best for the true operator (`fit_signal_noise`). The Slurm wrapper passes `EXTRA_ARGS`. Adds the pre-registration of experiment 6b (the Fisher count with this model, 200 Lanczos steps).
 - **Why:** experiment 6 counted with one noise variance, which experiment 7 showed ranks skulls wrongly; the plan fixed a recount if experiment 8a worked, and it did.

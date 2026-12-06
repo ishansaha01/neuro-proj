@@ -507,6 +507,17 @@ Next:
 - At step 200: below 10, 10 to 100, or 100 and more (a lower bound if it reaches 200).
 The count is descriptive now: 8a already works with all of `z` free. It tells whether fitting only the leading directions could make the fit cheaper or steadier, and how far past the prior the images reach.
 
+### Step 5, experiment 9: does experiment 8a's refinement work on other subjects? (criteria fixed before the runs, 5 Dec 2026)
+
+Experiment 8a worked on subject 0. Experiment 9 runs it unchanged on subjects 1 and 2: evaluation subjects that neither the blood-volume prior (heads from seed 10000) nor the method's design has seen. The runs of `outputs/sim3d_seeds` used an older config (hash 06c1…, not the current f1bb…), so each subject is simulated again and its operators exported (`scripts/adroit/subject3d.slurm`, about 40 min on 32 CPUs). Then come the refinement (`SEED=<n> EXTRA_ARGS="--noise signal"`, 3 ray updates of 30 evaluations, about 2 h on a GPU) and the scores of its start and final operators (`scripts/adroit/score_operators.slurm`).
+
+Per subject, with experiment 4's primary score (PSF correlation of the re-traced final operator with `op_skull_das`): **works** at 0.79 or more, **partial** from 0.6 to 0.79, **fails** below 0.6.
+- **The method generalises** if both subjects work.
+- **Subject-dependent** if one works and one does not; the subjects' skulls (thickness, `hidden_c`'s RMS, the CT-visible start) are then compared.
+- **It does not generalise** if neither works: subject 0 was a lucky case.
+
+Reported without a threshold: the CT-visible start's PSF correlation, the estimate's correlation with `hidden_c`, the evidence of the final against the true skull's, and the noise-free MAP R² of the start, the final and the CT formula's operator.
+
 ### What a better skull buys in reconstruction (step 2 of the next steps, 5 Dec 2026)
 
 Experiment 4's start and final operators, with experiment 2's path operators as a reference curve, through the existing reconstructions of subject 0. No criterion was fixed beforehand: this measures, it does not gate.
