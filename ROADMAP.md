@@ -307,6 +307,13 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — Animated 3D views of the three subjects' skulls
+- **What:** new `scripts/animate_subject_skulls3d.py`. It rebuilds subjects 0, 1 and 2 from the config and their seeds (as `recon.skull_fit3d` does) and, one column per subject, draws: a 3D block of the skull between the probe and the imaging volume, its cut faces coloured by the true speed, turning as the animation runs; en face slices of the true speed, of the hidden speed (true minus CT-visible) and of the fitted hidden speed (8a for subject 0, experiment 9 for subjects 1 and 2); and a side slice from the probe down through the imaging volume, with the current depth marked. Outputs in `results/figures/subject_skulls/`: a static figure at mid-skull, a 40-frame GIF sweeping down through the skull and back, and a JSON with each skull's depth, thickness, hidden-speed RMS and fit scores.
+- **Why:** the user asked for 3D animations of the three subjects' skulls and their depths, to make the problem easier to understand.
+- **Check:** the fit scores come from each fit's `result.json` (PSF correlation 0.47 → 0.94, 0.73 → 0.89, 0.49 → 0.94; hidden r 0.83, 0.60, 0.67). The geometry is computed from the rebuilt media: skulls lie 6.5 to 17 mm deep, 4.5 to 7.5 mm thick (median 5.5, 6.5 and 5.5 mm), with hidden-speed RMS 260, 213 and 260 m/s. The 3D panel has no depth sorting: it is drawn back to front for a view from above, and the depth plane is overlaid on top.
+- **Files:** `scripts/animate_subject_skulls3d.py`, `results/figures/subject_skulls/`, `results/README.md`, `ROADMAP.md`.
+- **Evals:** none added or affected.
+
 ### 2026-12-06 — Animated slices through the true and fitted skulls
 - **What:** new `scripts/animate_skulls3d.py`. For subject 0 it shows the skull's sound speed on the acoustic grid, en face slice by slice: the true skull, the CT-visible start, and the skulls fitted by experiments 8a, 11 and 11b. Each column shows its speed, its error against the true speed, and a side slice with the current depth marked. Inputs are the saved maps (`speeds.npz` of experiments 11 and 11b, 8a's `hidden.npy`). Outputs in `results/figures/skull_maps/`: a static figure at three depths that are at least half skull, a GIF sweeping down through the skull and back, and the scores.
 - **Why:** the user asked for animations of the fitted skulls next to the reconstruction ones.

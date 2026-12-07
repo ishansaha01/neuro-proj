@@ -1,0 +1,116 @@
+{
+ "subjects": {
+  "0": {
+   "skull_depth_mm": [
+    7.0,
+    16.5
+   ],
+   "thickness_mm": [
+    5.0,
+    5.5,
+    7.5
+   ],
+   "hidden_rms": 259.92375436831117,
+   "skull_speed_percentiles": [
+    1687.5025866699218,
+    2472.583984375,
+    3157.5605029296885
+   ],
+   "fit": {
+    "psf_correlation_start": 0.46846934592854855,
+    "psf_correlation_fit": 0.9421304985252613,
+    "hidden_correlation": 0.8256324353778172,
+    "hidden_rms_error": 140.97814701402112
+   }
+  },
+  "1": {
+   "skull_depth_mm": [
+    7.0,
+    17.0
+   ],
+   "thickness_mm": [
+    5.5,
+    6.500000000000001,
+    7.5
+   ],
+   "hidden_rms": 212.51541834576614,
+   "skull_speed_percentiles": [
+    1778.5721655273437,
+    2529.0679931640625,
+    3186.9691113281247
+   ],
+   "fit": {
+    "psf_correlation_start": 0.7269707603847222,
+    "psf_correlation_fit": 0.8946327624388917,
+    "hidden_correlation": 0.5985875728584088,
+    "hidden_rms_error": 174.27084008821342
+   }
+  },
+  "2": {
+   "skull_depth_mm": [
+    6.500000000000001,
+    16.5
+   ],
+   "thickness_mm": [
+    4.500000000000001,
+    5.5,
+    7.5
+   ],
+   "hidden_rms": 260.4877101214706,
+   "skull_speed_percentiles": [
+    1894.1659545898438,
+    2580.144775390625,
+    3288.6817626953125
+   ],
+   "fit": {
+    "psf_correlation_start": 0.4898223152609835,
+    "psf_correlation_fit": 0.9391282453735884,
+    "hidden_correlation": 0.6689341223258161,
+    "hidden_rms_error": 197.4376683978116
+   }
+  }
+ },
+ "depths_mm": [
+  6.75,
+  7.25,
+  7.75,
+  8.25,
+  8.75,
+  9.25,
+  9.75,
+  10.25,
+  10.75,
+  11.25,
+  11.75,
+  12.25,
+  12.750000000000002,
+  13.25,
+  13.75,
+  14.25,
+  14.750000000000002,
+  15.25,
+  15.75,
+  16.25,
+  16.75
+ ],
+ "speed_range": [
+  1450.0,
+  3300.0
+ ],
+ "hidden_limit": 600.0,
+ "git_commit": "db057357cef1478c188695a4d87d8ff7889ae35a",
+ "args": {
+  "config": "configs/sim3d_demo.yaml",
+  "seeds": [
+   0,
+   1,
+   2
+  ],
+  "fits": [
+   "0=results/refine_speed/signal",
+   "1=results/refine_speed/seed1_signal",
+   "2=results/refine_speed/seed2_signal"
+  ],
+  "out": "results/figures/subject_skulls"
+ }
+}
