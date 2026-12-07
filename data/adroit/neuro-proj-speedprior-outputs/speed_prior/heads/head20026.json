@@ -1,0 +1,70 @@
+{
+ "seed": 20026,
+ "poses": [
+  {
+   "lateral_shift": 0.004655939162004817,
+   "elevation_shift": -0.0014900760891918986,
+   "tilt_lateral_deg": -8.131319850665014,
+   "tilt_elevation_deg": 4.961648918576566,
+   "attempt": 0
+  },
+  {
+   "lateral_shift": -0.0011346621766143324,
+   "elevation_shift": 0.0030645872258902463,
+   "tilt_lateral_deg": 7.709590898833362,
+   "tilt_elevation_deg": 2.6410628919798658,
+   "attempt": 0
+  },
+  {
+   "lateral_shift": 0.0043813104024611246,
+   "elevation_shift": 0.007431849324845292,
+   "tilt_lateral_deg": -4.906877286520648,
+   "tilt_elevation_deg": -2.099537646687562,
+   "attempt": 0
+  },
+  {
+   "lateral_shift": 0.0061043165027774016,
+   "elevation_shift": -0.004740281895391125,
+   "tilt_lateral_deg": 3.6928330668822937,
+   "tilt_elevation_deg": 5.255980250376517,
+   "attempt": 1
+  },
+  {
+   "lateral_shift": -0.003964155834917946,
+   "elevation_shift": 0.0011256222346603777,
+   "tilt_lateral_deg": -4.686055350963098,
+   "tilt_elevation_deg": 5.727205519257648,
+   "attempt": 0
+  },
+  {
+   "lateral_shift": -0.003451665613156898,
+   "elevation_shift": 0.00312524622655652,
+   "tilt_lateral_deg": 1.1452454898065234,
+   "tilt_elevation_deg": 8.008005364503191,
+   "attempt": 1
+  },
+  {
+   "lateral_shift": 0.007122119493642212,
+   "elevation_shift": 0.007650329498798698,
+   "tilt_lateral_deg": -8.995594876173403,
+   "tilt_elevation_deg": 3.5090477999841667,
+   "attempt": 0
+  },
+  {
+   "lateral_shift": 0.0009115764242521689,
+   "elevation_shift": 0.0006936454043542668,
+   "tilt_lateral_deg": -0.920645769925656,
+   "tilt_elevation_deg": 8.90533154227461,
+   "attempt": 0
+  }
+ ],
+ "shape": [
+  57,
+  57,
+  62
+ ],
+ "spacing": 0.0005,
+ "config_hash": "f1bb76bda04dc651e9814f576040687dcdb1ae609fdeca9c07464796f8909510",
+ "git_commit": "bc22cb0081c38fb9bc2453b4aa2f2edea3fc3d29",
+ "seconds": 475.61565804481506
+}
