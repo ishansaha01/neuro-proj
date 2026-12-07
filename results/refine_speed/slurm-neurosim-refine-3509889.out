@@ -1,0 +1,140 @@
+NVIDIA A100-PCIE-40GB, 40960 MiB
+{"update": 0, "setup_seconds": {"freeze": 237.97654747962952, "factors": 74.27836894989014}}
+{"update": 0, "loss": -659294.3223115726, "evidence": 5494.119352596438, "z_norm": 0.0, "noise_parameters": [0.0056000000000000025, 0.6], "seconds": 48.68813395500183}
+{"update": 0, "loss": -681848.9145628859, "evidence": 5682.074288136887, "z_norm": 0.005203948137105916, "noise_parameters": [0.005041989701064632, 0.5632423419143212], "seconds": 53.72044396400452}
+{"update": 0, "loss": -872145.4484857401, "evidence": 7267.87874866495, "z_norm": 0.052039481371059265, "noise_parameters": [0.0019603214828931704, 0.3188538772493066], "seconds": 53.529722929000854}
+{"update": 0, "loss": 449475.06056238245, "evidence": -3745.5804352427067, "z_norm": 3.288870097051214, "noise_parameters": [1.4977347641058206e-06, 0.0009471080196343231], "seconds": 53.340972661972046}
+{"update": 0, "loss": -1279927.7482957148, "evidence": 10666.077650566516, "z_norm": 1.7718759928975094, "noise_parameters": [4.323032691362243e-05, 0.014469770457343718], "seconds": 54.42514967918396}
+{"update": 0, "loss": -1470167.264534573, "evidence": 12251.445576423252, "z_norm": 3.522679723450441, "noise_parameters": [1.2937424307073953e-05, 0.02059232962928124], "seconds": 53.12125611305237}
+{"update": 0, "loss": -1477753.1044515292, "evidence": 12314.667174546481, "z_norm": 3.730011809245128, "noise_parameters": [1.1362053721402073e-05, 0.07484325102459755], "seconds": 53.25193524360657}
+{"update": 0, "loss": -1548221.827316587, "evidence": 12901.926691457145, "z_norm": 4.330279037326098, "noise_parameters": [4.441501857823959e-06, 0.037384197057574856], "seconds": 54.30712628364563}
+{"update": 0, "loss": -1574492.1296277838, "evidence": 13120.859516153389, "z_norm": 4.6930396594934445, "noise_parameters": [1.4631165717390882e-06, 0.0201929462558943], "seconds": 53.097410440444946}
+{"update": 0, "loss": -1594591.9428437615, "evidence": 13288.351753557508, "z_norm": 4.531574370895604, "noise_parameters": [2.1735153774597146e-06, 0.025149991726033265], "seconds": 53.4261691570282}
+{"update": 0, "loss": -1630180.743420083, "evidence": 13584.925187919776, "z_norm": 4.534121809147194, "noise_parameters": [1.370526133300537e-06, 0.023975217195130773], "seconds": 54.39210057258606}
+{"update": 0, "loss": -1677158.696445918, "evidence": 13976.459910494497, "z_norm": 5.743311487579254, "noise_parameters": [2.1206368842330825e-07, 0.02593799233513803], "seconds": 53.087629318237305}
+{"update": 0, "loss": -1697058.9218963913, "evidence": 14142.312623089209, "z_norm": 6.098011858578517, "noise_parameters": [1.0776196078168744e-07, 0.02280290859403501], "seconds": 53.429673194885254}
+{"update": 0, "loss": -1715255.3644776966, "evidence": 14293.958298672296, "z_norm": 6.265997602783668, "noise_parameters": [7.952242935783274e-08, 0.020193149170989758], "seconds": 54.6142783164978}
+{"update": 0, "loss": -1728368.8211481625, "evidence": 14403.242731413826, "z_norm": 6.37285202975402, "noise_parameters": [6.470327356554208e-08, 0.017435229245179106], "seconds": 52.92241835594177}
+{"update": 0, "loss": -1738364.4062535784, "evidence": 14486.54922700326, "z_norm": 6.557589010085825, "noise_parameters": [4.932906638501167e-08, 0.016964969932176166], "seconds": 53.14031910896301}
+{"update": 0, "loss": -1756473.3728610608, "evidence": 14637.49153870899, "z_norm": 7.157064205101086, "noise_parameters": [2.3850829691710783e-08, 0.016381376881259464], "seconds": 54.11109375953674}
+{"update": 0, "loss": -1771073.773257217, "evidence": 14759.210591704119, "z_norm": 7.936970111751378, "noise_parameters": [1.1031372948789514e-08, 0.014430389500167212], "seconds": 52.326857805252075}
+{"update": 0, "loss": -1781883.3010191359, "evidence": 14849.331763748909, "z_norm": 8.545247887953455, "noise_parameters": [7.938799457926947e-09, 0.015063007597724574], "seconds": 52.99328541755676}
+{"update": 0, "loss": -1794734.820588431, "evidence": 14956.459898615336, "z_norm": 8.985237382416438, "noise_parameters": [5.113844403931538e-09, 0.014848355956915527], "seconds": 54.38574576377869}
+{"update": 0, "loss": -1799815.5863750095, "evidence": 14998.765836657934, "z_norm": 8.522209096565051, "noise_parameters": [7.645048580358307e-09, 0.014880310709119535], "seconds": 53.38361692428589}
+{"update": 0, "loss": -1807311.6454600557, "evidence": 15061.260318039283, "z_norm": 8.898618393707457, "noise_parameters": [5.665350256917889e-09, 0.013353700743964924], "seconds": 53.58932971954346}
+{"update": 0, "loss": -1815507.127178149, "evidence": 15129.633964853318, "z_norm": 9.894301819658828, "noise_parameters": [2.881080589125561e-09, 0.011510188574922293], "seconds": 54.736512899398804}
+{"update": 0, "loss": -1821704.8981086067, "evidence": 15181.284792424143, "z_norm": 9.927434944684288, "noise_parameters": [3.017766218491579e-09, 0.011401143120614556], "seconds": 53.696205854415894}
+{"update": 0, "loss": -1827978.6442804018, "evidence": 15233.552398609569, "z_norm": 9.761511434862012, "noise_parameters": [3.5711955620054724e-09, 0.011935522224798751], "seconds": 53.891544580459595}
+{"update": 0, "loss": -1835532.3046804674, "evidence": 15296.52569691489, "z_norm": 10.077593891372237, "noise_parameters": [3.3791886649519403e-09, 0.011908943796421045], "seconds": 54.7596435546875}
+{"update": 0, "loss": -1840548.9425209134, "evidence": 15338.353950895453, "z_norm": 10.347133568362606, "noise_parameters": [3.278682233681738e-09, 0.011614112605904578], "seconds": 53.417686462402344}
+{"update": 0, "loss": -1838012.2740239373, "evidence": 15317.266921285343, "z_norm": 10.932202916526105, "noise_parameters": [3.0070738579286523e-09, 0.010983200615278726], "seconds": 53.95109844207764}
+{"update": 0, "loss": -1843261.0923088896, "evidence": 15360.975579001002, "z_norm": 10.5808479084318, "noise_parameters": [3.159774983741253e-09, 0.011340277095173941], "seconds": 54.776203632354736}
+{"update": 0, "loss": -1846698.2865389076, "evidence": 15389.648216552054, "z_norm": 10.908661452156501, "noise_parameters": [2.7064642055047748e-09, 0.010991578080481818], "seconds": 53.27921414375305}
+{"update": 0, "setup_seconds": {"freeze": 237.97654747962952, "factors": 74.27836894989014}, "frozen_operator": {"gain_db": 0.18160174216366165, "shape_error": 0.41096104716821874, "psf_correlation": 0.9051710479991942}, "evidence_frozen": 15389.648216552054, "hidden_correlation": 0.8123666362295661, "hidden_rms_error": 146.73348469443144}
+{"update": 1, "setup_seconds": {"freeze": 276.8852291107178, "factors": 74.60704135894775}}
+{"update": 1, "loss": -1732656.9159816387, "evidence": 14439.303461908148, "z_norm": 10.908661452156501, "noise_parameters": [2.7064642055047748e-09, 0.010991578080481818], "seconds": 48.65522837638855}
+{"update": 1, "loss": -1735199.7460311123, "evidence": 14460.49379267414, "z_norm": 10.909545341980952, "noise_parameters": [2.7064633425879088e-09, 0.01101335525308919], "seconds": 53.382243633270264}
+{"update": 1, "loss": -1746331.275680982, "evidence": 14553.256906707607, "z_norm": 10.913580890882074, "noise_parameters": [2.706459455150827e-09, 0.011111997669551886], "seconds": 53.72911810874939}
+{"update": 1, "loss": -1834976.2674684252, "evidence": 15291.969742589477, "z_norm": 10.963725855028837, "noise_parameters": [2.706416702340541e-09, 0.012256909302908082], "seconds": 59.31504201889038}
+{"update": 1, "loss": -1894126.160210912, "evidence": 15784.892063696676, "z_norm": 11.035164945668384, "noise_parameters": [2.705391375377734e-09, 0.011970480673588541], "seconds": 59.232754707336426}
+{"update": 1, "loss": -1920566.967615038, "evidence": 16005.231776716631, "z_norm": 11.03137262156995, "noise_parameters": [2.7040851484415446e-09, 0.011090419771358993], "seconds": 54.08856129646301}
+{"update": 1, "loss": -1953961.8948582755, "evidence": 16283.519050076644, "z_norm": 10.990100174409298, "noise_parameters": [2.7000267548461e-09, 0.008191038016927119], "seconds": 54.871464252471924}
+{"update": 1, "loss": -1977180.6902245663, "evidence": 16477.005721497342, "z_norm": 10.954118414065901, "noise_parameters": [2.695077536253957e-09, 0.006083413821664387], "seconds": 53.882354497909546}
+{"update": 1, "loss": -2007222.9027848428, "evidence": 16727.355814219558, "z_norm": 10.935714106010241, "noise_parameters": [2.692551849467615e-09, 0.005251623159732112], "seconds": 54.16348624229431}
+{"update": 1, "loss": -2019371.8279638402, "evidence": 16828.59908198396, "z_norm": 10.960098013717275, "noise_parameters": [2.6890916847513336e-09, 0.004355789278027713], "seconds": 54.901572942733765}
+{"update": 1, "loss": -2026752.0620971199, "evidence": 16890.099563735326, "z_norm": 10.943998457536031, "noise_parameters": [2.6884035184937e-09, 0.004370018294041928], "seconds": 53.34770727157593}
+{"update": 1, "loss": -2039028.1821865463, "evidence": 16992.39703374586, "z_norm": 10.905215537240768, "noise_parameters": [2.6831674612207376e-09, 0.0037125349568888893], "seconds": 53.913498401641846}
+{"update": 1, "loss": -2047958.0100376406, "evidence": 17066.807149778844, "z_norm": 10.848772817295812, "noise_parameters": [2.6813869012197856e-09, 0.003741137182191746], "seconds": 54.58349108695984}
+{"update": 1, "loss": -2058330.1086785432, "evidence": 17153.234608821553, "z_norm": 10.774449409894105, "noise_parameters": [2.676447834838791e-09, 0.003569442317763088], "seconds": 56.414756774902344}
+{"update": 1, "loss": -2066903.338874346, "evidence": 17224.675381089062, "z_norm": 10.74307743072541, "noise_parameters": [2.670884280745956e-09, 0.003249954293985035], "seconds": 55.90958619117737}
+{"update": 1, "loss": -2072936.9056219982, "evidence": 17274.953682451152, "z_norm": 10.727187155998353, "noise_parameters": [2.669397249941524e-09, 0.0032772813837763522], "seconds": 54.864749908447266}
+{"update": 1, "loss": -2078163.6238080985, "evidence": 17318.508815969744, "z_norm": 10.717659098026825, "noise_parameters": [2.6653008979394817e-09, 0.0031927550032307], "seconds": 53.97670531272888}
+{"update": 1, "loss": -2081174.728953311, "evidence": 17343.60059646346, "z_norm": 10.70911969344611, "noise_parameters": [2.66402207477013e-09, 0.0032328763179135557], "seconds": 54.24365496635437}
+{"update": 1, "loss": -2083882.1415319284, "evidence": 17366.161412805424, "z_norm": 10.69841153838022, "noise_parameters": [2.663179813361329e-09, 0.003229146844103301], "seconds": 54.7711865901947}
+{"update": 1, "loss": -2090168.698867138, "evidence": 17418.549384659906, "z_norm": 10.698344923465278, "noise_parameters": [2.6579672515813055e-09, 0.0030754474248382243], "seconds": 53.751075983047485}
+{"update": 1, "loss": -2092599.5731492052, "evidence": 17438.80796097405, "z_norm": 10.712811739292764, "noise_parameters": [2.6531725785501345e-09, 0.00292706665500218], "seconds": 54.18753099441528}
+{"update": 1, "loss": -2096120.5691904216, "evidence": 17468.15070252562, "z_norm": 10.725214464336176, "noise_parameters": [2.6523875686407436e-09, 0.0028938356901343516], "seconds": 55.004186391830444}
+{"update": 1, "loss": -2098807.8990026065, "evidence": 17490.547701186326, "z_norm": 10.754081992678774, "noise_parameters": [2.650023354424459e-09, 0.002800818350175856], "seconds": 54.083409547805786}
+{"update": 1, "loss": -2100379.5352261085, "evidence": 17503.64654779796, "z_norm": 10.77501829664116, "noise_parameters": [2.648540011682875e-09, 0.002747269327639606], "seconds": 54.102322816848755}
+{"update": 1, "loss": -2104506.7174658566, "evidence": 17538.047429631068, "z_norm": 10.860395008638056, "noise_parameters": [2.6441441587828503e-09, 0.002582816304376641], "seconds": 54.872291564941406}
+{"update": 1, "loss": -2103424.5299903215, "evidence": 17529.040379079688, "z_norm": 10.98321439659711, "noise_parameters": [2.640049897198374e-09, 0.00246019430304621], "seconds": 53.75153636932373}
+{"update": 1, "loss": -2106307.3692340916, "evidence": 17553.0574887627, "z_norm": 10.91140847301172, "noise_parameters": [2.6423324712122302e-09, 0.0025278439321001875], "seconds": 54.11127805709839}
+{"update": 1, "loss": -2108540.458340842, "evidence": 17571.671018851008, "z_norm": 10.960284784561084, "noise_parameters": [2.6408059450734947e-09, 0.002487642042775516], "seconds": 54.85723090171814}
+{"update": 1, "loss": -2110376.0483909706, "evidence": 17586.971850471185, "z_norm": 11.006694832866653, "noise_parameters": [2.640004982753364e-09, 0.0024898183319539678], "seconds": 53.68446183204651}
+{"update": 1, "loss": -2111827.8528109565, "evidence": 17599.075345966732, "z_norm": 11.06243237732309, "noise_parameters": [2.639110494030368e-09, 0.002510333466439498], "seconds": 54.22480344772339}
+{"update": 1, "setup_seconds": {"freeze": 276.8852291107178, "factors": 74.60704135894775}, "frozen_operator": {"gain_db": -0.20395290843038524, "shape_error": 0.22849794325065625, "psf_correlation": 0.9573904941441849}, "evidence_frozen": 17599.075345966732, "hidden_correlation": 0.8318697984283948, "hidden_rms_error": 138.5601841104217}
+{"update": 2, "setup_seconds": {"freeze": 230.9727578163147, "factors": 74.29551148414612}}
+{"update": 2, "loss": -2070286.288216473, "evidence": 17252.895641012703, "z_norm": 11.06243237732309, "noise_parameters": [2.639110494030368e-09, 0.002510333466439498], "seconds": 48.11132454872131}
+{"update": 2, "loss": -2072223.4401367146, "evidence": 17269.03855119569, "z_norm": 11.062188460518554, "noise_parameters": [2.6391163043762287e-09, 0.002512535004704341], "seconds": 55.00296950340271}
+{"update": 2, "loss": -2085776.0632146725, "evidence": 17381.976892043975, "z_norm": 11.060183597437383, "noise_parameters": [2.6391685980646026e-09, 0.0025324359353408334], "seconds": 53.821977615356445}
+{"update": 2, "loss": -2100709.3835072964, "evidence": 17506.42172396077, "z_norm": 11.065565326385224, "noise_parameters": [2.6392276453634193e-09, 0.002575649203392994], "seconds": 53.98209071159363}
+{"update": 2, "loss": -2107392.2932942496, "evidence": 17562.11305339054, "z_norm": 11.070059856723146, "noise_parameters": [2.6391707378514613e-09, 0.0026120387379444812], "seconds": 55.05288481712341}
+{"update": 2, "loss": -2115433.4887546133, "evidence": 17629.124137409905, "z_norm": 11.08221409062867, "noise_parameters": [2.638777505785356e-09, 0.0026601820612916936], "seconds": 53.53754806518555}
+{"update": 2, "loss": -2120424.840557982, "evidence": 17670.721305599833, "z_norm": 11.110005760360526, "noise_parameters": [2.6373363933470165e-09, 0.0026542930917432387], "seconds": 53.870741844177246}
+{"update": 2, "loss": -2124585.769836688, "evidence": 17705.398075084322, "z_norm": 11.135454497283563, "noise_parameters": [2.6358852892308262e-09, 0.002622095702472362], "seconds": 54.871652126312256}
+{"update": 2, "loss": -2127162.4918818474, "evidence": 17726.871847944167, "z_norm": 11.14718542527519, "noise_parameters": [2.634777490344879e-09, 0.002567047904576953], "seconds": 53.58673620223999}
+{"update": 2, "loss": -2131129.665014875, "evidence": 17759.936230004416, "z_norm": 11.196658935146601, "noise_parameters": [2.6315090363961275e-09, 0.0023996897111637767], "seconds": 53.76340341567993}
+{"update": 2, "loss": -2133203.6956216563, "evidence": 17777.223645701662, "z_norm": 11.2376031735851, "noise_parameters": [2.6278993030915662e-09, 0.0022339886549960076], "seconds": 54.661770820617676}
+{"update": 2, "loss": -2135825.50736032, "evidence": 17799.073425356037, "z_norm": 11.251993814778256, "noise_parameters": [2.6273429068191304e-09, 0.002214848462175601], "seconds": 53.354955434799194}
+{"update": 2, "loss": -2137377.5517721907, "evidence": 17812.00989079492, "z_norm": 11.281411542850886, "noise_parameters": [2.625719263973322e-09, 0.0021589445619590443], "seconds": 53.68954277038574}
+{"update": 2, "loss": -2138458.8367623026, "evidence": 17821.022385965378, "z_norm": 11.300402961174807, "noise_parameters": [2.624461293427009e-09, 0.002124394062406554], "seconds": 54.76376819610596}
+{"update": 2, "loss": -2141156.0950274, "evidence": 17843.505306168132, "z_norm": 11.361488703149824, "noise_parameters": [2.620294951296553e-09, 0.0020484835116974195], "seconds": 53.246047258377075}
+{"update": 2, "loss": -2137356.2829573643, "evidence": 17811.8497257928, "z_norm": 11.461600042890316, "noise_parameters": [2.6139787338918017e-09, 0.0020095224509692287], "seconds": 53.81961679458618}
+{"update": 2, "loss": -2141809.72193548, "evidence": 17848.95468729001, "z_norm": 11.387760036243323, "noise_parameters": [2.61854216438139e-09, 0.002037605947125426], "seconds": 54.84197378158569}
+{"update": 2, "loss": -2143016.2100518844, "evidence": 17859.011734662206, "z_norm": 11.419116216247641, "noise_parameters": [2.6162575203555416e-09, 0.0020265231181418775], "seconds": 53.37828230857849}
+{"update": 2, "loss": -2144324.6665094057, "evidence": 17869.919009148474, "z_norm": 11.455530403371199, "noise_parameters": [2.613523113304892e-09, 0.0020427400542297764], "seconds": 53.59294295310974}
+{"update": 2, "loss": -2145792.234612519, "evidence": 17882.15395417645, "z_norm": 11.509985982176799, "noise_parameters": [2.609170061907942e-09, 0.0020879749453246556], "seconds": 54.89961528778076}
+{"update": 2, "loss": -2146590.4812459415, "evidence": 17888.812635445836, "z_norm": 11.578860700315916, "noise_parameters": [2.6036745297971787e-09, 0.0021563023522447097], "seconds": 53.32081937789917}
+{"update": 2, "loss": -2147615.1777039524, "evidence": 17897.352366117597, "z_norm": 11.585010156176532, "noise_parameters": [2.6026902590571855e-09, 0.0021655501438999154], "seconds": 53.79681372642517}
+{"update": 2, "loss": -2148473.8857281543, "evidence": 17904.509638676256, "z_norm": 11.599216611188105, "noise_parameters": [2.600628597633956e-09, 0.0021726186680522037], "seconds": 60.5685510635376}
+{"update": 2, "loss": -2149337.342873725, "evidence": 17911.709105028185, "z_norm": 11.640423502369599, "noise_parameters": [2.596210187156188e-09, 0.002177111157988245], "seconds": 54.31345462799072}
+{"update": 2, "loss": -2150307.099380354, "evidence": 17919.800263253997, "z_norm": 11.7415680491032, "noise_parameters": [2.5859902515608664e-09, 0.002160271683966528], "seconds": 53.99592614173889}
+{"update": 2, "loss": -2151420.5150815095, "evidence": 17929.084719708506, "z_norm": 11.802650847287094, "noise_parameters": [2.580905178371918e-09, 0.0021370345557752304], "seconds": 55.168845891952515}
+{"update": 2, "loss": -2152347.061020657, "evidence": 17936.811818319435, "z_norm": 11.862308179715917, "noise_parameters": [2.5757279957965067e-09, 0.002093383268094247], "seconds": 52.85124349594116}
+{"update": 2, "loss": -2153249.6951496033, "evidence": 17944.34123225249, "z_norm": 11.937564298940947, "noise_parameters": [2.5690485061523964e-09, 0.0020313489076516423], "seconds": 53.1287682056427}
+{"update": 2, "loss": -2153547.7112288997, "evidence": 17946.838877389288, "z_norm": 12.07924317291414, "noise_parameters": [2.5562619848035257e-09, 0.0019253255129929193], "seconds": 54.168652057647705}
+{"update": 2, "loss": -2154837.0278794942, "evidence": 17957.583224658607, "z_norm": 12.079658897390276, "noise_parameters": [2.5560137234445027e-09, 0.0019220009624649015], "seconds": 52.65931820869446}
+{"update": 2, "setup_seconds": {"freeze": 230.9727578163147, "factors": 74.29551148414612}, "frozen_operator": {"gain_db": -0.28248203024779295, "shape_error": 0.24951661930694768, "psf_correlation": 0.9605848192071019}, "evidence_frozen": 17957.583224658607, "hidden_correlation": 0.835569339626436, "hidden_rms_error": 137.20169685674313}
+Traceback (most recent call last):
+  File "/scratch/network/is1893/neuro-proj-speedprior/scripts/refine_skull_speed3d.py", line 265, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/scripts/refine_skull_speed3d.py", line 246, in main
+    scores.setdefault(name, {}).update(evidence_of(operator, images_np))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/scripts/refine_skull_speed3d.py", line 149, in evidence_of
+    signal = fit_signal_noise(torch.from_numpy(operator.astype(np.float64) / floor[:, None])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/src/neurosim/recon/evidence_torch.py", line 154, in fit_signal_noise
+    optimizer.step(closure)
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/optimizer.py", line 567, in wrapper
+    out = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/utils/_contextlib.py", line 158, in no_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/lbfgs.py", line 456, in step
+    loss, flat_grad, t, ls_func_evals = _strong_wolfe(
+                                        ^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/lbfgs.py", line 47, in _strong_wolfe
+    f_new, g_new = obj_func(x, t, d)
+                   ^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/lbfgs.py", line 454, in obj_func
+    return self._directional_evaluate(closure, x, t, d)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/lbfgs.py", line 295, in _directional_evaluate
+    loss = float(closure())
+                 ^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/utils/_contextlib.py", line 158, in enable_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/src/neurosim/recon/evidence_torch.py", line 150, in closure
+    loss = -evidence(logs)
+            ^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/src/neurosim/recon/evidence_torch.py", line 140, in evidence
+    return _gaussian_log_likelihood(images, mean, signal_covariance + torch.diag(variance))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/src/neurosim/recon/evidence_torch.py", line 86, in _gaussian_log_likelihood
+    factor = torch.linalg.cholesky(covariance)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch._C._LinAlgError: linalg.cholesky: The factorization could not be completed because the input is not positive-definite (the leading minor of order 4913 is not positive-definite).

@@ -1,0 +1,23 @@
+{
+ "case": "true",
+ "operator": {
+  "gain_db": 3.704888976715707e-07,
+  "shape_error": 7.889314748475564e-05,
+  "psf_correlation": 0.9999999553125454
+ },
+ "speed_maps_m_per_s": {
+  "mean_true_skull": 2464.920166015625,
+  "mean_visible_skull": 2538.951416015625,
+  "mean_ct_skull": 2330.240966796875,
+  "rms_ct_vs_true_box": 167.8501568049018,
+  "rms_ct_vs_visible_box": 142.44865576748703,
+  "rms_visible_vs_true_box": 112.48826387092987,
+  "rms_ct_vs_true_skull": 343.90324082230507,
+  "rms_ct_vs_visible_skull": 276.01708162863224,
+  "rms_visible_vs_true_skull": 259.9237850821642
+ },
+ "seed": 0,
+ "config_hash": "f1bb76bda04dc651e9814f576040687dcdb1ae609fdeca9c07464796f8909510",
+ "git_commit": "7d4dc642d4e74a1c572d6df9f0f587feac7bd5e2",
+ "seconds": 312.76561880111694
+}

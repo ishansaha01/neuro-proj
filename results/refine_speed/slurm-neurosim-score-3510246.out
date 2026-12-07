@@ -1,0 +1,4 @@
+true                     psf 1.000 | noise_free logev   25000.23 R2 1.000 | noisy logev    1350.29 R2 0.008
+exported_ct              psf 0.404 | noise_free logev    4117.57 R2 0.595 | noisy logev     392.65 R2 0.028
+start                    psf 0.468 | noise_free logev    5134.24 R2 0.414 | noisy logev     591.79 R2 0.011
+final                    psf 0.960 | noise_free logev   15717.31 R2 0.750 | noisy logev    1310.09 R2 0.006

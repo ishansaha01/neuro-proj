@@ -1,0 +1,30 @@
+subject 0
+  +1.000 R2  +1.000 map r  2.1/2.1 FSC mm (map/frames)  1.000/1.000 SSIM  1.28 rough  truth
+  +0.317 R2  +0.535 map r  4.6/4.6 FSC mm (map/frames)  0.666/0.643 SSIM  1.59 rough  sensor images
+  +1.000 R2  +1.000 map r  2.1/2.1 FSC mm (map/frames)  1.000/1.000 SSIM  1.28 rough  MAP, true skull, noise x1
+  +0.595 R2  +0.752 map r  2.4/2.4 FSC mm (map/frames)  0.467/0.751 SSIM  1.22 rough  MAP, CT formula skull, noise x1
+  +0.775 R2  +0.869 map r  2.1/2.1 FSC mm (map/frames)  0.846/0.929 SSIM  1.76 rough  MAP, fitted skull (8a/9), noise x1
+  +0.142 R2  +0.838 map r  2.1/3.9 FSC mm (map/frames)  0.645/0.439 SSIM  1.97 rough  diffusion, fitted, exp 12 (Gaussian, 4)
+  +0.329 R2  +0.837 map r  2.1/3.1 FSC mm (map/frames)  0.771/0.552 SSIM  1.97 rough  diffusion, fitted, 13a (Gaussian, 16)
+  +0.166 R2  +0.814 map r  2.2/3.6 FSC mm (map/frames)  0.660/0.449 SSIM  2.27 rough  diffusion, fitted, 13b (isotropic, 4)
+  +0.345 R2  +0.813 map r  2.2/3.0 FSC mm (map/frames)  0.776/0.567 SSIM  2.28 rough  diffusion, fitted, 13c (isotropic, 16)
+subject 1
+  +1.000 R2  +1.000 map r  2.1/2.1 FSC mm (map/frames)  1.000/1.000 SSIM  1.23 rough  truth
+  +0.257 R2  +0.456 map r  4.9/4.8 FSC mm (map/frames)  0.493/0.470 SSIM  1.21 rough  sensor images
+  +1.000 R2  +1.000 map r  2.1/2.1 FSC mm (map/frames)  1.000/1.000 SSIM  1.23 rough  MAP, true skull, noise x1
+  +0.773 R2  +0.866 map r  2.3/2.3 FSC mm (map/frames)  0.463/0.728 SSIM  1.21 rough  MAP, CT formula skull, noise x1
+  +0.855 R2  +0.915 map r  2.1/2.1 FSC mm (map/frames)  0.856/0.926 SSIM  1.51 rough  MAP, fitted skull (8a/9), noise x1
+  +0.241 R2  +0.866 map r  2.3/3.2 FSC mm (map/frames)  0.613/0.352 SSIM  1.87 rough  diffusion, fitted, exp 12 (Gaussian, 4)
+  +0.473 R2  +0.866 map r  2.3/2.8 FSC mm (map/frames)  0.774/0.532 SSIM  1.87 rough  diffusion, fitted, 13a (Gaussian, 16)
+  +0.245 R2  +0.828 map r  2.4/3.1 FSC mm (map/frames)  0.614/0.353 SSIM  2.26 rough  diffusion, fitted, 13b (isotropic, 4)
+  +0.444 R2  +0.828 map r  2.4/2.8 FSC mm (map/frames)  0.743/0.516 SSIM  2.27 rough  diffusion, fitted, 13c (isotropic, 16)
+subject 2
+  +1.000 R2  +1.000 map r  2.1/2.1 FSC mm (map/frames)  1.000/1.000 SSIM  1.10 rough  truth
+  +0.446 R2  +0.644 map r  3.8/3.8 FSC mm (map/frames)  0.696/0.751 SSIM  1.28 rough  sensor images
+  +1.000 R2  +1.000 map r  2.1/2.1 FSC mm (map/frames)  1.000/1.000 SSIM  1.10 rough  MAP, true skull, noise x1
+  +0.640 R2  +0.779 map r  2.8/2.8 FSC mm (map/frames)  0.559/0.808 SSIM  0.82 rough  MAP, CT formula skull, noise x1
+  +0.854 R2  +0.915 map r  2.1/2.1 FSC mm (map/frames)  0.917/0.964 SSIM  1.43 rough  MAP, fitted skull (8a/9), noise x1
+  +0.226 R2  +0.868 map r  2.3/3.5 FSC mm (map/frames)  0.713/0.576 SSIM  1.90 rough  diffusion, fitted, exp 12 (Gaussian, 4)
+  +0.481 R2  +0.869 map r  2.3/2.9 FSC mm (map/frames)  0.849/0.708 SSIM  1.89 rough  diffusion, fitted, 13a (Gaussian, 16)
+  +0.223 R2  +0.823 map r  2.5/3.4 FSC mm (map/frames)  0.710/0.579 SSIM  2.37 rough  diffusion, fitted, 13b (isotropic, 4)
+  +0.458 R2  +0.824 map r  2.5/2.9 FSC mm (map/frames)  0.826/0.707 SSIM  2.36 rough  diffusion, fitted, 13c (isotropic, 16)

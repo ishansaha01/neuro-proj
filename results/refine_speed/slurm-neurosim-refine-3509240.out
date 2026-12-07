@@ -1,0 +1,22 @@
+NVIDIA A40, 46068 MiB
+{"update": 0, "setup_seconds": {"freeze": 297.8809549808502, "factors": 68.95313572883606}}
+{"update": 0, "loss": -394003.25927300716, "evidence": 3283.3604939417264, "z_norm": 0.0, "noise_parameters": [0.0056000000000000025, 0.6], "seconds": 43.86174249649048}
+Traceback (most recent call last):
+  File "/scratch/network/is1893/neuro-proj-speedprior/scripts/refine_skull_speed3d.py", line 264, in <module>
+    sys.exit(main(sys.argv[1:]))
+             ^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/neuro-proj-speedprior/scripts/refine_skull_speed3d.py", line 212, in main
+    optimizer.step(closure)
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/optimizer.py", line 567, in wrapper
+    out = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/utils/_contextlib.py", line 158, in no_grad
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/lbfgs.py", line 347, in step
+    flat_grad = self._gather_flat_grad()
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/scratch/network/is1893/conda_envs/neurosim/lib/python3.11/site-packages/torch/optim/lbfgs.py", line 269, in _gather_flat_grad
+    flat_grad = torch.cat(views, 0)
+                ^^^^^^^^^^^^^^^^^^^
+RuntimeError: Expected all tensors to be on the same device, but got tensors is on cuda:0, different from other tensors on cpu (when checking argument in method wrapper_CUDA_cat)

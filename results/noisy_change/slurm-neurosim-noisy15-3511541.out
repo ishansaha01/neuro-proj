@@ -1,0 +1,24 @@
+subject 0
+  +0.021 map r  +0.074 rank r  0.00 Dice  4.9 centr mm  inf FSC mm  change image (no reconstruction)
+  +0.383 map r  +0.389 rank r  0.14 Dice  3.9 centr mm  11.3 FSC mm  per image MAP, true skull
+  +0.757 map r  +0.573 rank r  0.25 Dice  1.1 centr mm  2.5 FSC mm  pooled, true skull
+  +0.605 map r  +0.416 rank r  0.32 Dice  2.3 centr mm  2.6 FSC mm  per image MAP, CT formula skull
+  +0.725 map r  +0.598 rank r  0.25 Dice  1.3 centr mm  2.7 FSC mm  pooled, CT formula skull
+  +0.362 map r  +0.314 rank r  0.04 Dice  3.8 centr mm  13.0 FSC mm  per image MAP, fitted skull (8a/9)
+  +0.763 map r  +0.614 rank r  0.25 Dice  1.1 centr mm  2.5 FSC mm  pooled, fitted skull (8a/9)
+subject 1
+  +0.000 map r  +0.050 rank r  0.05 Dice  4.1 centr mm  inf FSC mm  change image (no reconstruction)
+  +0.335 map r  +0.223 rank r  0.17 Dice  3.3 centr mm  inf FSC mm  per image MAP, true skull
+  +0.748 map r  +0.562 rank r  0.44 Dice  1.6 centr mm  2.3 FSC mm  pooled, true skull
+  +0.503 map r  +0.348 rank r  0.33 Dice  2.9 centr mm  inf FSC mm  per image MAP, CT formula skull
+  +0.464 map r  +0.333 rank r  0.07 Dice  2.1 centr mm  6.2 FSC mm  pooled, CT formula skull
+  +0.336 map r  +0.203 rank r  0.12 Dice  3.3 centr mm  inf FSC mm  per image MAP, fitted skull (8a/9)
+  +0.709 map r  +0.574 rank r  0.47 Dice  2.1 centr mm  2.4 FSC mm  pooled, fitted skull (8a/9)
+subject 2
+  +0.038 map r  +0.077 rank r  0.07 Dice  4.8 centr mm  15.3 FSC mm  change image (no reconstruction)
+  +0.369 map r  +0.383 rank r  0.26 Dice  3.7 centr mm  10.3 FSC mm  per image MAP, true skull
+  +0.702 map r  +0.471 rank r  0.09 Dice  2.1 centr mm  2.8 FSC mm  pooled, true skull
+  +0.502 map r  +0.328 rank r  0.17 Dice  3.1 centr mm  9.0 FSC mm  per image MAP, CT formula skull
+  +0.624 map r  +0.276 rank r  0.06 Dice  2.0 centr mm  5.7 FSC mm  pooled, CT formula skull
+  +0.352 map r  +0.389 rank r  0.20 Dice  3.7 centr mm  10.5 FSC mm  per image MAP, fitted skull (8a/9)
+  +0.705 map r  +0.412 rank r  0.05 Dice  2.0 centr mm  2.9 FSC mm  pooled, fitted skull (8a/9)

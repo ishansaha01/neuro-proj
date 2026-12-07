@@ -1,0 +1,54 @@
+
+skull_das
+        R2   rank r    map r     Dice  peak mm centr mm  method
+    +0.317   +0.546   +0.535     0.10      5.7      1.3  as beamformed, blood-to-noise
+    +0.999   +0.998   +1.000     0.99      0.0      0.0  oracle: Tikhonov, true operator (GCV alpha 1e-12)
+    +1.000   +1.000   +1.000     0.99      0.0      0.0  oracle: Gaussian-prior MAP, residual sigma 7.9e-09 (D-033 rule)
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: same, evidence sigma 2.5e-09 (rule chosen later)
+    +0.009   +0.040   +0.090     0.03      5.0      3.6  CT-guided: Tikhonov, CT-predicted operator (GCV alpha 1e-09)
+    +0.109   -0.041   +0.315     0.05      1.4      0.6  CT-guided: same, blood volume >= 0
+    +0.668   +0.600   +0.799     0.27      2.2      0.6  CT-guided: Gaussian-prior MAP, residual sigma 4.2e-03 (D-033 rule)
+    +0.546   +0.419   +0.715     0.20      1.0      0.9  CT-guided: same, evidence sigma 2.4e-01 (rule chosen later)
+    +0.155   +0.026   +0.372     0.05      1.7      1.0  CT-guided, gain calibrated: Gaussian-prior MAP, residual sigma 4.2e-03 (D-033 rule)
+    +0.572   +0.455   +0.736     0.23      2.2      1.4  CT-guided, gain calibrated: same, evidence sigma 7.5e-02 (rule chosen later)
+    +0.043   +0.051   +0.197     0.03      1.7      1.7  [tuned on truth] CT-predicted Tikhonov, alpha 1e-06
+    +0.065   +0.075   +0.243     0.03      1.7      1.0  [tuned on truth] CT-predicted Tikhonov, alpha 1e-05
+    +0.108   +0.042   +0.311     0.05      1.7      0.6  [tuned on truth] CT-predicted Tikhonov, alpha 1e-04
+    +0.189   +0.074   +0.413     0.08      1.7      0.5  [tuned on truth] CT-predicted Tikhonov, alpha 1e-03
+    +0.299   +0.258   +0.523     0.11      1.4      0.9  [tuned on truth] CT-predicted Tikhonov, alpha 1e-02
+    +0.342   +0.357   +0.553     0.14      1.4      1.5  [tuned on truth] CT-predicted Tikhonov, alpha 1e-01
+    +0.319   +0.519   +0.528     0.10      5.7      1.9  no CT (ablation): Gaussian-prior MAP, residual sigma 2.6e-12 (D-033 rule)
+    +0.319   +0.519   +0.528     0.10      5.7      1.9  no CT (ablation): same, evidence sigma 2.6e-14 (rule chosen later)
+
+skull_ct
+        R2   rank r    map r     Dice  peak mm centr mm  method
+    +0.447   +0.342   +0.636     0.13      1.4      1.3  as beamformed, blood-to-noise
+    +1.000   +0.999   +1.000     0.99      0.0      0.0  oracle: Tikhonov, true operator (GCV alpha 1e-12)
+    +1.000   +1.000   +1.000     1.00      0.0      0.1  oracle: Gaussian-prior MAP, residual sigma 1.1e-06 (D-033 rule)
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: same, evidence sigma 3.5e-08 (rule chosen later)
+    +0.350   +0.091   +0.561     0.12      5.8      0.6  CT-guided: Tikhonov, CT-predicted operator (GCV alpha 3e-06)
+    +0.402   +0.226   +0.606     0.11      1.4      1.1  CT-guided: same, blood volume >= 0
+    +0.591   +0.482   +0.748     0.24      1.0      0.8  CT-guided: Gaussian-prior MAP, residual sigma 3.7e-02 (D-033 rule)
+    +0.555   +0.440   +0.723     0.22      1.0      0.8  CT-guided: same, evidence sigma 3.7e-01 (rule chosen later)
+    +0.421   +0.095   +0.620     0.13      1.4      1.3  CT-guided, gain calibrated: Gaussian-prior MAP, residual sigma 3.7e-02 (D-033 rule)
+    +0.525   +0.235   +0.699     0.16      1.4      1.4  CT-guided, gain calibrated: same, evidence sigma 1.2e-01 (rule chosen later)
+    +0.331   +0.077   +0.545     0.02      5.8      0.6  [tuned on truth] CT-predicted Tikhonov, alpha 1e-06
+    +0.372   +0.122   +0.580     0.12      1.4      0.7  [tuned on truth] CT-predicted Tikhonov, alpha 1e-05
+    +0.419   +0.258   +0.618     0.13      1.4      1.2  [tuned on truth] CT-predicted Tikhonov, alpha 1e-04
+    +0.412   +0.411   +0.607     0.13      1.4      1.5  [tuned on truth] CT-predicted Tikhonov, alpha 1e-03
+    +0.305   +0.440   +0.504     0.11      5.1      1.8  [tuned on truth] CT-predicted Tikhonov, alpha 1e-02
+    +0.257   +0.446   +0.454     0.05      5.1      1.9  [tuned on truth] CT-predicted Tikhonov, alpha 1e-01
+
+skull_true
+        R2   rank r    map r     Dice  peak mm centr mm  method
+    +0.840   +0.866   +0.910     0.64      5.9      0.7  as beamformed, blood-to-noise
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: Tikhonov, true operator (GCV alpha 2e-07)
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: Gaussian-prior MAP, residual sigma 3.1e-03 (D-033 rule)
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: same, evidence sigma 3.1e-02 (rule chosen later)
+
+clean_das
+        R2   rank r    map r     Dice  peak mm centr mm  method
+    +0.985   +0.978   +0.992     0.90      1.4      0.1  as beamformed, blood-to-noise
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: Tikhonov, true operator (GCV alpha 6e-07)
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: Gaussian-prior MAP, residual sigma 1.6e-02 (D-033 rule)
+    +1.000   +1.000   +1.000     1.00      0.0      0.0  oracle: same, evidence sigma 1.6e+00 (rule chosen later)

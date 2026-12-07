@@ -1,0 +1,10 @@
+
+skull_das
+  -0.002 R2  +0.000 map r  +0.000 rank r  0.00 Dice  12.8 peak mm  inf centr mm  prior  (127 s)
+  +0.994 R2  +1.000 map r  +0.999 rank r  1.00 Dice  0.0 peak mm  0.0 centr mm  oracle  (135 s)
+  +0.026 R2  +0.369 map r  +0.003 rank r  0.09 Dice  3.6 peak mm  1.9 centr mm  ct  (145 s)
+
+skull_ct
+  -0.002 R2  +0.000 map r  +0.000 rank r  0.00 Dice  12.8 peak mm  inf centr mm  prior  (102 s)
+  +0.888 R2  +1.000 map r  +0.998 rank r  1.00 Dice  0.0 peak mm  0.1 centr mm  oracle  (105 s)
+  +0.044 R2  +0.574 map r  +0.087 rank r  0.11 Dice  1.4 peak mm  1.0 centr mm  ct  (102 s)

@@ -1,0 +1,19 @@
+NVIDIA A100-PCIE-40GB
+
+skull_das
+  -0.002 R2  +0.000 map r  +0.000 rank r  0.00 Dice  12.8 peak mm  inf centr mm  nan rough  inf spread  prior  (12 s)
+  +0.994 R2  +1.000 map r  +0.999 rank r  1.00 Dice  0.0 peak mm  0.0 centr mm  1.29 rough  0.86 spread  oracle  (12 s)
+  +0.030 R2  +0.567 map r  +0.271 rank r  0.10 Dice  2.2 peak mm  0.6 centr mm  1.63 rough  4.01 spread  ct  (12 s)
+  +0.166 R2  +0.814 map r  +0.591 rank r  0.35 Dice  3.0 peak mm  0.6 centr mm  2.27 rough  2.12 spread  fitted  (12 s)
+
+skull_das
+  +0.001 R2  +0.000 map r  +0.000 rank r  0.00 Dice  11.2 peak mm  inf centr mm  nan rough  inf spread  prior  (12 s)
+  +0.856 R2  +1.000 map r  +0.999 rank r  1.00 Dice  0.0 peak mm  0.0 centr mm  1.22 rough  0.98 spread  oracle  (12 s)
+  +0.074 R2  +0.804 map r  +0.604 rank r  0.28 Dice  5.8 peak mm  0.3 centr mm  1.30 rough  3.60 spread  ct  (12 s)
+  +0.245 R2  +0.828 map r  +0.648 rank r  0.35 Dice  8.1 peak mm  0.5 centr mm  2.26 rough  1.74 spread  fitted  (12 s)
+
+skull_das
+  -0.002 R2  +0.000 map r  +0.000 rank r  0.00 Dice  10.3 peak mm  inf centr mm  nan rough  inf spread  prior  (13 s)
+  +0.995 R2  +1.000 map r  +0.998 rank r  0.98 Dice  0.0 peak mm  0.0 centr mm  1.10 rough  0.86 spread  oracle  (12 s)
+  +0.044 R2  +0.794 map r  +0.470 rank r  0.34 Dice  3.6 peak mm  0.9 centr mm  1.23 rough  4.05 spread  ct  (12 s)
+  +0.223 R2  +0.823 map r  +0.525 rank r  0.26 Dice  0.0 peak mm  0.5 centr mm  2.37 rough  1.82 spread  fitted  (12 s)

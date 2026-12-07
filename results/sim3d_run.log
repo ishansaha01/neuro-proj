@@ -1,0 +1,32 @@
+2026-12-03 15:10:18,358 neurosim.data.volume: medium grid (57, 57, 62), ROI (19, 19, 19), voxels (17, 17, 17)
+2026-12-03 15:16:03,558 neurosim.data.volume: whole-head CT (182, 228, 205) done
+2026-12-03 15:21:34,850 neurosim.data.volume: operator skull_das done
+2026-12-03 15:22:59,762 neurosim.data.volume: operator skull_ct done
+2026-12-03 15:24:25,826 neurosim.data.volume: operator skull_true done
+2026-12-03 15:25:20,501 neurosim.data.volume: operator clean_das done
+  truth: peak activated-region change +0.101
+  skull_das: peak activated-region change +0.160
+  skull_ct: peak activated-region change +0.220
+  skull_true: peak activated-region change +0.186
+  clean_das: peak activated-region change +0.209
+simulated in 935 s; saved outputs/sim3d/run3d.h5
+saved outputs/sim3d/sim3d.html (26.4 MiB)
+done in 935 s
+      936.24 real      6581.76 user        78.21 sys
+          7339540480  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             8861132  page reclaims
+                 561  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                5110  voluntary context switches
+             4758919  involuntary context switches
+      32795294667711  instructions retired
+       9343596396094  cycles elapsed
+          8411503360  peak memory footprint

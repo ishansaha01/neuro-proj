@@ -1,0 +1,68 @@
+{
+ "skull_das": {
+  "prior only": {
+   "r2": -0.0017034851836004172,
+   "map_correlation": 0.0,
+   "rank_correlation": 0.0,
+   "half_max_dice": 0.0,
+   "peak_error_mm": 12.767145334803704,
+   "centroid_error_mm": Infinity
+  },
+  "oracle: true operator, Tikhonov update": {
+   "r2": 0.9953804687639111,
+   "map_correlation": 0.9999799577794974,
+   "rank_correlation": 0.9998228319286412,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.006585818491913131
+  },
+  "CT-guided: calibrated CT operator, Gaussian update": {
+   "r2": 0.025620860154024983,
+   "map_correlation": 0.3694414399049348,
+   "rank_correlation": 0.004615687986667921,
+   "half_max_dice": 0.09090909090909091,
+   "peak_error_mm": 3.605551275463989,
+   "centroid_error_mm": 1.867874943763505
+  },
+  "exp4_start: calibrated operator, Gaussian update": {
+   "r2": 0.05829496515483812,
+   "map_correlation": 0.369851202298567,
+   "rank_correlation": -0.016493840123315215,
+   "half_max_dice": 0.05128205128205128,
+   "peak_error_mm": 4.47213595499958,
+   "centroid_error_mm": 0.9006896885258635
+  },
+  "exp4_final: calibrated operator, Gaussian update": {
+   "r2": 0.12896879118737892,
+   "map_correlation": 0.450260218632311,
+   "rank_correlation": 0.1359986843477784,
+   "half_max_dice": 0.24175824175824176,
+   "peak_error_mm": 4.0,
+   "centroid_error_mm": 1.5323326137506224
+  },
+  "sigma_2mm: calibrated operator, Gaussian update": {
+   "r2": 0.15726307977189125,
+   "map_correlation": 0.5286274641243092,
+   "rank_correlation": 0.2062240479013979,
+   "half_max_dice": 0.11235955056179775,
+   "peak_error_mm": 4.58257569495584,
+   "centroid_error_mm": 0.9058633054017038
+  },
+  "alpha_0.75: calibrated operator, Gaussian update": {
+   "r2": 0.17765531952912428,
+   "map_correlation": 0.5734967916059236,
+   "rank_correlation": 0.3210669147181273,
+   "half_max_dice": 0.2553191489361702,
+   "peak_error_mm": 6.48074069840786,
+   "centroid_error_mm": 1.1855920931552923
+  },
+  "sigma_1mm: calibrated operator, Gaussian update": {
+   "r2": 0.11881311168287079,
+   "map_correlation": 0.4127632648303524,
+   "rank_correlation": 0.18409572120390294,
+   "half_max_dice": 0.05333333333333334,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.6308176427226087
+  }
+ }
+}
