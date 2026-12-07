@@ -1,7 +1,7 @@
 # Next steps: handover of the skull-speed work (6 Dec 2026)
 
 This file is for whoever picks up branch `feat/speed-prior` ([PR #3](https://github.com/ishansaha01/neuro-proj/pull/3)) after it is merged. It covers four things:
-- what is still running on Adroit;
+- what is still running on Adroit (experiment 14);
 - how to collect and judge it;
 - how to record it;
 - what comes next.
@@ -16,50 +16,32 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 | 9 | Does 8a generalise to subjects 1 and 2? | Yes: 0.90 and 0.94; MAP R² 0.86 and 0.85 |
 | 10 | Does knowing the blood volume improve the skull? | No (0.92 to 0.93): blood-side diffusion for the skull is dropped |
 | 11 | Learned speed prior (diffusion, given the CT), guided by the images | Fails (0.46): the proximal steps moved the map only 2 to 4 m/s |
-| **11b** | The same, with 8a's preconditioned step | **Running** |
-| **12** | Is diffusion reconstruction of blood limited by its noise level? | **Running** |
+| 11b | The same, with 8a's preconditioned step | Works (0.801) from the real CT; images add +0.33; noise-free MAP R² 0.778 (8a: 0.775) |
+| 12 | Is diffusion reconstruction of blood limited by its noise level? | Partly: the average map is fixed (map r 0.48 → 0.84), R² is not (0.14 to 0.24 against the MAP's 0.78 to 0.86); the MAP stays |
+| **14** | Can the skull fit do without the simulator's prior hyperparameters (correlation length, r²)? | **Running** (9 GPU jobs, subject 0; see below) |
+| 15 | Does the fitted skull's gain show through the run's noise? | Yes, once the images are pooled (D-037): pooled map r 0.71–0.76 for the fitted skull, equal to the true skull's, against 0.46–0.73 for the CT formula; per-image MAPs could not show it |
+| 16 | Does the skull fit survive data from wave physics (k-Wave) instead of its own bent rays? | Pre-registered (D-038); stage 0 then 1,024 GPU runs, see below |
+| 13 | Does a Wiener data step or more samples fix diffusion's per-frame texture? | No: 16 samples cut the image-to-image spread 60–66% and lift R² to 0.33–0.48, but the texture stays (R² still 0.40–0.43 below the MAP); the Wiener step makes it rougher. The MAP stays |
 
 ## Running now
 
-### Experiment 11b: guided speed prior with a preconditioned step
+### Experiment 16: the skull fit on full-wave data (D-038)
 
-- **Jobs:** guided sampling 3511198 (partition `gpu`, A100, started 6 Dec 11:02, limit 5.5 h, expected about 3.5 h). Scoring 3511199 (`class`) starts when it succeeds.
-- **Command:** `OUT_NAME=skull_basis EXTRA_ARGS="--step-basis skull --steps 6 --evaluations 30 --refreeze-every 2" sbatch -t 05:30:00 scripts/adroit/guide_speed.slurm`, at commit 97c761b.
-- **Outputs:**
-  - `outputs/guide_speed/skull_basis/`: `result.json`, `speeds.npz`, `op_{start,prior_mean,final}.npy`, then `recon_scores.json` from the score job.
-  - Logs in `outputs/guide_speed/slurm-neurosim-{guide,score}-<id>.out`.
-- **Criteria:** in PLAN-skull-speed.md, section "Step 5, experiment 11b".
-  - **Works** at a final PSF correlation of 0.79 or more (`scores.final.operator.psf_correlation`). **Partial** from 0.6 to 0.79; **fails** below 0.6.
-  - **The images add to the prior** if final PSF ≥ `prior_mean` PSF + 0.10.
-  - **The diagnosis holds** if step 0's `move_rms` ≥ 0.14.
-- **Seen so far (interim, not a verdict):**
-  - Step 0's `move_rms` is 0.161, above the 0.14 bar, so the diagnosis criterion is met.
-  - In that step the hidden-speed correlation rose from 0.05 to 0.36, and the skull RMS error fell from 301 to 259 m/s.
-- **If it works:** the learned prior replaces 8a's oracle Gaussian. The next step is removing the remaining oracle, the step basis's correlation length and `r2` (see "Open items").
-- **If the steps move but the map returns to the prior's mean** (anchor evidence flat between steps): the prior is overconfident (spread about 70 m/s against an error of about 300). Retrain with the best held-out checkpoint (open item 1), or temper the prior.
+- **What:** subject 0's true head through k-Wave, one 3D simulation per element (1,024), as the truth behind the images; 8a's fit unchanged; scored against the full-wave operator.
+- **Order:** stage 0 (the reference, 4 elements, E-FUS-038 and E-FUS-039 on a GPU) is a gate. Then 32 array tasks of 32 elements (about 36 A100-hours on the shared `gpu` partition), the assembly and full-wave subject (`scripts/adroit/fullwave_subject.slurm`), the fit (`refine_speed.slurm` with `SUBJECT` and `RUN`) and the scores.
+- **Checkout:** `/scratch/network/is1893/neuro-proj-fullwave`, a worktree at the pre-registration commit, so experiment 14's queued jobs keep theirs.
+- **Outputs:** `outputs/fullwave/stage0/compare.json`; `outputs/fullwave/seed0/{elements_*.npz,reference.npz,greens.npy,subject/,run3d.h5}`.
+- **Criteria:** PLAN-skull-speed.md, "Step 5, experiment 16" (16a closes half the gap to the ray ceiling; 16b hidden-speed correlation ≥ 0.5; 16c R² +0.05 over the CT formula).
 
-### Experiment 12: diffusion reconstruction at the evidence's noise level
+### Experiment 14: the skull fit without the simulator's prior hyperparameters
 
-- **Jobs:** 3511231 (subject 0), 3511232 (subject 1), 3511233 (subject 2). Partition `gpu`, 1 h limit, a few minutes each; they were waiting for a GPU at the time of writing.
-- **Command:** `sbatch --output=outputs/dps_evidence/slurm-%x-%j.out scripts/adroit/recon3d_dps.slurm <subject dir> <prior3d.pt> --prior-data <dataset.npz> --series skull_das --noise-level evidence --out outputs/dps_evidence/seed<n>/dps_scores.json --operators fitted=<fitted op_final.npy>`, at commit 7499d53.
-  - The fitted operators: subject 0, `outputs/refine_speed/signal/op_final.npy` (8a); subjects 1 and 2, `outputs/refine_speed/seed<n>_signal/op_final.npy` (experiment 9).
-- **Outputs:** `outputs/dps_evidence/seed<n>/dps_scores.json`. It has a panel (`r2`, `map_correlation`, `rank_correlation`, `half_max_dice`, `peak_error_mm`, `centroid_error_mm`) for these rows:
-  - prior only;
-  - oracle;
-  - CT-guided MAP and diffusion;
-  - `fitted` MAP and diffusion.
-- **Criteria:** in PLAN-skull-speed.md, section "Step 5, experiment 12", on the `fitted` rows, comparing diffusion with the MAP in the same file.
-  - **Recipe fixed:** diffusion R² within 0.075 of the MAP's on each subject.
-  - **Diffusion improves on the MAP** on a subject when all of the following hold:
-    - none of R², map r, rank r and Dice is lower by more than 0.02;
-    - the centroid error is not more than 1 mm worse;
-    - at least one of the four scores is higher by 0.05 or more.
-
-    It has to improve on 2 of the 3 subjects to count.
-- **Reference:** the old recipe gave diffusion R² 0.166 against the MAP's 0.775 on subject 0. The diagnosis is the table in the experiment 12 section.
-- **If the recipe is fixed:** add a D-036 that makes `--noise-level evidence` the default of `recon3d_dps.py`, superseding D-034's noise rule.
-- **If diffusion also beats the MAP:** build the joint skull-and-blood sampler (next section). Otherwise the Gaussian MAP stays the reconstruction.
-- **Can run locally:** about 10 minutes per subject on the Mac (MPS). Subject 0's data is already in `/Users/ishansaha/neuro-proj/outputs/`. Subjects 1 and 2 need `outputs/subjects/seed<n>/recon3d/` (553 MB each) and their `op_final.npy` copied over. MPS and CUDA samples are not byte-identical, so register one run, not a mix.
+- **Jobs:** 3511523 to 3511531 (`neurosim-ex14-l<mm>-r<r2>`), partition `gpu`, about 2 h each. 8a's recipe on subject 0 with `--noise signal --hold-out`, on the grid correlation length 1.5 / 3 / 6 mm × `r2` 0.8 / 0.5 / 0.2, at commit b26152a.
+- **Outputs:** `outputs/refine_speed/exp14/l<mm>_r<r2>/result.json` (`scores.final.operator.psf_correlation`; `scores.final.held_out.signal_noise.log_evidence`, the data-only choice; `hidden_correlation`), logs `outputs/refine_speed/slurm-neurosim-ex14-*.out`.
+- **Criteria:** PLAN-skull-speed.md, "Step 5, experiment 14".
+  - **14a:** all nine reach PSF ≥ 0.90.
+  - **14b, the verdict:** the grid point with the highest held-out evidence reaches ≥ 0.90 and is within 0.02 of the grid's best PSF.
+- **If 14b passes:** add a D entry making the held-out-evidence choice part of 8a's recipe, then repeat on subjects 1 and 2.
+- **If it fails:** the hyperparameters stay an oracle. Next is a finer grid or fitting them by evidence along with `z`.
 
 ## How to collect and record a result
 
@@ -69,6 +51,24 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
 4. Add a change-log entry at the top of ROADMAP.md section 3: what, why, files, evals affected.
 5. Commit (one logical change, short message) and push.
 6. Copy the small outputs (JSON, logs, `speeds.npz`) to `outputs/` on the Mac with `scp`. Leave the operators (93 MB each) on Adroit unless needed.
+
+## Data (Google Drive, not GitHub)
+
+Generated data (`outputs/`, ignored by git) is copied to a private Google Drive folder with rclone. `scripts/push_outputs.sh` does the copy. It only adds or updates files, never deletes, then checks every file's checksum and writes a `MANIFEST.txt` (host, time, commit, sizes).
+
+| On Drive (`neurosim-drive:neurosim-data/`) | Copied from |
+|---|---|
+| `mac/` | the Mac's `~/neuro-proj/outputs` |
+| `adroit-main/` | Adroit `/scratch/network/is1893/neuro-proj/outputs` (subject 0, the blood prior) |
+| `adroit-speedprior/` | Adroit `/scratch/network/is1893/neuro-proj-speedprior/outputs` (this branch's results) |
+
+- **Setup, once per account:**
+  1. Install rclone on the Mac.
+  2. Run `rclone config create neurosim-drive drive scope=drive.file`. It opens a Google sign-in. `drive.file` lets rclone see only the files it creates.
+  3. Copy `~/.config/rclone/rclone.conf` to the same path on Adroit (rclone is already installed there).
+- **After new results:** run the script again on the machine that has them. Only changed files are sent.
+- **To fetch:** `rclone copy neurosim-drive:neurosim-data/<copy>/<dir> outputs/<dir>`, then share the Drive folder with whoever takes over.
+- **Adroit's `/scratch` is purged when files go unused,** so Drive is the lasting copy.
 
 ## Adroit setup for this branch
 
@@ -98,23 +98,20 @@ The science is in [PLAN-skull-speed.md](PLAN-skull-speed.md): every experiment's
   Do not move pending jobs between partitions with `scontrol`; submit to the right partition instead.
 - **Login:** SSH uses connection sharing. If `ssh adroit` fails with BatchMode, run `ssh adroit true` in a terminal to log in again (password and Duo).
 
-## Next steps after these two
+## Next steps
 
-1. **Joint skull-and-blood sampler**, only if experiment 12 shows diffusion beats the MAP. This is BlindDPS-style posterior sampling with two priors (speed given CT, blood volume) and the physics (`recon.skull_speed3d.frozen_operator`) in the likelihood.
-   - Early, high-noise steps: integrate the blood out (8a's evidence), which is stable and handles the skull/blood gain ambiguity.
-   - Late steps: sample it jointly.
-   - Its gain is blood maps whose uncertainty includes the skull's. Experiment 10 says it will not improve the skull itself.
+1. **Diffusion for the blood is on hold.** Experiments 12 and 13 did not make it competitive with the Gaussian MAP through a fitted skull. Its one open direction is the operator's remaining error in the data step's noise (PLAN-skull-speed.md, experiment 13's reading). A joint skull-and-blood sampler (BlindDPS-style) is planned only if that makes diffusion beat the MAP. Experiment 10 already says it would not improve the skull itself.
 2. **Remove the remaining oracles from the skull fit:**
    - the hidden field's correlation length and `r2` (8a's prior; 11b's step basis);
    - the idealised CT (true density, absorption and outline).
 
    Without both, nothing carries over to real skulls.
-3. **Show the gain with noise.** Single noisy images reconstruct equally badly with every operator, the true one included (R² about 0.01). Pooled or averaged noisy reconstructions are needed before a better skull can show there.
+3. **Done (6 Dec): the gain shows with noise when the images are pooled** (experiment 15, D-037). Next would be a prior built for task responses instead of the blood-volume covariance (half-maximum Dice is still low on subject 2), and the pooled reconstruction for experiment 14's settings once chosen.
 
 ## Open items
 
-1. **Speed-prior training keeps the last weights.** The held-out loss at the lowest noise level was best at step 11 000 and rose after it. Keep the best held-out checkpoint in `scripts/train_speed_prior.py` before retraining.
-2. **`recon.evidence_torch.fit_signal_noise` fails on noise-free images:** a Cholesky error as the fitted noise goes to zero (run B3). Noisy-image runs are unaffected.
+1. **Done (6 Dec): speed-prior training keeps the best weights.** `train_speed_prior` returns the averaged weights of the evaluation with the lowest mean held-out loss, and the checkpoint records `best_step`. Only a retraining changes `speed_prior.pt`: the current file still holds the last weights.
+2. **Done (6 Dec): `fit_signal_noise` on noise-free images.** The evidence has no maximum there (it grows as the noise goes to zero). The fit now raises a ValueError saying so, and `refine_skull_speed3d.py` refuses `--images clean --noise signal`.
 3. **PSF correlation is not the whole story.** In three cases an operator with a lower PSF correlation reconstructs better:
    - the CT formula;
    - 8a against the σ = 1 mm reference;

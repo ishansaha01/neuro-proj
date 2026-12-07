@@ -16,21 +16,81 @@ beamforming and operators all see the same medium.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
 from neurosim.common.grid import Grid3D
 from neurosim.common.units import db_cm_mhz_to_np_m
 from neurosim.fus.reference3d import reference_greens_3d
-from neurosim.fus.types import RayBank
+from neurosim.fus.types import MatrixTransducer, RayBank
 
 # How far beyond the outermost ROI nodes a point may lie [ROI spacings], as in `fus.greens`.
 _EXTENSION_SPACINGS = 1.0
 # Point sources per element along each axis in `reference_greens_3d` (odd; one at the
 # centre). 3 x 3 resolves the directivity of an element of one wavelength or less.
 N_SUB = 3
+# Distance within which a requested point is a tabulated point [m] (round-off of coordinates).
+_POINT_TOLERANCE = 1e-9
+# Relative difference within which a requested frequency is a tabulated one.
+_FREQUENCY_TOLERANCE = 1e-9
 
 
-def check_same_array(bank: RayBank, model_bank: RayBank) -> None:
+@dataclass(frozen=True, eq=False)
+class TabulatedGreens3D:
+    """A medium known only through its Green's functions at fixed points and frequencies, such
+    as a full-wave computation (`fus.backends.fullwave3d`, D-038). `medium_greens_3d` looks
+    them up, so every 3D synthesis and operator accepts it in place of a `RayBank`, for
+    sources at the tabulated points.
+
+    Attributes:
+        transducer: the array.
+        c_ref: reference sound speed [m/s] (of the transmit phasors).
+        freqs: tabulated frequencies [Hz], shape (nf,).
+        points: tabulated points [m], shape (n_points, 3).
+        values: Green's functions [1/m], complex, shape (nf, n_elements, n_points).
+    """
+
+    transducer: MatrixTransducer
+    c_ref: float
+    freqs: np.ndarray
+    points: np.ndarray
+    values: np.ndarray
+
+    def __post_init__(self) -> None:
+        expected = (self.freqs.size, self.transducer.n_elements, self.points.shape[0])
+        if self.values.shape != expected:
+            raise ValueError(f"values have shape {self.values.shape}, expected {expected}")
+
+    def lookup(self, xyz: np.ndarray, freqs: np.ndarray) -> np.ndarray:
+        """The tabulated values at points and frequencies that are in the table.
+
+        Args:
+            xyz: points [m], shape (n, 3), each a tabulated point.
+            freqs: frequencies [Hz], shape (nf_out,), each a tabulated frequency.
+
+        Returns:
+            complex128, shape (nf_out, n_elements, n).
+
+        Raises:
+            ValueError: for a point or a frequency that is not in the table.
+        """
+        xyz = np.asarray(xyz, dtype=np.float64).reshape(-1, 3)
+        freqs = np.atleast_1d(np.asarray(freqs, dtype=np.float64))
+        f_index = np.abs(freqs[:, None] - self.freqs[None, :]).argmin(axis=1)
+        if np.any(np.abs(self.freqs[f_index] - freqs) > _FREQUENCY_TOLERANCE * freqs):
+            raise ValueError("a requested frequency is not among the tabulated ones")
+        p_index = np.empty(xyz.shape[0], dtype=np.int64)
+        for start in range(0, xyz.shape[0], 1024):
+            block = xyz[start : start + 1024]
+            distance = np.linalg.norm(block[:, None, :] - self.points[None, :, :], axis=-1)
+            p_index[start : start + block.shape[0]] = distance.argmin(axis=1)
+        if np.any(np.linalg.norm(self.points[p_index] - xyz, axis=1) > _POINT_TOLERANCE):
+            raise ValueError("a requested point is not among the tabulated ones")
+        return self.values[f_index][:, :, p_index].astype(np.complex128)
+
+
+def check_same_array(bank: RayBank | TabulatedGreens3D, model_bank: RayBank) -> None:
     """Raise if two banks are not for the same array and reference sound speed."""
     if bank.transducer != model_bank.transducer:
         raise ValueError(
@@ -113,15 +173,17 @@ def ray_parameters(
     return out[0], out[1], out[2]
 
 
-def medium_greens_3d(bank: RayBank, xyz: np.ndarray, freqs: np.ndarray) -> np.ndarray:
+def medium_greens_3d(
+    bank: RayBank | TabulatedGreens3D, xyz: np.ndarray, freqs: np.ndarray
+) -> np.ndarray:
     """One-way transfer function from every element to every point in the bank's medium.
 
     `G(r, e, f) = G_ref(r, e, f) * a(r, e) exp(-A(f) alpha0_path(r, e) + i 2 pi f tau(r, e))`,
-    the parameters interpolated trilinearly (module docstring). By reciprocity it serves
-    both transmit and receive.
+    the parameters interpolated trilinearly (module docstring); for a `TabulatedGreens3D`,
+    its values. By reciprocity it serves both transmit and receive.
 
     Args:
-        bank: the medium.
+        bank: the medium; a `TabulatedGreens3D` only at its tabulated points and frequencies.
         xyz: points [m], shape (n, 3), z > 0, inside the bank ROI.
         freqs: frequencies [Hz], shape (nf,); uniformly spaced for the fast route of
             `reference_greens_3d`.
@@ -129,6 +191,8 @@ def medium_greens_3d(bank: RayBank, xyz: np.ndarray, freqs: np.ndarray) -> np.nd
     Returns:
         complex128 array, shape (nf, n_elements, n) [1/m, 3D Green's function].
     """
+    if isinstance(bank, TabulatedGreens3D):
+        return bank.lookup(xyz, freqs)
     xyz = np.asarray(xyz, dtype=np.float64).reshape(-1, 3)
     freqs = np.asarray(freqs, dtype=np.float64)
     greens = reference_greens_3d(bank.transducer, xyz, freqs, bank.c_ref, N_SUB)

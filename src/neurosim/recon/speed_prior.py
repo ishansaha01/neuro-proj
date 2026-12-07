@@ -155,13 +155,15 @@ def masked_v_loss(
 
 @dataclass(frozen=True)
 class SpeedPriorResult:
-    """Outcome of `train_speed_prior`: averaged weights (eval mode, the ones to use), the
-    loss history, steps done and wall time [s]."""
+    """Outcome of `train_speed_prior`: the averaged weights of the evaluation with the lowest
+    held-out loss (eval mode, the ones to use) and its step, the loss history, steps done and
+    wall time [s]."""
 
     ema_model: ConditionedDenoiser
     history: list[dict[str, Any]]
     steps_completed: int
     wall_seconds: float
+    best_step: int
 
 
 def train_speed_prior(
@@ -175,7 +177,10 @@ def train_speed_prior(
     """Train the conditional denoiser.
 
     train, heldout: (x0, conditions) of `to_model` and `model_inputs`; the held-out pair is
-        for logging (the masked v loss at three noise levels, fixed noise).
+        for logging and for choosing the weights: the masked v loss at the noise levels
+        `eval_alpha_bars` with fixed noise. The averaged weights of the evaluation with the
+        lowest mean of those losses are returned, not the last ones (the held-out loss at the
+        lowest noise level rose after step 11 000 of the D-035 training: overfitting).
     tree: seed tree; stream `diffusion_training` with the sub-indices of `TrainingDraw`.
     """
     train_cfg = cfg.training
@@ -197,6 +202,7 @@ def train_speed_prior(
                   else 60.0 * train_cfg.max_wall_minutes)
     history: list[dict[str, Any]] = []
     recent: list[float] = []
+    best_loss, best_step, best_state = float("inf"), 0, None
     start = time.perf_counter()
     step = 0
     for step in range(1, train_cfg.n_steps + 1):
@@ -229,12 +235,17 @@ def train_speed_prior(
                       "seconds": time.perf_counter() - start}
             history.append(record)
             recent = []
+            if float(np.mean(list(held.values()))) < best_loss:
+                best_loss, best_step = float(np.mean(list(held.values()))), step
+                best_state = {k: v.detach().clone() for k, v in ema.state_dict().items()}
             if on_eval is not None:
                 on_eval(record)
         if out_of_time:
             break
+    if best_state is not None:
+        ema.load_state_dict(best_state)
     ema.conditions = None
-    return SpeedPriorResult(ema.eval(), history, step, time.perf_counter() - start)
+    return SpeedPriorResult(ema.eval(), history, step, time.perf_counter() - start, best_step)
 
 
 def load_speed_prior(path: str, device: str | torch.device,

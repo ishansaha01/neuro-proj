@@ -80,3 +80,19 @@ def test_training_is_reproducible():
     first = train_speed_prior(cfg, data, data, SeedTree(1)).ema_model.state_dict()
     second = train_speed_prior(cfg, data, data, SeedTree(1)).ema_model.state_dict()
     assert all(torch.equal(first[k], second[k]) for k in first)
+
+
+def test_training_returns_the_weights_with_the_lowest_heldout_loss():
+    """Evaluations at steps 2, 4 and 5; with this seed the held-out loss is lowest at step 4,
+    so the weights returned are those of a run stopped there, not the last ones (the averaged
+    weights at a step do not depend on later steps)."""
+    cfg = _cfg(5)
+    hu, c_ct, c_true = _boxes(4)
+    data = (to_model(c_true, c_ct, cfg), model_inputs(hu, c_ct, cfg))
+    result = train_speed_prior(cfg, data, data, SeedTree(5))
+    losses = {r["step"]: np.mean(list(r["heldout_v"].values())) for r in result.history}
+    assert result.best_step == min(losses, key=losses.get) == 4
+    stopped = train_speed_prior(_cfg(4), data, data, SeedTree(5)).ema_model
+    best, expected = result.ema_model.state_dict(), stopped.state_dict()
+    assert all(torch.equal(best[k], expected[k]) for k in best)
+    assert result.history[-1]["step"] == 5

@@ -12,7 +12,7 @@ from neurosim.common.grid import Grid2D, Grid3D
 from neurosim.common.units import db_cm_mhz_to_np_m
 from neurosim.fus.beamform3d import beamform_3d, make_beamformer_3d, receive_apodization_3d
 from neurosim.fus.config import BeamformingConfig, OperatorSupportConfig
-from neurosim.fus.greens3d import medium_greens_3d, trilinear_weights
+from neurosim.fus.greens3d import TabulatedGreens3D, medium_greens_3d, trilinear_weights
 from neurosim.fus.operators import pd_operator
 from neurosim.fus.operators3d import psf_operator_3d
 from neurosim.fus.pulse import band_frequencies
@@ -261,3 +261,20 @@ def test_a_support_covering_every_source_gives_the_full_beamformed_operator():
     np.testing.assert_allclose(
         operator.toarray(), dense, atol=1e-5 * np.abs(dense).max()
     )
+
+
+def test_a_tabulated_medium_gives_the_operator_of_the_bank_it_tabulates():
+    # The full-wave path (D-038) hands the operator Green's functions at the sources only.
+    bank, model = _smooth_bank(2), RayBank.homogeneous(ARRAY, ROI, C_REF)
+    sources = PIXELS.coords().reshape(-1, 3)
+    table = TabulatedGreens3D(ARRAY, C_REF, FREQS, sources,
+                              medium_greens_3d(bank, sources, FREQS).astype(np.complex64))
+    support = OperatorSupportConfig(half_lateral=1.0e-3, half_elevation=1.0e-3, half_axial=1.0e-3)
+    expected = psf_operator_3d(bank, model, FREQS, PIXELS, sources, SEQUENCE, support=support)
+    operator = psf_operator_3d(table, model, FREQS, PIXELS, sources, SEQUENCE, support=support)
+    np.testing.assert_allclose(operator.toarray(), expected.toarray(),
+                               atol=1e-5 * abs(expected).max())
+    with pytest.raises(ValueError, match="not among the tabulated"):
+        medium_greens_3d(table, sources[:2] + 1e-4, FREQS)
+    with pytest.raises(ValueError, match="not among the tabulated"):
+        medium_greens_3d(table, sources[:2], FREQS[:2] + 1.0)

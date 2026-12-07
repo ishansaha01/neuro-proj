@@ -25,6 +25,8 @@ operator, and the final scores, on the odd-numbered ones too (held-out evidence)
 `--noise signal` (experiment 8) uses the noise variance `a + b ybar^2` that grows with each
 voxel's mean image (`recon.evidence_torch.signal_noise_variance`), `a` and `b` fitted along,
 and adds that model's evidence (`fit_signal_noise`) to every score.
+`--hidden-correlation` and `--porosity-r2` replace the simulator's values in the hidden-speed
+prior, which are otherwise an oracle (experiment 14).
 `--blood` sets the blood-volume model of the fit (experiment 10, oracle bounds): `prior`, the
 Gaussian of the training heads; `subject`, a Gaussian fitted to this subject's own true
 volumes; `known`, the true volumes themselves (`complete_data_log_likelihood`). The scores
@@ -84,9 +86,18 @@ def main(argv: list[str]) -> int:
                         help="fit the even-numbered images, score on the odd-numbered ones too")
     parser.add_argument("--noise", choices=("constant", "signal"), default="constant",
                         help="one noise variance, or one growing with the signal")
+    parser.add_argument("--hidden-correlation", type=float,
+                        help="correlation length of the hidden-speed prior [m] (default: the "
+                        "simulator's, an oracle)")
+    parser.add_argument("--porosity-r2", type=float,
+                        help="r2 that sets the hidden-speed prior's std (default: the "
+                        "simulator's, an oracle)")
     parser.add_argument("--blood", choices=("prior", "subject", "known"), default="prior",
                         help="blood-volume model of the fit; subject and known are oracles")
     args = parser.parse_args(argv)
+    if args.images == "clean" and args.noise == "signal":
+        parser.error("--noise signal fits the noise of the images: use the noisy ones "
+                     "(recon.evidence_torch.fit_signal_noise)")
     start = time.time()
     fit = skull_fit_subject(args.config, args.seed, args.subject)
     subject, true, visible, mask = fit.subject, fit.true, fit.visible, fit.skull
@@ -96,8 +107,13 @@ def main(argv: list[str]) -> int:
     out.mkdir(parents=True, exist_ok=True)
 
     micro = fit.cfg.head.microstructure
+    correlation = (micro.hidden_correlation if args.hidden_correlation is None
+                   else args.hidden_correlation)
+    r2 = micro.porosity_r2 if args.porosity_r2 is None else args.porosity_r2
+    if correlation <= 0.0 or not 0.0 < r2 < 1.0:
+        parser.error(f"need a positive correlation length and 0 < r2 < 1, got {correlation}, {r2}")
     prior_hidden = gaussian_hidden_speed(visible.sound_speed, mask, fit.grid.spacing,
-                                         micro.hidden_correlation, micro.porosity_r2)
+                                         correlation, r2)
     all_images = fit.images(args.run, args.images)
     images_np = all_images[:, ::2] if args.hold_out else all_images
     held_out_np = all_images[:, 1::2] if args.hold_out else None
@@ -214,7 +230,8 @@ def main(argv: list[str]) -> int:
         "hidden_correlation": float(np.corrcoef(hidden[mask], true.hidden_c[mask])[0, 1]),
         "hidden_rms_error": float(np.sqrt(np.mean((hidden[mask] - true.hidden_c[mask]) ** 2))),
         "hidden_rms_true": float(np.sqrt(np.mean(true.hidden_c[mask] ** 2))),
-        "prior_std": prior_hidden.std, "args": vars(args), "seconds": time.time() - start,
+        "prior_std": prior_hidden.std, "prior_correlation": correlation, "prior_r2": r2,
+        "args": vars(args), "seconds": time.time() - start,
         **{k: run_provenance[k] for k in ("config_hash", "root_seed", "git_commit")},
     }
     (out / "result.json").write_text(json.dumps(result, indent=1), encoding="utf-8")

@@ -802,6 +802,33 @@ The user asked for 11b after experiment 11's failure. It tests the diagnosis abo
 
 Reported without a threshold: each step's move, anchor and estimate scores and evidence; noise-free MAP R² of the three maps (`score_operators3d.py`); 8a's 0.942 and 0.826 for comparison.
 
+**Result (Adroit job 3511198, A100, 3.4 h; score job 3511199; commit 97c761b; draw 0): works (0.801). The images add to the learned prior (+0.33), and the diagnosis holds.**
+
+| Map | PSF corr | `hidden_c` correlation | RMS error in skull [m/s] | Gain [dB] | Speckle evidence per image (fitted `b`) | Noise-free MAP R² (map r) |
+|---|---|---|---|---|---|---|
+| CT formula (`start`) | 0.407 | −0.06 | 344 | −12.9 | 3134 (0.83) | 0.529 (0.70) |
+| Prior mean (`prior_mean`) | 0.469 | 0.05 | 301 | −3.9 | 3204 (0.80) | 0.437 (0.63) |
+| **Final** | **0.801** | 0.54 | 233 | −0.1 | 3559 (0.595) | **0.778** (0.87) |
+| True skull | 1 | 1 | 0 | 0 | 3576 (0.585) | 1 |
+| 8a (oracle Gaussian prior, CT-visible start) | 0.942 | 0.83 | 141 | | 3580 (0.585) | 0.775 (0.87) |
+| Experiment 11 (voxel step) | 0.462 | 0.13 | 302 | | 3341 (0.71) | 0.474 (0.66) |
+
+Each step (the anchor is the denoiser's estimate before the proximal step):
+
+| Step | `1 − ᾱ_t` | Anchor: correlation, RMS [m/s] | Estimate: correlation, RMS | Move (model units) | Evidence, first → last evaluation |
+|---|---|---|---|---|---|
+| 0 | 1.00 | 0.05, 301 | 0.36, 259 | **0.161** | 3171 → 3502 |
+| 1 | 0.91 | 0.32, 265 | 0.46, 247 | 0.102 | 3365 → 3519 |
+| 2 | 0.66 | 0.44, 247 | 0.53, 234 | 0.070 | 3487 → 3550 |
+| 3 | 0.35 | 0.50, 238 | 0.53, 233 | 0.038 | 3532 → 3555 |
+| 4 | 0.10 | 0.53, 236 | 0.54, 233 | 0.017 | 3548 → 3560 |
+| 5 | 0 | 0.54, 233 | 0.54, 233 | 0.000 | 3560 → 3560 |
+
+- **Works** (0.801 ≥ 0.79), from the real CT's formula. **The images add** 0.33 to the learned prior's 0.469 (bar: 0.10). **The diagnosis holds:** the first move is 0.161 (bar 0.14), 11 to 20 times experiment 11's.
+- **The prior keeps what the data found.** Each step's anchor starts near the last estimate (0.32 after 0.36, 0.44 after 0.46, and so on) instead of returning to the prior's mean as in experiment 11. The overconfidence of the prior (spread about 70 m/s) did not undo the guidance.
+- **Its reconstruction matches 8a's** (noise-free MAP R² 0.778 against 0.775) although its PSF correlation (0.801) and speed (correlation 0.54, RMS 233 m/s) are well below 8a's. This is a fourth case of PSF correlation missing what the reconstruction uses (open item). Part of it may be the gain: the guided map's operator is within 0.1 dB of the true gain, where the CT formula's is 13 dB too dim.
+- **It does not reach 8a's speed estimate.** 8a had two oracles 11b lacks (the simulator's field statistics as its prior, and the CT-visible start), and 11b's evidence (3559) stays below the true skull's (3576) while 8a's passed it. More steps or evaluations, or a second draw, could close some of the gap. Its step basis still borrows 8a's correlation length.
+
 ### Step 5, experiment 12: the diffusion reconstruction with the evidence's noise level (criteria fixed before the run, 6 Dec 2026)
 
 The user asked to fix the blood diffusion recipe, step 2 of the path toward one joint sampler (skull and blood together), after experiment 11b was submitted. With a near-exact operator, diffusion by projection scored a noise-free R² of 0.12 to 0.17 where the Gaussian MAP scored 0.70 to 0.78 ("What a better skull buys in reconstruction").
@@ -827,3 +854,284 @@ The Tikhonov fit absorbs most of the model operator's mismatch into a wrong volu
 - **Diffusion improves on the MAP** (D-034: a method improves only if no column gets clearly worse) on a subject if none of R², map correlation, rank correlation and half-maximum Dice is lower by more than 0.02, the centroid error is not larger by more than 1 mm, and at least one of the four scores is higher by 0.05 or more. If it improves on at least 2 of the 3 subjects, diffusion is worth carrying into a joint skull-and-blood sampler (step 3). Otherwise the Gaussian MAP stays the reconstruction, and a joint sampler would use the Gaussian blood model already in the evidence.
 
 Reported without a threshold: the CT formula's rows, the peak error (an arg-max on a 1 mm grid, too jumpy to gate on), the prior-only and oracle rows, and the subject-0 rows of the old recipe for comparison.
+
+**Added before the jobs started (6 Dec, after the user noted that the fitted skull's MAP map is jagged where the truth is smooth):** each row's roughness is also reported, without a threshold. Roughness is the mean squared first difference of the task-minus-rest map over its mean square; the truth's is 1.28. The diagnosis behind it (Mac, subject 0, noise-free, not a registered experiment):
+
+| MAP with 8a's operator | R² | Roughness | Share of the error inside the prior's 100 components |
+|---|---|---|---|
+| True operator (reference) | 1.000 | 1.28 | — |
+| Evidence σ (the scored MAP) | 0.775 | 1.76 | 0.24 |
+| σ × 3 | 0.807 | 1.39 | 0.36 |
+| σ × 10 | 0.785 | 1.22 | 0.49 |
+| Isotropic floor / 100 | 0.706 | 1.19 | 0.59 |
+| 300 components | 0.787 | 1.58 | 0.27 |
+
+- With the true operator the map is exactly as smooth as the truth, so the jaggedness comes from the fitted operator's remaining mismatch, amplified by the inversion.
+- 76% of the error lies outside the prior's 100 principal components, in its isotropic floor. That floor's variance per voxel (1.1e-4) is far above the components' (1.7e-6 on average): the Gaussian prior treats voxel-by-voxel variation as likely, so the mismatch is explained by voxel-scale texture.
+- More regularisation smooths the map and even raises R² (σ × 3: 0.807), but σ × 3 is chosen here by looking at the truth. Shrinking the floor smooths it but loses the 18% of the true change the 100 components cannot represent (R² 0.706).
+- A prior that knows blood-volume changes are spatially coherent should avoid both. The diffusion prior is that candidate, unless the projection's Gaussian update (which carries the same floor) puts the texture back.
+
+**Result (Adroit jobs 3511231, 3511232, 3511233, A100, 2.5 min each; commit 7499d53; roughness and spread from `outputs/dps_evidence/roughness.json`): the recipe is not fixed, and diffusion does not improve on the MAP. The Gaussian MAP stays the reconstruction.**
+
+Fitted operators (8a's for subject 0, experiment 9's for subjects 1 and 2), noise-free; MAP and diffusion from the same calibration:
+
+| Subject | Method | R² | Map r | Rank r | Dice | Centroid [mm] | Roughness (truth) | Per-image spread (truth 0.86) |
+|---|---|---|---|---|---|---|---|---|
+| 0 | MAP | **0.775** | 0.869 | 0.695 | 0.50 | 0.76 | 1.76 (1.28) | 0.86 |
+| 0 | Diffusion | 0.142 | 0.838 | 0.616 | 0.36 | 0.58 | 1.97 | 2.38 |
+| 1 | MAP | **0.855** | 0.915 | 0.756 | 0.70 | 0.51 | 1.51 (1.23) | 0.86 |
+| 1 | Diffusion | 0.241 | 0.866 | 0.693 | 0.41 | 0.44 | 1.87 | 1.84 |
+| 2 | MAP | **0.854** | 0.915 | 0.713 | 0.43 | 0.50 | 1.43 (1.10) | 0.86 |
+| 2 | Diffusion | 0.226 | 0.868 | 0.597 | 0.31 | 0.40 | 1.90 | 1.91 |
+
+The per-image spread is the RMS of each task image's deviation from the task mean, over the RMS of the change map. The truth's activity varies from image to image (0.86). The MAP, a linear map, keeps that ratio exactly.
+
+- **Recipe fixed: no.** Diffusion's R² is 0.14 to 0.24, 0.61 to 0.63 below the MAP's on every subject (bar: within 0.075).
+- **Diffusion improves on the MAP: no**, on all three subjects (R², rank correlation and Dice are all clearly lower).
+- **What the evidence's noise level did fix is the average pattern:** with 8a's operator, diffusion's map correlation rose from 0.48 (old recipe, job 3509888) to 0.84, close to the MAP's 0.87. Its R² did not move (0.166 to 0.142).
+- **Why R² stays low: diffusion invents image-to-image variation.** Each image's reconstruction deviates from the task mean 2 to 4 times more than the truth does (spread 1.8 to 3.7, against 0.86). R² scores every held-out image's change, so this variation costs it most of its score, while the task-mean map (map correlation) is nearly right. With the true operator and the Tikhonov update (oracle) the spread is the truth's (0.86 to 0.98) and R² is 0.86 to 0.99, so it appears with model operators only.
+- **Diffusion does not remove the jaggedness; it adds to it** (roughness 1.87 to 1.97, against the MAP's 1.43 to 1.76 and the truth's 1.10 to 1.28). The projection's Gaussian update carries the prior floor's voxel-scale texture into every step, the risk named above. With this data step the learned prior cannot smooth the map.
+
+What this leaves open (not run): a data step that pulls only along the directions the images determine (DDNM's range/null-space split with a regularised pseudo-inverse), more samples per image (4 now) to separate sampling noise from the spread, and a reconstruction that shares the baseline across the 120 images (`x_k = baseline + a_k · pattern`), which would constrain the image-to-image variation directly, for the MAP too.
+
+### Step 5, experiment 13: a data step that leaves the rest to the prior, and more samples (criteria fixed before the runs, 6 Dec 2026)
+
+The user approved both of experiment 12's open directions that are changes to the diffusion's recipe. Everything not named here is experiment 12's: evidence noise level and gain, 50 steps, shared noise, noise-free `skull_das` images, subjects 0 to 2 with the CT formula's and the fitted operators (8a's, experiment 9's). Three configurations, each one GPU job over the three subjects (`scripts/recon3d_dps.py`):
+- **13a, more samples:** the Gaussian update as in experiment 12, 16 samples per image instead of 4. It asks whether the image-to-image spread is the Monte Carlo error of a 4-sample mean.
+- **13b, the data step:** the update from the prior's isotropic version (`--update isotropic`, `recon.volume_inverse.isotropic_prior`), 4 samples. This is a Wiener filter: each direction of the operator's singular basis is taken from the data in proportion to how well the images determine it, `s²τ² / (s²τ² + σ²)`, and the rest of the denoised estimate is left to the diffusion prior (DDNM's range/null-space split, softened by the noise level). Unlike experiment 12's update, it does not carry the Gaussian prior's floor texture into the step. It asks whether that update put the roughness back.
+- **13c, both:** the isotropic update with 16 samples. This is the primary configuration.
+
+The panel now also reports `roughness` and `image_spread` (`recon.metrics.map_roughness`, `image_spread`, unit-tested; experiment 12's definitions) for every row, the truth's included.
+
+**Criteria**, on the fitted operators (experiment 12's values in brackets):
+- **13a: sampling noise explains the spread** if the excess spread of diffusion (its spread minus the truth's) falls by at least 40% from experiment 12's on every subject (excess 1.52, 0.98, 1.05). Pure Monte Carlo error would fall by 50%: a 16-sample mean has half the error of a 4-sample mean.
+- **13b: the Gaussian update put the roughness back** if diffusion's roughness falls below the MAP's on at least 2 of the 3 subjects (MAP 1.76, 1.51, 1.43).
+- **13c, the verdict on the recipe:** experiment 12's criteria unchanged.
+  - **The recipe is fixed** if diffusion's R² is within 0.075 of the MAP's on each subject (MAP 0.775, 0.855, 0.854).
+  - **Diffusion improves on the MAP** under D-034's rule on at least 2 of the 3 subjects. "Clearly" means as in experiment 12: none of R², map correlation, rank correlation and Dice lower by more than 0.02, centroid error not worse by more than 1 mm, and one of the four higher by 0.05 or more. Only then is diffusion carried into a joint skull-and-blood sampler.
+
+Reported without a threshold: every configuration's full panel (CT rows too), and the R² of 13a and 13b.
+
+**Result (Adroit jobs 3511412, 3511413, 3511414; commit e14aca8; 8 to 14 min each on an A100; `outputs/dps_exp13/<config>/seed<n>/dps_scores.json`).** Fitted operators, subjects 0 / 1 / 2. The MAP is 0.775 / 0.855 / 0.854 R², roughness 1.76 / 1.51 / 1.43; the truth's spread is 0.858.
+
+| Configuration | Spread (excess; fall from exp. 12) | Roughness | R² (gap to the MAP) |
+|---|---|---|---|
+| exp. 12: Gaussian update, 4 samples | excess 1.52 / 0.98 / 1.05 | 1.97 / 1.87 / 1.90 | 0.14 / 0.24 / 0.23 |
+| 13a: Gaussian, 16 samples | 1.47 / 1.22 / 1.22 (0.61 / 0.36 / 0.36; −60% / −63% / −66%) | 1.97 / 1.87 / 1.89 | 0.33 / 0.47 / 0.48 (0.45 / 0.38 / 0.37) |
+| 13b: isotropic, 4 samples | 2.12 / 1.74 / 1.82 (1.26 / 0.88 / 0.96; −17% / −10% / −9%) | 2.27 / 2.26 / 2.37 | 0.17 / 0.25 / 0.22 (0.61 / 0.61 / 0.63) |
+| 13c: isotropic, 16 samples | 1.37 / 1.21 / 1.18 (0.51 / 0.35 / 0.32; −66% / −64% / −70%) | 2.28 / 2.27 / 2.36 | 0.35 / 0.44 / 0.46 (0.43 / 0.41 / 0.40) |
+
+- **13a: passes.** The excess spread fell by 60%, 63% and 66% (bar 40% on every subject). The image-to-image spread of experiment 12 was mostly Monte Carlo error of the 4-sample mean, as a 16-sample mean's halved error predicts.
+- **13b: fails.** The isotropic update's roughness is 2.27, 2.26 and 2.37. That is below the MAP's (1.76, 1.51, 1.43) on no subject, and above experiment 12's Gaussian update (1.97, 1.87, 1.90). The Gaussian prior's floor texture is not what roughens diffusion. The Wiener step, which leaves more to the diffusion prior, makes it rougher.
+- **13c: the recipe is not fixed.** R² is 0.43, 0.41 and 0.40 below the MAP's (bar 0.075). Diffusion does not improve on the MAP on any subject: R², map correlation (−0.06 to −0.09), rank correlation (−0.10 to −0.19) and Dice (−0.15 to −0.39) are all clearly lower. **The Gaussian-prior MAP stays the reconstruction; D-034 unchanged; no joint skull-and-blood sampler.**
+- Reported without a threshold: 13a's R² (0.33, 0.47, 0.48) is the best diffusion has reached through a fitted skull, up 0.19 to 0.25 from experiment 12's. The CT-formula rows follow the same pattern (13a R² 0.12 / 0.21 / 0.15).
+
+**Reading.**
+1. Two things kept diffusion's R² low, and only one is fixed. Sampling error (13a) explained about half of the R² gap: 16 samples cut the excess spread by about 60% and raised R² by about 0.2.
+2. What remains is in the samples' common part: every sample carries the same fine texture (roughness unchanged at 1.9 with 16 samples), so more samples do not remove it.
+3. With the true operator the same sampler scores like the truth (R² 0.98 to 1.00). So the texture is how this sampler turns the fitted operator's remaining mismatch into structure. The Wiener step makes it worse because it leaves more of the estimate to the prior's denoiser, which sharpens what the data step put in.
+4. **Left open:** treating the operator's remaining error as part of the noise in the data step, for example the operator averaged over 11b's skull samples or a mismatch covariance. This is a new recipe and would need its own pre-registration.
+
+### Blood reconstructions scored for 3D structure (D-036; reported without thresholds, 6 Dec 2026)
+
+**Question (the user's):** R^2 compares voxel by voxel; does a score of the blood volume's 3D structure rank the approaches differently?
+
+**Scores:** D-036's Fourier shell correlation resolution and 3D SSIM, each for the task-minus-rest map and pooled over every image. Next to them: R^2, map correlation and roughness, and the FSC curves and per-shell power ratios.
+
+**Rows:** `scripts/score_structure3d.py` on subjects 0 to 2, all in the noise-free control:
+- the truth;
+- the sensor's own images;
+- the Gaussian-prior MAP with the true operator, the CT formula's and the fitted operator (8a and 9; on subject 0 also 11b's), each at the evidence's noise level and at 3 times it (the smoother MAP found while diagnosing the fitted map's jaggedness);
+- experiment 12's diffusion samples (CT formula, fitted and oracle operators).
+
+Experiment 13's samples are added when they land.
+
+**Reading:** descriptive; no threshold and no verdict. The scores' parameters are the published ones (D-036).
+
+A first look on subject 0, run on the Mac while writing the code:
+- the map's FSC sits at the grid's limit (2.1 mm) for every MAP with a non-CT operator;
+- on the 17-voxel side there are only 8 shells, so the 0.5 criterion separates only coarse failures there;
+- the criterion stays, and the curves are reported with it.
+
+**Result (Adroit job 3511428, class partition, commit 5eb2810, 2 min; `outputs/structure3d/seed{0,1,2}.json`; figure `outputs/figures/structure3d_scores.png` on the Mac).** Subjects 0 / 1 / 2:
+
+| Row | R² | FSC map, mm | FSC frames, mm | SSIM map | SSIM frames | Roughness |
+|---|---|---|---|---|---|---|
+| truth | 1 / 1 / 1 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 1 / 1 / 1 | 1 / 1 / 1 | 1.28 / 1.23 / 1.10 |
+| sensor images | 0.32 / 0.26 / 0.45 | 4.6 / 4.9 / 3.8 | 4.6 / 4.8 / 3.8 | 0.67 / 0.49 / 0.70 | 0.64 / 0.47 / 0.75 | 1.59 / 1.21 / 1.28 |
+| MAP, CT formula | 0.60 / 0.77 / 0.64 | 2.4 / 2.3 / 2.8 | 2.4 / 2.3 / 2.8 | 0.47 / 0.46 / 0.56 | 0.75 / 0.73 / 0.81 | 1.22 / 1.21 / 0.82 |
+| MAP, CT formula, noise ×3 | 0.68 / 0.81 / 0.69 | 2.4 / 2.3 / 2.7 | 2.4 / 2.3 / 2.7 | 0.60 / 0.53 / 0.65 | 0.84 / 0.79 / 0.87 | 0.93 / 0.96 / 0.76 |
+| MAP, fitted (8a/9) | 0.78 / 0.86 / 0.85 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 0.85 / 0.86 / 0.92 | 0.93 / 0.93 / 0.96 | 1.76 / 1.51 / 1.43 |
+| MAP, fitted, noise ×3 | 0.81 / 0.89 / 0.88 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 0.75 / 0.81 / 0.89 | 0.91 / 0.93 / 0.96 | 1.39 / 1.16 / 1.04 |
+| MAP, fitted (11b; subject 0) | 0.78 | 2.4 | 2.4 | 0.72 | 0.89 | 1.71 |
+| diffusion, CT formula (exp 12) | 0.04 / 0.07 / 0.05 | 2.8 / 2.3 / 2.7 | ∞ / ∞ / ∞ | 0.58 / 0.48 / 0.61 | 0.43 / 0.26 / 0.54 | 1.58 / 1.45 / 0.96 |
+| diffusion, fitted (exp 12) | 0.14 / 0.24 / 0.23 | 2.1 / 2.3 / 2.3 | 3.9 / 3.2 / 3.5 | 0.65 / 0.61 / 0.71 | 0.44 / 0.35 / 0.58 | 1.97 / 1.87 / 1.90 |
+| diffusion, true skull (exp 12) | 0.99 / 0.86 / 0.99 | 2.1 / 2.1 / 2.1 | 2.1 / 2.1 / 2.1 | 1.00 / 0.99 / 1.00 | 1.00 / 0.93 / 1.00 | 1.29 / 1.22 / 1.10 |
+
+The MAP with the true operator scores 1 everywhere (noise-free control).
+
+Reading:
+1. **The scores agree with R² on the big ordering.** The fitted skull is best, then the CT formula, then the raw sensor. Fitting the skull lifts the map's SSIM most of all: 0.47–0.56 with the CT formula becomes 0.85–0.92.
+2. **Diffusion fails at fine scales within each frame.**
+   - Its task map is right down to 2.1–2.3 mm, but each frame only down to 3.2–3.9 mm, no better than the raw sensor's 3.8–4.9 mm. With the CT formula no scale of a single frame agrees (FSC below 0.5 even at 17 mm).
+   - Per frame, its power rises about 40-fold from the coarsest scale to the finest relative to the truth (subject 0). This is the texture seen in experiment 12's figure.
+   - Its coarse power ratio (0.03) is also low because the calibration's one gain is fitted to the texture-dominated frames.
+   - With the true skull, diffusion scores like the truth. The failure comes from operator mismatch, not from the prior.
+3. **Smoothing the MAP trades structure for R².** At 3 times the evidence noise level, the fitted MAP's R² rises on every subject (+0.03 to +0.04) and its roughness falls to the truth's. Its map SSIM falls on every subject (−0.03 to −0.10): smoothing removes texture and real local contrast together. So the smoother MAP is not a clean fix for jaggedness.
+   - The fitted MAP's frame power ratio crosses above 1 only at the two finest scales (1.3 at 2.1 mm, subject 0): the jaggedness lives there.
+4. **11b and 8a differ in structure, not in R².** They have equal R² on subject 0 (0.778 and 0.775), but 11b's map SSIM is 0.72 against 8a's 0.85 and its FSC is 2.4 against 2.1 mm.
+5. **FSC at 0.5 is coarse on this grid.** The 17-voxel side has 8 shells, and every good MAP sits at the grid's limit. SSIM and the FSC curves separate what the scalar FSC cannot.
+
+**Experiment 13's samples, scored the same way (Adroit job 3511506, commit 5eb2810; `outputs/structure3d/exp13_seed{0,1,2}.json`).** Fitted operators, subjects 0 / 1 / 2:
+
+| Row | FSC frames, mm | SSIM map | SSIM frames |
+|---|---|---|---|
+| MAP, fitted | 2.1 / 2.1 / 2.1 | 0.85 / 0.86 / 0.92 | 0.93 / 0.93 / 0.96 |
+| diffusion, exp. 12 (Gaussian, 4) | 3.9 / 3.2 / 3.5 | 0.65 / 0.61 / 0.71 | 0.44 / 0.35 / 0.58 |
+| 13a (Gaussian, 16) | 3.1 / 2.8 / 2.9 | 0.77 / 0.77 / 0.85 | 0.55 / 0.53 / 0.71 |
+| 13b (isotropic, 4) | 3.6 / 3.1 / 3.4 | 0.66 / 0.61 / 0.71 | 0.45 / 0.35 / 0.58 |
+| 13c (isotropic, 16) | 3.0 / 2.8 / 2.9 | 0.78 / 0.74 / 0.83 | 0.57 / 0.52 / 0.71 |
+
+The scores agree with 13's verdict.
+- **16 samples help structure as they help R².** Single frames become right down to 2.8–3.1 mm instead of 3.2–3.9 mm, and the map's SSIM rises by about 0.13.
+- **The isotropic step adds nothing beyond that.**
+- **Single frames stay far from the MAP's structure:** SSIM 0.53–0.71 against 0.93–0.96.
+
+### Step 5, experiment 14: the hidden-speed prior without the simulator's hyperparameters (criteria fixed before the runs, 6 Dec 2026)
+
+**Question:** 8a's prior for the hidden speed uses the simulator's own correlation length (3 mm) and `r2` (0.5, which sets the prior's std to the visible speed's std). They are oracles: on a real skull neither is known. Does the fit need them, and can the images choose them?
+
+**Runs:** 8a's recipe on subject 0, with:
+- signal-dependent noise;
+- 3 ray updates × 30 evaluations;
+- the fit on the even-numbered images (`--hold-out`), the odd-numbered held out.
+
+The prior's hyperparameters span a 3 × 3 grid (`scripts/refine_skull_speed3d.py --hidden-correlation --porosity-r2`, new):
+- correlation length: 1.5, 3 or 6 mm;
+- `r2`: 0.8, 0.5 or 0.2, i.e. the prior's std at 0.5, 1 or 2 times the simulator's.
+
+The centre is the oracle, re-run at this commit. Nine GPU jobs, about 2 h each.
+
+**Data-only choice:** the grid point whose final operator has the highest held-out log evidence of the signal-noise model (`scores.final.held_out.signal_noise.log_evidence`; odd images, never fitted). The truth is used only to score.
+
+**Criteria** (PSF correlation of the final operator, as in 8a):
+- **14a, robustness:** the fit does not need the oracle if all nine grid points reach a PSF correlation of 0.90 or more. 0.90 is about the lowest that experiment 9 counted as working (0.895).
+- **14b, the verdict:** the images can choose the hyperparameters if the grid point chosen by held-out evidence reaches 0.90 or more, and is within 0.02 of the grid's best PSF correlation. 0.02 is well inside the spread between subjects in experiment 9 (0.895 to 0.942).
+  - If 14b passes, the oracle is removed from 8a's recipe on subject 0. A new D entry would then make the choice by held-out evidence part of the recipe, and experiment 9's subjects would follow.
+
+Reported without a threshold: every grid point's PSF correlation, hidden-speed correlation, RMS error and held-out evidence, and whether the choice is the true pair.
+
+### Step 5, experiment 15: does the fitted skull's gain show through the run's noise, when all images are pooled? (criteria fixed before the runs, 6 Dec 2026)
+
+**Why:** with the run's noise every single image reconstructs badly with any operator (R² about 0.01). The task-minus-rest map averaged from the per-image MAPs even ranks the operators wrongly: the CT formula's map correlation is 0.50–0.61, the true operator's 0.34–0.38 (`recon_scores.json` of experiments 9 and 11b). So that reconstruction cannot show what a better skull buys under noise (NEXT-STEPS item 3).
+
+**Pooled reconstruction (D-037):** reconstruct the task response once, from all images (`recon.volume_inverse.change_image`, `change_estimate`).
+- **The change image:** the mean task image minus the mean rest image, with each voxel's noise from the images' own spread: `sqrt(var_task/n_task + var_rest/n_rest)`. Data only.
+- **Its posterior mean:** whiten by that noise; prior `N(0, s² S)`, with `S` the blood-volume prior's covariance and `s` of maximum evidence on a grid; the operator calibrated by one gain from the data, as before.
+
+**Runs:** `scripts/score_noisy_change3d.py` on subjects 0, 1 and 2, with the run's noisy `skull_das` images.
+- **Operators:** the true one, the CT formula's, and the fitted one (8a; experiment 9's on subjects 1 and 2).
+- **Rows, per operator:** the per-image MAP's task map (the old way, recomputed here) and the pooled estimate. Plus the change image itself.
+- **Scores:** the true task-minus-rest map with `recon.metrics.map_panel` (map and rank correlation, half-maximum Dice, peak and centroid error, roughness) and the FSC resolution.
+- **Cost:** CPU only, minutes per subject (one class-partition job).
+
+**Criteria:**
+- **15a, pooling helps:** with the true operator, the pooled map correlation exceeds the per-image MAP's by at least 0.10 on every subject. If 15a fails, 15b is not informative and is reported as such.
+- **15b, the verdict: the skull gain shows through the noise** if, on at least 2 of the 3 subjects:
+  - the fitted operator's pooled map correlation exceeds the CT formula's by at least 0.05;
+  - its rank correlation and Dice are not lower by more than 0.02;
+  - its centroid error is not worse by more than 1 mm.
+
+  0.05 is below the noise-free gaps between them (0.05 to 0.14).
+
+Reported without a threshold: every row's panel and FSC, the scales chosen and whether they sit at the grid's edge, and how close the pooled fitted map comes to the pooled true one.
+
+**Result (Adroit job 3511541, class partition, commit 5c8a193, 90 s per subject; `outputs/noisy_change/seed{0,1,2}.json`).** Map correlation with the true task-minus-rest map; subjects 0 / 1 / 2:
+
+| Row | Map r | Rank r | Half-max Dice | Centroid, mm | FSC, mm |
+|---|---|---|---|---|---|
+| change image, unreconstructed | 0.02 / 0.00 / 0.04 | 0.07 / 0.05 / 0.08 | 0.00 / 0.05 / 0.07 | 4.9 / 4.1 / 4.8 | ∞ / ∞ / 15.3 |
+| per image MAP, true skull | 0.38 / 0.34 / 0.37 | 0.39 / 0.22 / 0.38 | 0.14 / 0.17 / 0.26 | 3.9 / 3.3 / 3.7 | 11.3 / ∞ / 10.3 |
+| per image MAP, CT formula | 0.61 / 0.50 / 0.50 | 0.42 / 0.35 / 0.33 | 0.32 / 0.33 / 0.18 | 2.3 / 2.9 / 3.1 | 2.6 / ∞ / 9.0 |
+| per image MAP, fitted | 0.36 / 0.34 / 0.35 | 0.31 / 0.20 / 0.39 | 0.04 / 0.12 / 0.21 | 3.8 / 3.3 / 3.7 | 13.0 / ∞ / 10.5 |
+| **pooled, true skull** | 0.76 / 0.75 / 0.70 | 0.57 / 0.56 / 0.47 | 0.25 / 0.44 / 0.09 | 1.1 / 1.6 / 2.1 | 2.5 / 2.3 / 2.8 |
+| **pooled, CT formula** | 0.73 / 0.46 / 0.62 | 0.60 / 0.33 / 0.28 | 0.25 / 0.07 / 0.06 | 1.3 / 2.1 / 2.0 | 2.7 / 6.2 / 5.7 |
+| **pooled, fitted** | 0.76 / 0.71 / 0.71 | 0.61 / 0.57 / 0.41 | 0.25 / 0.47 / 0.05 | 1.1 / 2.1 / 2.0 | 2.5 / 2.4 / 2.9 |
+
+None of the evidence's noise levels or change scales sits at its grid's edge. The pooled scales are 0.004 to 0.05 of the blood-volume prior's std.
+
+- **15a: passes.** With the true operator, pooling raises the map correlation by 0.37, 0.41 and 0.33 (bar 0.10 on every subject). It also restores the operators' order: under the per-image MAP the true skull was last, and pooled it is level with or above the CT formula everywhere.
+- **15b: passes, on 2 of 3 subjects.** Pooled, the fitted operator beats the CT formula:
+  - **Subject 1:** by 0.245 in map correlation (rank +0.24, Dice +0.40, centroid equal).
+  - **Subject 2:** by 0.080 (rank +0.14, Dice −0.007 within the 0.02 allowed, centroid equal).
+  - **Subject 0:** by 0.038, short of 0.05; the CT formula is already strong there (0.73).
+  - **So the skull fit's gain shows through the run's noise, once all images are pooled.**
+- Reported: the pooled fitted map is as good as the pooled true one on every subject (map r 0.763 / 0.709 / 0.705 against 0.757 / 0.748 / 0.702). Under the run's noise, the remaining error of the fitted skull costs nothing measurable.
+
+**Reading.**
+1. Per-image reconstruction was the bottleneck under noise, not the skull. Each image's MAP at its own noise level is mostly prior: averaging 120 of them keeps the prior's shape, and that ranked the operators by how much the prior's shape happens to resemble the response.
+2. Pooling first and reconstructing once uses the difference of 60 task and 60 rest images: about 8 times less noise than one image.
+3. Half-maximum Dice stays low on subject 2 for every operator (0.05–0.09). The pooled maps are smooth (roughness 0.6–1.3 against the truth's 1.1–1.3), and their half-maximum region is wider than the truth's.
+4. The prior for the change is the blood-volume covariance scaled (D-037's assumption). A prior built for responses could sharpen it.
+
+### Step 5, experiment 16: does the skull fit survive data from wave physics? (criteria fixed before the runs, 6 Dec 2026)
+
+**Why:** every fit so far is an inverse crime. The images came from bent-ray operators, the same physics the fit models, so the fit could only work because its model is exact. A real head's echoes come from waves, which the ray model leaves out:
+- diffraction, and the first Fresnel zone smoothing the skull;
+- reverberation inside the skull;
+- multiple arrivals;
+- interfaces sharper than the ray model's 0.5 mm grid.
+
+This experiment keeps everything else ideal (CT, hyperparameters, blood prior). It asks only whether the fit still works when the data's physics is not the model's. It is the first of the gaps listed in answer to "could this work on a real person?".
+
+**The full-wave truth (D-038).** Subject 0's true head goes through k-Wave (`fus.backends.fullwave3d`, `scripts/fullwave_greens3d.py`).
+- **Grid:** sampled at 0.154 mm (a fifth of the element pitch; 3.1 points per wavelength at the band's top, 3.09 MHz), on a 181 × 181 × 200 grid.
+- **Runs:** one simulation per element (1,024) and 4 reference simulations, at CFL 0.3. The k-space reference speed is `C_REF` (E-FUS-039): with k-Wave's default, the skull's 3,444 m/s would put about 2 rad of phase error into the soft tissue at 2 MHz.
+- **Green's functions:** `G = G_ref × P_medium / P_ref` at the voxel centres. `G_ref` is the same free-space element function the ray model multiplies, so the two differ only in the skull's transfer function.
+- **Operator:** the run's DAS beamformer over these (`scripts/make_fullwave_subject3d.py`; `TabulatedGreens3D`).
+- **Images:** by the run's own recipe: same blood volumes, noise floor, effective frames and seed streams. That recipe regenerates the run's ray images to 7e-8, so the images differ from the ray run's through the operator alone.
+
+**What the full-wave truth still shares with the model:**
+- **No shear waves:** k-Wave here is a fluid model. Real skull carries shear, and mode conversion at oblique incidence is a remaining gap.
+- **The same latent head fields:** the head's porosity and `hidden_c` are generated at 1 mm and interpolated. The finer grid sharpens the interfaces but adds no pore-scale scattering.
+- **The same element model in `G_ref`.**
+- **The ray run's effective speckle frames:** set from the ray operator (an approximation, expected to matter little).
+
+**The fit:** experiment 8a unchanged (`scripts/refine_skull_speed3d.py --noise signal`, 3 ray updates × 30 evaluations, the simulator's prior hyperparameters), on the full-wave subject.
+- It starts from the CT-visible medium on the ray grid, as before.
+- Its own forward model is still bent rays.
+- The truth it is scored against is the full-wave operator `op_fw`.
+
+**Stage 0, a gate before the 1,024 runs:** the reference and elements 0, 31, 495 and 1023 (two corners, the centre, the far corner) on an Adroit GPU, and E-FUS-038 and E-FUS-039 on Adroit.
+- **Stop** and report if any recording is not finite, a tail level is above −40 dB (`KWaveConfig.max_tail_level_db`), or the time per element is more than twice the estimate (125 s on an A100).
+- **Reported, no threshold:** the agreement of the full-wave and true ray Green's functions of those elements at the voxels (amplitude-weighted RMS phase difference, magnitude ratio). That mismatch is what the experiment measures, not a defect.
+
+**Scores:** PSF correlation with `op_fw` (`recon.metrics.operator_agreement`) of three operators:
+- `c_start`: the CT-visible start (`op_start`);
+- `c_fit`: the fitted medium re-traced (`op_final`);
+- `c_ray`: the true skull through bent rays (`op_skull_das_ray`), the ceiling the ray model can reach.
+
+**Criteria:**
+- **16a, the fit closes the gap:** `c_fit − c_start ≥ 0.5 (c_ray − c_start)`. On its own data 8a closed 89 % of the gap (0.468 → 0.942 of 1).
+  - If `c_ray − c_start < 0.10`, the ray model is the limit, not the fit, and 16a is reported as not informative.
+- **16b, the hidden speed is right:** the fitted `hidden_c` correlates with the true one inside the skull at ≥ 0.5 (8a on its own data: 0.83).
+- **16c, the reconstruction gains:** in the noise-free control on the full-wave images (`scripts/score_structure3d.py`), the fitted operator's MAP R² beats the CT formula's by ≥ 0.05, with no D-034 column clearly worse. On ray data the gap was 0.18 (0.775 against 0.595).
+
+All three thresholds were set from the ray-data results before any full-wave number existed. Each leaves room for degradation while still calling a clear gain a gain.
+
+**Reported without a threshold:**
+- `c_ray` itself: how well the ray model describes wave data.
+- The fit's evidence for its own result against the true ray operator's.
+- The R² of the MAP with the true ray operator (the ray ceiling in reconstruction).
+- The pooled noisy-change rows of experiment 15 (`scripts/score_noisy_change3d.py`).
+- The D-036 structure scores.
+- The stage-0 diagnostics.
+
+**Reading:**
+- **16a–16c pass:** the fit transfers to wave data; the inverse crime is not what made it work.
+- **16a fails while `c_ray` is high:** the fit breaks on unmodelled physics, for example the evidence pulled by reverberation.
+- **`c_ray` low:** the bent-ray model is not accurate enough for this skull and probe, whatever the fit does. The next step is a better forward model, such as full-wave in the loop or a learned correction.
+
+**Cost:**
+- **Element runs:** about 36 A100-hours (125 s × 1,024, from E-FUS-031's measured 2.3 ns per point-step), as 32 jobs of 32 elements. The A40s and MIG slices are slower. GPU memory about 3.5 GB per run (15.1 M padded points, float32); a 71 MB recording per run.
+- **Outputs:** 4 GB of element spectra on scratch. The assembly needs about 12 GB of RAM (CPU, minutes). The operator build, the fit (as 8a, about 3 GPU-hours) and the scoring (CPU) come after.

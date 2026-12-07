@@ -280,7 +280,157 @@ The part of the skull's sound speed the CT cannot see (`hidden_c`) is estimated 
 
 ---
 
+**D-036 — 3D structure scores in the reconstruction panel.** *Decided 6 Dec, on the user's question whether anything besides R^2 scores the blood volume's 3D structure.*
+R^2 and the map correlation compare voxel by voxel: they do not say at what scale an estimate is right or wrong. A smooth estimate with the right shape and a jagged one with the same voxel error score alike. `recon.metrics.reconstruction_panel` gains four columns, on the calibrated held-out changes that R^2 scores (`reconstruction_volumes`). The suffix says what is compared: `_map` is the task-minus-rest map, `_frames` is every image pooled.
+- **`fsc_map_mm`, `fsc_frames_mm`: Fourier shell correlation** (van Heel and Schatz 2005), the standard resolution measure of 3D cryo-EM and, as its 2D ring version, of ultrasound localisation microscopy.
+  - The estimate's and the truth's Fourier coefficients are correlated shell by shell in spatial frequency. The score is the finest period whose shell still correlates at 0.5 or more. 0.5 is the criterion for a map against a known model (Rosenthal and Henderson 2003); the 0.143 criterion is for half-maps.
+  - It ignores amplitude within a shell: a blurred estimate with the right pattern keeps a high FSC. So `fourier_shells` also gives each shell's power ratio to the truth: above 1 is too much structure at that scale (texture), below 1 is too little (blur).
+- **`ssim_map`, `ssim_frames`: 3D structural similarity** (Wang et al. 2004), with Wang's window and constants in 3D. Local means, contrasts and correlation are compared in a Gaussian window of 1.5 voxels, so blur and voxel texture both lower it.
+
+The 0.5 threshold, window and constants are the published ones, fixed before any reconstruction was scored. The new columns are reported, not judged. Experiments 12 and 13 keep the D-034 columns they were pre-registered with. Whether the new columns join D-034's rule ("no column clearly worse") for later comparisons is for the user to decide.
+
+**D-037 — Pooled reconstruction of the task response from noisy images.** *Decided 6 Dec, for experiment 15 (NEXT-STEPS item 3), while the user asked to keep working.*
+With the run's noise, per-image reconstruction (D-033, D-034) gives R² about 0.01 for every operator, and its averaged task map ranks the CT formula above the true operator. For noisy images the task response is reconstructed once, from the difference of the mean task and rest images (`recon.volume_inverse.change_image`, `change_estimate`):
+- **Noise:** each voxel's from the images' spread (data only). The images' noise is signal-dependent (experiment 7), so it is not one common level.
+- **Prior:** `N(0, s² S)`, with `S` the blood-volume prior's covariance and `s` by maximum evidence (`CHANGE_SCALE_GRID`). That a change's spatial covariance has the shape of the volumes' is an assumption, to verify.
+- **Scores:** the change-map columns of the D-034 panel (`recon.metrics.map_panel`). R² needs per-image estimates, which this method does not make.
+
+The per-image reconstructions stay for the noise-free control.
+
+**D-038 — A full-wave truth for the skull fit (experiment 16).** *Decided 6 Dec, after the user asked to scope and run the test ("Let's do this.").*
+The skull fit has only been tested on data from its own bent-ray physics. Subject 0's true head is now also run through k-Wave (`fus.backends.fullwave3d`), and its full-wave operator replaces `op_skull_das` in a copy of the subject (`scripts/fullwave_greens3d.py`, `scripts/make_fullwave_subject3d.py`).
+- **Grid:** 0.154 mm, a fifth of the pitch. That gives 3.1 points per wavelength at 3.09 MHz in the coupling water, the slowest medium, against `KWaveConfig.min_points_per_wavelength` of 3.
+- **Time stepping:** CFL 0.3 of the fastest speed, float32, the default 20 µs reverberation tail and 20-point absorbing layer.
+- **k-space reference speed `C_REF`** (`KWaveConfig.kspace_reference_speed`, new). With k-Wave's default, the largest speed (3,444 m/s in this skull), the scheme is exact in bone and off by about 1 % of phase speed in the soft tissue at the top frequency, about 2 rad over the path at 2 MHz (`fullwave_plan.phase_error_bound`, which now takes the reference speed). With `C_REF` the error is in the thin skull: E-FUS-039 measures 0.08 rad at CFL 0.3 against 3.1 rad with the default. Below the largest speed the scheme is only conditionally stable; `fullwave_solver.simulate` refuses a step beyond k-Wave's own limit (`check_stability`). For subject 0's absorbing head, k-Wave's limit is CFL 0.318 (0.381 without absorption); 0.3 is inside it, but k-Wave calls these limits estimates for heterogeneous media, so stage 0 of experiment 16 checks that the runs stay finite and decay.
+- **Cost choice:** CFL 0.1 with the default reference would cost three times as much (about 110 A100-hours) and still leave 0.75 rad at the top frequency.
+- **What the truth shares with the model** is listed in the plan (no shear; the same 1 mm latent fields; the same element model in `G_ref`; the ray run's effective frames).
+
 ## 3. Change log
+
+### 2026-12-06 — One-page project summary with a comparison to established methods
+- **What:** new `docs/SUMMARY.md`: abstract, approach, highlight results with the experiment behind each number, a comparison with CT-based correction, microbubble guide stars and echo-mode sound-speed estimation (with references), limits and next steps.
+- **Why:** a short, citable statement of where the project stands, kept in the repo beside the plan it summarises.
+- **Files:** `docs/SUMMARY.md`, `ROADMAP.md`.
+- **Evals:** none added or affected; the summary only restates results already recorded in `docs/PLAN-skull-speed.md`.
+
+### 2026-12-06 — Experiment 16 pre-registered: the skull fit on full-wave data (D-038)
+- **What:**
+  - New `fus.backends.fullwave3d`: k-Wave Green's functions of a 3D medium at given points. One simulation per element; the reference is shifted and mirrored in x and y; `G = G_ref × P_medium / P_ref`. Pieces are independent jobs.
+  - `fus.greens3d.TabulatedGreens3D` lets every 3D synthesis and operator use tabulated Green's functions in place of a `RayBank` (`medium_greens_3d` looks them up).
+  - `KWaveConfig.kspace_reference_speed` (new; default unchanged) is passed to k-wave-python's Python solver through a subclass in `fullwave_solver`, the one module that talks to k-Wave. A time step beyond k-Wave's stability limit is refused.
+  - `fullwave_plan.phase_error_bound` takes the reference speed.
+  - The 2D footprint and pitch checks are factored into `fullwave_plan.axis_footprints` and `whole_pitch_cells`, which the 3D plan reuses. `fullwave.tail_level_db` and `check_reference_level` are now public, for the same reason.
+  - `data.volume.medium_grid_3d` takes an optional spacing.
+  - New `scripts/fullwave_greens3d.py` (plan, reference, elements, assemble) and `scripts/make_fullwave_subject3d.py`.
+  - `docs/PLAN-skull-speed.md` pre-registers experiment 16:
+    - a stage-0 gate;
+    - 16a, the fit closes half the gap from the CT start to the ray ceiling;
+    - 16b, the hidden-speed correlation is at least 0.5;
+    - 16c, fitted MAP R² beats the CT formula's by 0.05.
+- **Why:** the user asked to scope and run the full-wave test of the skull fit: is it more than an inverse crime?
+- **Files:** `src/neurosim/fus/backends/{fullwave3d,fullwave,fullwave_plan,fullwave_solver,config}.py`, `src/neurosim/fus/{greens3d,synthesis3d,operators3d}.py`, `src/neurosim/data/volume.py`, `scripts/{fullwave_greens3d,make_fullwave_subject3d}.py`, `scripts/adroit/{fullwave,fullwave_subject}.slurm` (new) and `refine_speed.slurm` (takes `SUBJECT` and `RUN`), `docs/NEXT-STEPS.md`, `evals/fus/test_e_fus_03{8,9}_*.py`, `tests/unit/fus/backends/test_fullwave3d.py`, `tests/unit/fus/test_chain3d.py`, `evals/REGISTRY.md`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+- **Evals:** two new.
+  - **E-FUS-038:** the 3D bank of a homogeneous medium equals the analytic Green's ratio, to within 1 %.
+  - **E-FUS-039:** with the reference speed at `C_REF`, the phase through a 3,444 m/s slab at CFL 0.3 stays within λ/14; with the default it does not. It passes on the Mac: 0.08 rad against 3.1 rad.
+  - E-FUS-038 passes on the Mac (CPU): largest error 1.3e-5.
+  - Their registry rows were added with the generator's own row function, as for E-FUS-037: the other evals' result files are not on this machine.
+- **Tests:** new 3D plan, recording-order, mirror-assembly, stability-guard and phase-bound tests, and the tabulated medium giving the operator of the bank it tabulates.
+
+### 2026-12-06 — Experiment 15 result: pooled, the fitted skull's gain shows through the run's noise
+- **What:** records experiment 15 in `docs/PLAN-skull-speed.md` (Adroit job 3511541, commit 5c8a193).
+  - **15a passes:** pooling raises the true operator's map correlation from 0.34–0.38 (per-image MAP) to 0.70–0.76.
+  - **15b passes on 2 of 3 subjects:** pooled, the fitted operator beats the CT formula by 0.245 and 0.080 in map correlation on subjects 1 and 2, other columns not clearly worse. Subject 0 gains 0.038, under the 0.05 bar.
+  - The pooled fitted maps equal the pooled true ones (0.71–0.76).
+  - `docs/NEXT-STEPS.md` records item 3 as done.
+- **Why:** NEXT-STEPS item 3. Under noise the per-image reconstruction could not show a better skull.
+- **Files:** `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 15 pre-registered: pooled reconstruction of the task response from noisy images (D-037)
+- **What:**
+  - `recon.volume_inverse` gains `change_image`, `change_evidences`, `change_estimate` and `ChangeFit` (D-037), with `CHANGE_SCALE_GRID`. `log_evidences` and the new evidence share one `_image_spectrum`, a refactor with the same values.
+  - `recon.metrics.map_panel` holds the change-map columns of `reconstruction_panel`, which now uses it; no values change.
+  - New `scripts/score_noisy_change3d.py`.
+  - `docs/PLAN-skull-speed.md` pre-registers experiment 15:
+    - 15a, pooling helps: true-operator pooled map correlation +0.10 over the per-image MAP's on every subject;
+    - 15b, the verdict: fitted beats the CT formula by 0.05 in pooled map correlation on 2 of 3 subjects, other map columns not clearly worse.
+- **Why:** NEXT-STEPS item 3. Under noise the per-image reconstruction cannot show a better skull: it ranks the CT formula above the true operator.
+- **Files:** `src/neurosim/recon/volume_inverse.py`, `src/neurosim/recon/metrics.py`, `scripts/score_noisy_change3d.py`, `tests/unit/recon/test_volume_inverse.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`.
+- **Tests:** three new: the change image and its standard error; the change evidence against scipy's Gaussian density; the scale recovered within a factor of two, with the estimate equal to the explicit posterior mean. 242 recon tests pass. No eval changes.
+
+### 2026-12-06 — Two open items fixed: the best speed-prior weights, and noise fits on noise-free images
+- **What:**
+  - `recon.speed_prior.train_speed_prior` returns the averaged weights of the evaluation with the lowest mean held-out masked v loss, not the last ones, and `SpeedPriorResult.best_step` says which. `scripts/train_speed_prior.py` saves it.
+  - `recon.evidence_torch.fit_signal_noise` raises a ValueError when the search drives the image covariance singular. Noise-free images have no evidence maximum: it grows as the noise goes to zero. This used to surface as a bare Cholesky error (run B3). `scripts/refine_skull_speed3d.py` refuses `--images clean --noise signal`.
+  - `docs/NEXT-STEPS.md` marks both open items done and lists experiment 14 as running.
+- **Why:** NEXT-STEPS open items 1 and 2. The held-out loss at the lowest noise level was best at step 11 000 and rose after it.
+- **Files:** `src/neurosim/recon/speed_prior.py`, `src/neurosim/recon/evidence_torch.py`, `scripts/train_speed_prior.py`, `scripts/refine_skull_speed3d.py`, `tests/unit/recon/test_speed_prior.py`, `tests/unit/recon/test_evidence_torch.py`, `docs/NEXT-STEPS.md`, `ROADMAP.md`.
+- **Tests:** two new; 239 recon tests pass. The existing `speed_prior.pt` is unchanged until a retraining; no eval changes.
+
+### 2026-12-06 — Experiment 14 pre-registered: the hidden-speed prior without the simulator's hyperparameters
+- **What:** `scripts/refine_skull_speed3d.py` gains `--hidden-correlation` and `--porosity-r2`, which replace the simulator's values (an oracle) in the hidden-speed prior. They are checked at load, and `result.json` records them as `prior_correlation` and `prior_r2`. `docs/PLAN-skull-speed.md` pre-registers experiment 14:
+  - 8a's recipe on subject 0 with held-out images, over a 3 × 3 grid: correlation length 1.5 / 3 / 6 mm; `r2` 0.8 / 0.5 / 0.2, i.e. prior std ×0.5 / ×1 / ×2;
+  - 14a, robust if every grid point reaches PSF ≥ 0.90;
+  - 14b, the images can choose if the held-out-evidence choice reaches ≥ 0.90 and is within 0.02 of the grid's best.
+- **Why:** NEXT-STEPS item 2: the prior's hyperparameters are one of the two oracles left in the skull fit; the user asked to keep working.
+- **Files:** `scripts/refine_skull_speed3d.py`, `docs/PLAN-skull-speed.md`, `ROADMAP.md`. Defaults unchanged (the simulator's values); no eval changes.
+
+### 2026-12-06 — Experiment 13's samples scored for 3D structure (D-036)
+- **What:** `docs/PLAN-skull-speed.md` gains the FSC and SSIM scores of experiment 13's diffusion samples (Adroit job 3511506, commit 5eb2810). 16 samples refine single frames from 3.2–3.9 to 2.8–3.1 mm and raise the map's SSIM by about 0.13. The isotropic step adds nothing beyond that. Single-frame SSIM (0.53–0.71) stays far below the MAP's (0.93–0.96), in line with 13's verdict.
+- **Why:** D-036 said experiment 13's samples would be scored like the others when they landed.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 13 result: more samples halve the spread, the texture stays; the MAP stays
+- **What:** records experiment 13 in `docs/PLAN-skull-speed.md` (Adroit jobs 3511412–3511414, commit e14aca8). Results against the pre-registered criteria:
+  - **13a passes:** 16 samples cut diffusion's excess image spread by 60–66% (bar 40%). Experiment 12's spread was Monte Carlo error.
+  - **13b fails:** the isotropic (Wiener) update's roughness is 2.27–2.37, above the MAP's on every subject and above experiment 12's.
+  - **13c:** the recipe is not fixed. R² is 0.40–0.43 below the MAP's (bar 0.075), and diffusion improves on the MAP on no subject.
+  - Best diffusion R² through a fitted skull: 0.33 / 0.47 / 0.48 (13a).
+  - D-034 is unchanged and `recon3d_dps.py`'s defaults stay. `docs/NEXT-STEPS.md`: nothing running; diffusion for the blood on hold, with one open direction (the operator's remaining error in the data step's noise); the joint sampler is planned only if that works.
+- **Why:** experiment 13 was pre-registered with the user's approval to fix experiment 12's diffusion recipe.
+- **Files:** `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — 3D structure scores of the existing reconstructions (D-036)
+- **What:** records the D-036 comparison in `docs/PLAN-skull-speed.md` (Adroit job 3511428, commit 5eb2810; run script and outputs in `outputs/structure3d/`). It covers subjects 0–2: the truth, the sensor, Gaussian MAPs (true, CT formula, fitted, 11b operators; evidence noise level and 3 times it), and experiment 12's diffusion samples. Findings:
+  - Diffusion's single frames carry the truth's structure only down to 3.2–3.9 mm, against 2.1 mm for the fitted MAP. Its excess power sits at the finest scales.
+  - Smoothing the MAP (noise ×3) raises R² on every subject but lowers map SSIM on every subject.
+  - 11b equals 8a on R² but not on structure (map SSIM 0.72 against 0.85).
+  - FSC at 0.5 sits at the grid's limit for every good MAP on the 17-voxel grid.
+- **Why:** the user asked whether a score of 3D structure ranks the approaches differently from R².
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code, test or eval changes.
+
+### 2026-12-06 — Generated data copied to Google Drive with rclone
+- **What:** new `scripts/push_outputs.sh` copies an `outputs/` directory to a private Google Drive folder with `rclone copy`. It never deletes, skips unchanged files, verifies with `rclone check` and writes a `MANIFEST.txt` with host, time, git commit and sizes. `docs/NEXT-STEPS.md` gains a "Data" section with the Drive layout (`mac/`, `adroit-main/`, `adroit-speedprior/`), the one-time setup and how to fetch.
+- **Why:** the user asked for the data to be pushed somewhere other than GitHub and chose Google Drive, all of it (about 12 GB). Adroit's `/scratch` is purged, and the handover needs the data as well as the code.
+- **Files:** `scripts/push_outputs.sh`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code, test or eval changes.
+
+### 2026-12-06 — 3D structure scores: Fourier shell correlation and 3D SSIM (D-036)
+- **What:** `recon.metrics` gains `fourier_shells` (per-shell correlation and power ratio), `fsc_resolution`, `structural_similarity` (3D SSIM) and `reconstruction_volumes` (the calibrated held-out changes of `reconstruction_outputs` as volumes). `reconstruction_panel` gets `fsc_map_mm`, `fsc_frames_mm`, `ssim_map` and `ssim_frames` from them. It now calls `reconstruction_outputs` once and computes R^2 from it, with the same value as before. New `scripts/score_structure3d.py` scores a subject's reconstructions on one footing: the truth, the unreconstructed sensor images, MAPs with any operator at chosen multiples of the evidence noise level, and saved diffusion samples. It writes the panel and the FSC curves.
+- **Why:** D-036. The user asked for a score of the blood volume's 3D structure besides R^2.
+- **Files:** `src/neurosim/recon/metrics.py`, `scripts/score_structure3d.py`, `tests/unit/recon/test_metrics.py`, `ROADMAP.md`, `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`.
+- **Tests:** five new tests: a band-split estimate whose FSC is 1 below a cut and near 0 above; pooling over images; the resolution's interpolation and limits; SSIM against its definition written out at an interior voxel; and blur, which keeps the coarse FSC but loses fine power and SSIM. The panel test checks the new columns for a perfect estimate. 237 recon tests pass. No eval changes: these are scores, not physics claims.
+
+### 2026-12-06 — Experiment 11b result: the guided learned speed prior works from the real CT
+- **What:** records experiment 11b in `docs/PLAN-skull-speed.md` (Adroit jobs 3511198 and 3511199; commit 97c761b). Final PSF correlation 0.801 from the real CT's formula (0.407) and the learned prior's mean (0.469): it works (band ≥ 0.79), the images add 0.33 (bar 0.10), and the diagnosis of experiment 11 holds (first move 0.161, bar 0.14). Correlation with `hidden_c` 0.54, RMS error 233 m/s. Its noise-free MAP R² is 0.778, level with 8a's 0.775. `docs/NEXT-STEPS.md` now lists experiment 13 as the running work, with 11b and 12 under results.
+- **Files:** `docs/PLAN-skull-speed.md`, `docs/NEXT-STEPS.md`, `ROADMAP.md`. No code or eval changes.
+
+### 2026-12-06 — Experiment 13: an update that leaves the rest to the diffusion prior, and more samples (pre-registered)
+- **What:**
+  - `recon.volume_inverse.isotropic_prior`: the Gaussian prior's isotropic version, whose `gaussian_gain` is a Wiener filter (a soft range/null-space split).
+  - `recon.metrics.map_roughness` and `image_spread`, now in `reconstruction_panel` for every method.
+  - `scripts/recon3d_dps.py --update {gaussian,isotropic}` (default `gaussian`, unchanged) and a truth reference row.
+  - Pre-registers experiment 13 in `docs/PLAN-skull-speed.md`: 13a (16 samples), 13b (isotropic update), 13c (both, the verdict), on subjects 0 to 2.
+- **Why:** experiment 12 left diffusion's R² at 0.14 to 0.24, with image-to-image spread 2 to 4 times the truth's and maps rougher than the MAP's. The user approved testing the data step and the sample count.
+- **Files:** `src/neurosim/recon/{volume_inverse,metrics}.py`, `scripts/recon3d_dps.py`, `tests/unit/recon/{test_volume_inverse,test_metrics}.py` (3 new tests: the isotropic prior's variance and Wiener gain, roughness of a ramp, spread of a varying response), `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No eval changes.
+
+### 2026-12-06 — Experiment 12 result: diffusion at the evidence's noise level still trails the MAP
+- **What:** records experiment 12 (Adroit jobs 3511231 to 3511233; commit 7499d53) in `docs/PLAN-skull-speed.md`. With the fitted operators, diffusion's noise-free R² is 0.14 to 0.24 against the MAP's 0.78 to 0.86 on subjects 0 to 2, so by the pre-registered criteria the recipe is not fixed and diffusion does not improve on the MAP. The Gaussian MAP stays the reconstruction. The evidence's noise level did fix the average pattern (map correlation 0.48 → 0.84 on subject 0). R² stays low because diffusion invents image-to-image variation (2 to 4 times the truth's). Its maps are rougher than the MAP's (1.9 against 1.4 to 1.8), not smoother.
+- **D-034 unchanged:** the evidence noise level did not make diffusion competitive, so no new D entry; `--noise-level mismatch` stays the default.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. The diagnostic script ran on Adroit from `outputs/dps_evidence/rough12.py` (not committed: a one-off measurement, its output in `roughness.json`).
+
+### 2026-12-06 — Experiment 12: roughness added to the reported scores, with the diagnosis of the jagged MAP
+- **What:** before experiment 12's jobs started, adds the roughness of each task-minus-rest map to what it reports (no threshold), with a Mac diagnosis in `docs/PLAN-skull-speed.md`. The fitted skull's MAP is jagged (roughness 1.76 against the truth's 1.28) because of the operator's remaining mismatch, which the Gaussian prior's isotropic floor absorbs as voxel-scale texture: 76% of the error lies outside its 100 principal components.
+- **Why:** the user saw that the reconstruction with the fitted skull lacks the truth's spatial continuity, and asked whether diffusion could fix it.
+- **Files:** `docs/PLAN-skull-speed.md`, `ROADMAP.md`. No code or eval changes.
 
 ### 2026-12-06 — Handover note for the running experiments
 - **What:** `docs/NEXT-STEPS.md`, for whoever continues after the merge. It lists the experiments still running on Adroit (11b: jobs 3511198 and 3511199; 12: jobs 3511231 to 3511233) with their commands, output paths, pre-registered criteria and what each outcome leads to. It also covers how to collect and record a result, the Adroit setup of this branch (paths, syncing code by git bundle, partitions), the next steps and the open items.

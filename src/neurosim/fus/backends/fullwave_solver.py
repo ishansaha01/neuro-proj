@@ -21,17 +21,26 @@ Facts read from the installed solver source (`kwave/kspaceFirstOrder.py`,
   drops it (`KWaveConfig.model_dispersion` explains why that is the default).
   y = 2 switches to the Stokes form, which has no dispersion term.
 - The k-space correction uses the largest sound speed of the grid as its
-  reference; `medium.sound_speed_ref` is ignored by the Python solver.
+  reference; `medium.sound_speed_ref` is ignored by the Python solver. The
+  reference is set once, as `Simulation.c_ref`, at the start of `Simulation.setup`,
+  and read afterwards by `_setup_pml` and `_setup_kspace_operators` (the
+  correction `sinc(c_ref k dt / 2)` and the source correction `cos(c_ref k dt / 2)`).
+  `KWaveConfig.kspace_reference_speed` replaces it there (`_ReferenceSpeedSimulation`).
 """
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+
 import numpy as np
+from kwave.solvers import kspace_solver
 from kwave.kgrid import kWaveGrid
 from kwave.kmedium import kWaveMedium
 from kwave.ksensor import kSensor
 from kwave.ksource import kSource
 from kwave.kspaceFirstOrder import kspaceFirstOrder
+from kwave.utils.checks import check_stability
 from kwave.utils.pml import get_optimal_pml_size
 
 from neurosim.fus.backends.config import KWaveConfig
@@ -52,6 +61,50 @@ def _pml_size(n_points: int, cfg: KWaveConfig) -> int:
     if thickest == cfg.pml_size:
         return cfg.pml_size
     return int(get_optimal_pml_size([n_points], [cfg.pml_size, thickest])[0])
+
+
+class _ReferenceSpeedSimulation(kspace_solver.Simulation):
+    """k-Wave's Python solver with the k-space reference speed set by the caller (module
+    docstring); `reference_speed` is set on the subclass made by `_reference_speed`."""
+
+    reference_speed: float
+
+    def _setup_pml(self) -> None:
+        self.c_ref = self.reference_speed
+        super()._setup_pml()
+
+
+@contextlib.contextmanager
+def _reference_speed(speed: float | None) -> Iterator[None]:
+    """Within the block, `kspaceFirstOrder` builds its Python solver with this k-space
+    reference speed [m/s] (None: k-Wave's default)."""
+    if speed is None:
+        yield
+        return
+    solver = type("Simulation", (_ReferenceSpeedSimulation,), {"reference_speed": float(speed)})
+    original = kspace_solver.Simulation
+    kspace_solver.Simulation = solver
+    try:
+        yield
+    finally:
+        kspace_solver.Simulation = original
+
+
+def check_time_step(medium: kWaveMedium, kgrid: kWaveGrid, dt: float) -> None:
+    """Refuse a time step beyond k-Wave's stability limit for the medium's k-space reference
+    speed (`kwave.utils.checks.check_stability`; infinite when the reference is the largest
+    speed and the medium is lossless).
+
+    Raises:
+        ValueError: if `dt` exceeds the limit.
+    """
+    limit = check_stability(kgrid, medium)
+    if dt > limit:
+        raise ValueError(
+            f"the time step {dt:.4g} s exceeds k-Wave's stability limit {limit:.4g} s for a "
+            f"k-space reference speed of {medium.sound_speed_ref} m/s; lower kwave.cfl or "
+            "raise kwave.kspace_reference_speed"
+        )
 
 
 def pml_sizes(shape: tuple[int, ...], cfg: KWaveConfig) -> tuple[int, ...]:
@@ -137,24 +190,30 @@ def simulate(
         alpha_power=float(alpha_power) if absorbing else None,
         alpha_mode=None if cfg.model_dispersion or not absorbing else "no_dispersion",
     )
+    if cfg.kspace_reference_speed is not None:
+        if cfg.kspace_reference_speed <= 0.0:
+            raise ValueError("kwave.kspace_reference_speed must be positive")
+        medium.sound_speed_ref = float(cfg.kspace_reference_speed)
+        check_time_step(medium, kgrid, float(dt))
     source = kSource()
     source.p_mask = np.asarray(source_mask, dtype=bool)
     source.p = np.asarray(source_signals, dtype=np.float64)
     sensor = kSensor(mask=np.asarray(sensor_mask, dtype=bool), record=["p"])
 
-    result = kspaceFirstOrder(
-        kgrid,
-        medium,
-        source,
-        sensor,
-        backend="python",
-        device=cfg.device,
-        quiet=True,
-        pml_inside=False,
-        pml_size=pml,
-        pml_alpha=cfg.pml_alpha,
-        dtype=cfg.dtype,
-    )
+    with _reference_speed(cfg.kspace_reference_speed):
+        result = kspaceFirstOrder(
+            kgrid,
+            medium,
+            source,
+            sensor,
+            backend="python",
+            device=cfg.device,
+            quiet=True,
+            pml_inside=False,
+            pml_size=pml,
+            pml_alpha=cfg.pml_alpha,
+            dtype=cfg.dtype,
+        )
     pressure = result["p"]
     # On the GPU the solver may return a CuPy array; bring it to host memory.
     return np.asarray(pressure.get() if hasattr(pressure, "get") else pressure)

@@ -149,7 +149,12 @@ def fit_signal_noise(
     iterations: int = 50,
 ) -> NoiseFit:
     """`log_evidence` maximised over `a` and `b` of `signal_noise_variance` (L-BFGS on
-    their logarithms from each of `NOISE_STARTS`). Arguments as `log_evidence`."""
+    their logarithms from each of `NOISE_STARTS`). Arguments as `log_evidence`.
+
+    The images must be noisy. Noise-free images lie in the span of the signal covariance,
+    and when that span is smaller than the number of pixels the evidence grows without
+    bound as the noise goes to zero: there is no maximum. The search then drives the
+    covariance singular, and that is reported as a ValueError."""
     pixel_mean = images.mean(dim=1)
     zero = torch.zeros((), dtype=images.dtype, device=images.device)
     with torch.no_grad():
@@ -172,9 +177,15 @@ def fit_signal_noise(
             loss.backward()
             return loss
 
-        optimizer.step(closure)
-        with torch.no_grad():
-            value = float(evidence(logs))
+        try:
+            optimizer.step(closure)
+            with torch.no_grad():
+                value = float(evidence(logs))
+        except torch.linalg.LinAlgError as error:
+            raise ValueError(
+                "the noise fit drove the image covariance singular: the evidence has no "
+                "maximum, as for noise-free images (fit the noise on noisy images only)"
+            ) from error
         if best is None or value > best.log_evidence:
             a, b = (float(x) for x in logs.detach().exp())
             best = NoiseFit(value, a, b)

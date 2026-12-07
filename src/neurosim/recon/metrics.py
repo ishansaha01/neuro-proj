@@ -7,7 +7,10 @@ same code. Run time is measured by `recon.experiment`, not here.
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 import numpy as np
+from scipy import ndimage
 from scipy.stats import rankdata
 from scipy.stats import t as student_t
 
@@ -377,9 +380,167 @@ def task_change_map(images: np.ndarray, labels: np.ndarray) -> np.ndarray:
     )[labels == 0].mean(axis=0)
 
 
+def map_roughness(change_map: np.ndarray) -> float:
+    """Voxel-scale texture of a map: the mean squared difference of neighbouring voxels,
+    summed over the axes, over the map's mean square (dimensionless; 0 for a constant map).
+    Over the whole map, since differences need whole neighbourhoods."""
+    values = np.asarray(change_map, dtype=np.float64)
+    steps = sum(np.mean(np.diff(values, axis=axis) ** 2) for axis in range(values.ndim))
+    return float(steps / np.mean(values**2))
+
+
+def image_spread(images: np.ndarray, labels: np.ndarray) -> float:
+    """How much the task images vary about their mean, relative to the response: the RMS
+    deviation of the task images from the task mean over the RMS of `task_change_map`."""
+    images = np.asarray(images, dtype=np.float64)
+    task = images[np.asarray(labels) == 1]
+    deviation = np.sqrt(np.mean((task - task.mean(axis=0)) ** 2))
+    return float(deviation / np.sqrt(np.mean(task_change_map(images, labels) ** 2)))
+
+
 # Fraction of the true change's maximum that delimits the response region of the rank
 # correlation. A choice made before looking at any method's rank score.
 RESPONSE_REGION = 0.1
+
+# FSC level at which a map's structure stops agreeing with a known reference: 0.5, the
+# criterion for a map against a model (Rosenthal and Henderson 2003, J. Mol. Biol. 333:721;
+# their 0.143 is for two independent half-maps, not for a map against the truth).
+FSC_THRESHOLD = 0.5
+
+# SSIM's Gaussian window [voxels] and constants K1, K2 (Wang, Bovik, Sheikh and Simoncelli
+# 2004, IEEE Trans. Image Process. 13:600, section III-C), used unchanged in 3D.
+SSIM_WINDOW = 1.5
+SSIM_CONSTANTS = (0.01, 0.03)
+
+
+class FourierShells(NamedTuple):
+    """Two sets of volumes compared shell by shell in spatial frequency (`fourier_shells`)."""
+
+    frequency: np.ndarray  # shell centre [cycles/m], shape (n_shells,)
+    correlation: np.ndarray  # Fourier shell correlation, shape (n_shells,)
+    power_ratio: np.ndarray  # estimate's power over the truth's, shape (n_shells,)
+
+
+def fourier_shells(estimate: np.ndarray, truth: np.ndarray, spacing: float) -> FourierShells:
+    """Fourier shell correlation and power ratio of an estimate against the truth.
+
+    Both are Fourier transformed over their last three axes; leading axes (images) are
+    pooled, every shell summing over them. Shell k holds the frequencies whose magnitude
+    rounds to k times `1 / (n * spacing)`, n the shortest side, for k = 1 .. n // 2 (the
+    mean, k = 0, is left out). In each shell
+
+        correlation = Re sum(E conj(T)) / sqrt(sum |E|^2 sum |T|^2)
+
+    (van Heel and Schatz 2005, J. Struct. Biol. 151:250): 1 when the estimate has the
+    truth's pattern at that scale whatever its amplitude, about 0 for an unrelated one;
+    and power_ratio = sum |E|^2 / sum |T|^2, above 1 when the estimate has too much
+    structure at that scale (texture, noise) and below 1 when too little (blur). A shell
+    where either has no power gets NaN.
+
+    estimate, truth: shape (..., nx, ny, nz), the same; spacing: voxel side [m].
+    """
+    estimate = np.asarray(estimate, dtype=np.float64)
+    truth = np.asarray(truth, dtype=np.float64)
+    if estimate.shape != truth.shape or estimate.ndim < 3:
+        raise ValueError(f"volumes of shapes {estimate.shape} and {truth.shape}")
+    spatial = estimate.shape[-3:]
+    step = 1.0 / (min(spatial) * spacing)
+    radius = np.sqrt(sum(f**2 for f in np.meshgrid(
+        *(np.fft.fftfreq(n, spacing) for n in spatial), indexing="ij")))
+    shell = np.rint(radius / step).astype(np.int64).ravel()
+    axes = (-3, -2, -1)
+    e, t = np.fft.fftn(estimate, axes=axes), np.fft.fftn(truth, axes=axes)
+    n_shells = min(spatial) // 2
+
+    def per_shell(values: np.ndarray) -> np.ndarray:
+        pooled = values.reshape(-1, radius.size).sum(axis=0)
+        return np.bincount(shell, weights=pooled, minlength=n_shells + 1)[1:n_shells + 1]
+
+    cross = per_shell(np.real(e * np.conj(t)))
+    power_e, power_t = per_shell(np.abs(e) ** 2), per_shell(np.abs(t) ** 2)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        correlation = np.where(power_e * power_t > 0, cross / np.sqrt(power_e * power_t), np.nan)
+        ratio = np.where(power_e * power_t > 0, power_e / power_t, np.nan)
+    return FourierShells(step * np.arange(1, n_shells + 1), correlation, ratio)
+
+
+def fsc_resolution(shells: FourierShells, threshold: float = FSC_THRESHOLD) -> float:
+    """The finest scale down to which an estimate's structure agrees with the truth [m].
+
+    The period `1 / f` where the shell correlation first falls below `threshold`, with f
+    interpolated linearly between the shells either side; a NaN shell counts as below.
+    If no shell falls below, the period of the finest shell (the grid's limit); if the
+    first shell is already below, infinity (no scale agrees).
+    """
+    below = np.flatnonzero(~(shells.correlation >= threshold))
+    if below.size == 0:
+        return float(1.0 / shells.frequency[-1])
+    first = int(below[0])
+    if first == 0:
+        return float("inf")
+    above, under = shells.correlation[first - 1], shells.correlation[first]
+    f0, f1 = shells.frequency[first - 1], shells.frequency[first]
+    crossing = f1 if np.isnan(under) else f0 + (above - threshold) / (above - under) * (f1 - f0)
+    return float(1.0 / crossing)
+
+
+def structural_similarity(
+    estimate: np.ndarray, truth: np.ndarray, mask: np.ndarray, data_range: float
+) -> float:
+    """Mean structural similarity (SSIM) of an estimate with the truth over the voxels of a mask.
+
+    The index of Wang et al. 2004 (`SSIM_WINDOW`, `SSIM_CONSTANTS`) with its local means,
+    variances and covariance taken over a Gaussian window in 3D (population moments,
+    `scipy.ndimage.gaussian_filter`, edges reflected) and C_i = (K_i data_range)^2. At
+    each voxel it multiplies the agreement of the local means, of the local contrasts and
+    the local correlation, so unlike a voxel-wise error it scores the local 3D pattern: blur
+    and voxel texture both lower it. 1 for identical volumes. Not invariant to gain or
+    offset: calibrate the estimate to the truth's units first.
+
+    estimate, truth: shape (..., nx, ny, nz), the same; leading axes (images) are averaged
+    over. mask: bool, shape (nx, ny, nz). data_range: the truth's range of values.
+    """
+    x = np.asarray(estimate, dtype=np.float64)
+    y = np.asarray(truth, dtype=np.float64)
+    sigma = (0.0,) * (x.ndim - 3) + (SSIM_WINDOW,) * 3
+    local = lambda v: ndimage.gaussian_filter(v, sigma, mode="reflect")  # noqa: E731
+    mx, my = local(x), local(y)
+    vx, vy, cxy = local(x * x) - mx**2, local(y * y) - my**2, local(x * y) - mx * my
+    c1, c2 = ((k * data_range) ** 2 for k in SSIM_CONSTANTS)
+    index = ((2 * mx * my + c1) * (2 * cxy + c2)) / ((mx**2 + my**2 + c1) * (vx + vy + c2))
+    return float(index[..., np.asarray(mask, dtype=bool)].mean())
+
+
+def reconstruction_volumes(
+    images: np.ndarray, truth: np.ndarray, labels: np.ndarray, mask: np.ndarray, folds: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """`reconstruction_outputs` as volumes (zero outside `mask`), shape (n, nx, ny, nz)
+    each: the true change from rest, and the sensor's held-out change mapped onto it."""
+    observed, expected = reconstruction_outputs(images, truth, labels, mask, folds)
+    volumes = np.zeros((2, len(observed), *np.shape(mask)))
+    volumes[0][:, mask], volumes[1][:, mask] = observed, expected
+    return volumes[0], volumes[1]
+
+
+def map_panel(
+    estimate_map: np.ndarray, true_map: np.ndarray, mask: np.ndarray, spacing: float
+) -> dict[str, float]:
+    """The columns of `reconstruction_panel` that need only a change map, not images:
+    ``map_correlation``, ``rank_correlation``, ``half_max_dice``, ``peak_error_mm``,
+    ``centroid_error_mm`` and ``roughness`` (defined there).
+
+    estimate_map, true_map: one shape; mask: bool, that shape; spacing: voxel side [m].
+    """
+    true_region = (true_map > 0.5 * true_map[mask].max()) & mask
+    response_region = (true_map > RESPONSE_REGION * true_map[mask].max()) & mask
+    return {
+        "map_correlation": map_correlation(estimate_map, true_map, mask),
+        "rank_correlation": rank_correlation(estimate_map, true_map, response_region),
+        "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
+        "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
+        "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
+        "roughness": map_roughness(estimate_map),
+    }
 
 
 def reconstruction_panel(
@@ -402,20 +563,34 @@ def reconstruction_panel(
       is noise, which caps a perfect estimate near 0.7 (seen on the 3D subject, D-034).
     - ``half_max_dice``: overlap of the map above half its maximum with the truth's.
     - ``peak_error_mm``, ``centroid_error_mm``: localisation of the response.
+    - ``roughness``: `map_roughness` of the estimate's map (the truth's for comparison is
+      `map_roughness(task_change_map(truth, labels))`).
+    - ``image_spread``: `image_spread` of the estimate (likewise).
+    - 3D structure (ROADMAP D-036), on `reconstruction_volumes` (the calibrated held-out
+      changes R^2 scores), for the task-minus-rest map (``map_``) and pooled over every
+      image (``frames_``):
+      ``fsc_map_mm``, ``fsc_frames_mm``: `fsc_resolution` of `fourier_shells`, the finest
+      scale with the truth's pattern (smaller is better; the grid's limit is about
+      2 spacings, infinity if no scale agrees);
+      ``ssim_map``, ``ssim_frames``: `structural_similarity` over the mask, with the
+      truth's range of values.
 
     images, truth: (n, ...) of one shape; labels, folds: (n,); mask: bool, image shape;
     spacing: voxel side [m].
     """
-    estimate_map, true_map = task_change_map(images, labels), task_change_map(truth, labels)
-    true_region = (true_map > 0.5 * true_map[mask].max()) & mask
-    response_region = (true_map > RESPONSE_REGION * true_map[mask].max()) & mask
+    observed, expected = reconstruction_volumes(images, truth, labels, mask, folds)
+    observed_map, expected_map = task_change_map(observed, labels), task_change_map(expected, labels)
     return {
-        "r2": reconstruction_r2(images, truth, labels, mask, folds),
-        "map_correlation": map_correlation(estimate_map, true_map, mask),
-        "rank_correlation": rank_correlation(estimate_map, true_map, response_region),
-        "half_max_dice": half_maximum_dice(estimate_map, true_region, mask, 0.5),
-        "peak_error_mm": 1e3 * peak_distance(estimate_map, true_map, mask, spacing),
-        "centroid_error_mm": 1e3 * centroid_distance(estimate_map, true_map, mask, spacing),
+        "r2": _r_squared(observed[:, mask].ravel(), expected[:, mask].ravel()),
+        **map_panel(task_change_map(images, labels), task_change_map(truth, labels), mask,
+                    spacing),
+        "image_spread": image_spread(images, labels),
+        "fsc_map_mm": 1e3 * fsc_resolution(fourier_shells(expected_map, observed_map, spacing)),
+        "fsc_frames_mm": 1e3 * fsc_resolution(fourier_shells(expected, observed, spacing)),
+        "ssim_map": structural_similarity(
+            expected_map, observed_map, mask, float(np.ptp(observed_map[mask]))),
+        "ssim_frames": structural_similarity(
+            expected, observed, mask, float(np.ptp(observed[:, mask]))),
     }
 
 

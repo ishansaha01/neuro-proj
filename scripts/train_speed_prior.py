@@ -69,13 +69,15 @@ def main(argv: list[str]) -> int:
         "config": to_dict(cfg),
         "history": result.history,
         "steps_completed": result.steps_completed,
+        "best_step": result.best_step,
         "wall_seconds": result.wall_seconds,
         "train_seeds": train_seeds,
         "heldout_seeds": heldout_seeds,
         "seed": args.seed,
         "git_commit": git_commit(),
     }, args.out)
-    print(f"saved {args.out}: {result.steps_completed} steps in {result.wall_seconds:.0f} s")
+    print(f"saved {args.out}: {result.steps_completed} steps in {result.wall_seconds:.0f} s, "
+          f"weights of step {result.best_step} (lowest held-out loss)")
     return 0
 
 
