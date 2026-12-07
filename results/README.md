@@ -191,3 +191,5 @@ In priority order (the full list is under "Open items" in `ROADMAP.md`):
 ## 8. References
 
 The key references are listed at the end of the top-level [`README.md`](../README.md). Citations that sub-agents wrote from memory and did not check against the source are flagged in the relevant change-log entries of `ROADMAP.md`; check them before citing.
+
+The raw outputs behind these results (operators, subjects, simulations, fits and logs, 9.6 GB) are in [`data/adroit/`](../data/adroit/README.md).

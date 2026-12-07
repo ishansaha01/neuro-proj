@@ -307,6 +307,14 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — Raw Adroit outputs added under data/adroit
+- **What:** the raw outputs of both Adroit checkouts, as of 6 December 2026, under `data/adroit/`: `neuro-proj-outputs/` (from `neuro-proj/outputs`, commit 7d4dc64, 2.2 GB) and `neuro-proj-speedprior-outputs/` (from `neuro-proj-speedprior/outputs`, commit b26152a, 7.4 GB). That is 575 files: operators (`op_*.npy`, 96 MB each), exported subjects, simulations (`run3d.h5`), skull-speed fits, diffusion priors and Slurm logs, plus the records of the jobs cancelled that day (`cancelled_jobs/`). Pushed straight to `main` in parts under 1.5 GB, since GitHub caps one push at 2 GB. No file is over GitHub's 100 MB limit, so the files are in plain git, not LFS.
+- **Why:** the user asked for the raw data in this repository.
+- **Check:** a scan for keys, tokens and passwords found none. The pushed tree matches the staged file list (see the last part's commit).
+- **Files:** `data/adroit/`, `results/README.md`, `ROADMAP.md`.
+- **Evals:** none added or affected.
+- **Note:** this adds about 9.6 GB to the history, so a full clone now downloads it. `git clone --filter=blob:limit=1m` or a sparse checkout skips it.
+
 ### 2026-12-06 — Animated 3D views of the three subjects' skulls
 - **What:** new `scripts/animate_subject_skulls3d.py`. It rebuilds subjects 0, 1 and 2 from the config and their seeds (as `recon.skull_fit3d` does) and, one column per subject, draws: a 3D block of the skull between the probe and the imaging volume, its cut faces coloured by the true speed, turning as the animation runs; en face slices of the true speed, of the hidden speed (true minus CT-visible) and of the fitted hidden speed (8a for subject 0, experiment 9 for subjects 1 and 2); and a side slice from the probe down through the imaging volume, with the current depth marked. Outputs in `results/figures/subject_skulls/`: a static figure at mid-skull, a 40-frame GIF sweeping down through the skull and back, and a JSON with each skull's depth, thickness, hidden-speed RMS and fit scores.
 - **Why:** the user asked for 3D animations of the three subjects' skulls and their depths, to make the problem easier to understand.
