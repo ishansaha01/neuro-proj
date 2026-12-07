@@ -24,6 +24,7 @@ Copied from `outputs/` on the Mac and on Adroit (`/scratch/network/is1893/{neuro
 | `dps_exp13/` | Diffusion with the isotropic data step and 16 samples | Experiment 13 |
 | `structure3d/` | Fourier shell correlation and 3D SSIM of every reconstruction | D-036 |
 | `figures/recon_comparison/` | Truth, the sensor's noise-free and noisy images, and the reconstructions of experiments 8a, 11, 11b, 12 and 13c, image by image on one scale (`recon_frames.png`, the animation `recon_frames.gif`, R² per column in `recon_frames.json`), made by `scripts/animate_recon3d.py` | Experiments 11 to 13 |
+| `figures/skull_maps/` | The skull's sound speed, slice by slice: true, CT-visible start, and the skulls fitted by 8a, 11 and 11b, with each one's error (`skull_maps.png`, the animation `skull_maps.gif`, scores in `skull_maps.json`), made by `scripts/animate_skulls3d.py` | Experiments 8a, 11, 11b |
 | `refine_speed/exp14/` | Fits with wrong prior hyperparameters; **partial, still running** (2 of 9 at copy time) | Experiment 14 |
 | `noisy_change/` | Pooled reconstruction from noisy images | Experiment 15 |
 | `figures/` | Figures for the experiments above; `skull_fit_psf.png` and `skull_fit_maps.png` (with `skull_fit_figures.json`) show experiment 8a in the layout of an aberration-correction paper, made by `scripts/plot_skull_fit3d.py` | Experiment 8a |
