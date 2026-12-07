@@ -1,0 +1,139 @@
+{
+ "subject": "/scratch/network/is1893/neuro-proj/outputs/recon3d/seed0",
+ "run": "/scratch/network/is1893/neuro-proj/outputs/sim3d/run3d.h5",
+ "rows": {
+  "true": {
+   "psf_correlation": 1.0,
+   "constant_noise": {
+    "log_evidence_per_image": 1350.2910423145022,
+    "sigma": 0.16976124717838467,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3575.7306635211826,
+    "electronic": 0.004967748866298664,
+    "speckle": 0.5852639228784416
+   }
+  },
+  "alpha_0": {
+   "psf_correlation": 0.4684693006583323,
+   "constant_noise": {
+    "log_evidence_per_image": 591.785910539058,
+    "sigma": 0.2049232463013301,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3299.095508740086,
+    "electronic": 0.004976593437866683,
+    "speckle": 0.7301831826308376
+   }
+  },
+  "alpha_0.25": {
+   "psf_correlation": 0.5644495397368882,
+   "constant_noise": {
+    "log_evidence_per_image": 738.239018795608,
+    "sigma": 0.1995164670024763,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3360.941785309473,
+    "electronic": 0.0049582285598706345,
+    "speckle": 0.6922476056394017
+   }
+  },
+  "alpha_0.5": {
+   "psf_correlation": 0.6967431154445947,
+   "constant_noise": {
+    "log_evidence_per_image": 939.3324992841281,
+    "sigma": 0.19181762499957683,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3442.9416710175637,
+    "electronic": 0.004958894758603091,
+    "speckle": 0.6502466686731807
+   }
+  },
+  "alpha_0.75": {
+   "psf_correlation": 0.8789386648572136,
+   "constant_noise": {
+    "log_evidence_per_image": 1169.946921047871,
+    "sigma": 0.18209153958621743,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3536.235111158,
+    "electronic": 0.00496899616957738,
+    "speckle": 0.6073479661555343
+   }
+  },
+  "alpha_0.9": {
+   "psf_correlation": 0.9751941819585618,
+   "constant_noise": {
+    "log_evidence_per_image": 1296.594490442816,
+    "sigma": 0.17222220404451424,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3571.2655636357067,
+    "electronic": 0.00496975778467093,
+    "speckle": 0.5894827019396814
+   }
+  },
+  "alpha_1.1": {
+   "psf_correlation": 0.9757044691532178,
+   "constant_noise": {
+    "log_evidence_per_image": 1343.1998043403755,
+    "sigma": 0.17038341807771995,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3557.613933294365,
+    "electronic": 0.004963129961938545,
+    "speckle": 0.5924351270563673
+   }
+  },
+  "alpha_1.25": {
+   "psf_correlation": 0.8831905621101982,
+   "constant_noise": {
+    "log_evidence_per_image": 1220.2955014861336,
+    "sigma": 0.17857723492619643,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3500.578447228926,
+    "electronic": 0.004954283815071693,
+    "speckle": 0.619277075876124
+   }
+  },
+  "exp4_start": {
+   "psf_correlation": 0.46846934592854855,
+   "constant_noise": {
+    "log_evidence_per_image": 591.7858984293607,
+    "sigma": 0.20492325196442748,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3299.095514272577,
+    "electronic": 0.004976593521660085,
+    "speckle": 0.7301831870579487
+   }
+  },
+  "exp4_final": {
+   "psf_correlation": 0.6021931640804742,
+   "constant_noise": {
+    "log_evidence_per_image": 1457.3053764566157,
+    "sigma": 0.16159649507566531,
+    "at_grid_edge": false
+   },
+   "signal_noise": {
+    "log_evidence_per_image": 3467.7740035876714,
+    "electronic": 0.005057578164044048,
+    "speckle": 0.6267215654432733
+   }
+  }
+ },
+ "n_images": 120,
+ "git_commit": "f012c889a88b2364986ac42accfe4002739563cc",
+ "seconds": 730.5420544147491
+}
