@@ -60,12 +60,16 @@ python -c "import json; r = json.load(open('$OUT/result.json')); print(r['scores
 
 The fit writes `result.json` (PSF correlation, hidden-speed correlation and RMS error of the start, prior-mean and final maps), `speeds.npz` (true, CT-visible, CT-formula start, prior mean and final speed maps) and `op_start.npy`, `op_prior_mean.npy`, `op_final.npy`. The scoring writes `recon_scores.json` (blood-flow R² of the MAP through each operator, noise-free and noisy).
 
-For comparison, subject 0 scored as follows:
+For comparison, subjects 0 to 2 scored as follows (subject 0: job 3511198; subjects 1 and 2: jobs 3512229 and 3512231):
 
-| Map | Skull RMS error | Hidden r | PSF correlation | Blood-flow R² (noise-free) |
-|---|---|---|---|---|
-| CT formula start | 344 m/s | −0.06 | 0.41 | 0.53 |
-| Final (11b) | 233 m/s | 0.54 | 0.80 | 0.78 |
+| Subject | Map | Skull RMS error | Hidden r | PSF correlation | Blood-flow R² (noise-free) |
+|---|---|---|---|---|---|
+| 0 | CT formula start | 344 m/s | −0.06 | 0.41 | 0.53 |
+| 0 | Final (11b) | 233 m/s | 0.54 | 0.80 | 0.78 |
+| 1 | CT formula start | 355 m/s | 0.00 | 0.57 | 0.74 |
+| 1 | Final (11b) | 218 m/s | 0.36 | 0.89 | 0.84 |
+| 2 | CT formula start | 425 m/s | 0.05 | 0.38 | 0.65 |
+| 2 | Final (11b) | 220 m/s | 0.55 | 0.88 | 0.77 |
 
 ## 5. Copy it back and draw the figures
 

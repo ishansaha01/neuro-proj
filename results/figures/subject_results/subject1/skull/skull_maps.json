@@ -1,0 +1,63 @@
+{
+ "scores": {
+  "True skull": {
+   "rms_error": 0.0,
+   "hidden_correlation": 0.9999999999999475
+  },
+  "CT only (standard formula)": {
+   "rms_error": 355.15780463254396,
+   "hidden_correlation": 0.004082973092915515
+  },
+  "CT + learned prior fitted to images (main result)": {
+   "rms_error": 218.1183464036117,
+   "hidden_correlation": 0.36422665618803657
+  },
+  "Oracle upper bound (ideal start, true prior)": {
+   "rms_error": 174.27084020946137,
+   "hidden_correlation": 0.5985875727540189
+  }
+ },
+ "depths_mm": [
+  7.25,
+  7.75,
+  8.25,
+  8.75,
+  9.25,
+  9.75,
+  10.25,
+  10.75,
+  11.25,
+  11.75,
+  12.25,
+  12.750000000000002,
+  13.25,
+  13.75,
+  14.25,
+  14.750000000000002,
+  15.25,
+  15.75,
+  16.25,
+  16.75
+ ],
+ "speed_range": [
+  1778.5739489746093,
+  3186.97697265625
+ ],
+ "error_limit": 600.0,
+ "git_commit": "2e804434a78174bfa355eaa3d9f4cd70ab0fd27f-dirty",
+ "args": {
+  "config": "configs/sim3d_demo.yaml",
+  "speeds": "/Users/ishansaha/neuro-proj/outputs/guide_speed/seed1_skull_basis/speeds.npz",
+  "hidden": [
+   "Oracle upper bound (ideal start, true prior)=/Users/ishansaha/neuro-proj/outputs/refine_speed/seed1_signal/hidden.npy"
+  ],
+  "maps": [
+   "CT only (standard formula)=/Users/ishansaha/neuro-proj/outputs/guide_speed/seed1_skull_basis/speeds.npz:start",
+   "CT + learned prior fitted to images (main result)=/Users/ishansaha/neuro-proj/outputs/guide_speed/seed1_skull_basis/speeds.npz"
+  ],
+  "ct_visible": false,
+  "main": "CT + learned prior fitted to images (main result)",
+  "seed": 1,
+  "out": "results/figures/subject_results/subject1/skull"
+ }
+}

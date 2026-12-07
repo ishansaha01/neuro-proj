@@ -1,0 +1,55 @@
+{
+ "r2": {
+  "Sensor only (noise-free)": 0.25748906134774396,
+  "Sensor only (as recorded, noisy)": 0.0011794007096762593,
+  "CT only (standard formula)": 0.7401709284730136,
+  "CT + learned prior fitted to images (main result)": 0.8413104426014597,
+  "Oracle upper bound (ideal start, true prior)": 0.8549313894839716
+ },
+ "peak_voxel": [
+  10,
+  5,
+  6
+ ],
+ "depth_mm": 18.000000000000004,
+ "change_limit": 0.006901379854696306,
+ "blood_range": [
+  0.0,
+  0.10089379113072804
+ ],
+ "sensor_range_db": 30.0,
+ "images_shown": [
+  [
+   "high response",
+   61
+  ],
+  [
+   "high response",
+   62
+  ],
+  [
+   "low response",
+   82
+  ],
+  [
+   "low response",
+   42
+  ]
+ ],
+ "git_commit": "2e804434a78174bfa355eaa3d9f4cd70ab0fd27f-dirty",
+ "args": {
+  "config": "configs/sim3d_demo.yaml",
+  "subject": "/Users/ishansaha/neuro-proj/outputs/subjects/seed1/recon3d",
+  "run": "/Users/ishansaha/neuro-proj/outputs/subjects/seed1/run/run3d.h5",
+  "prior_data": "/Users/ishansaha/neuro-proj/outputs/prior3d/dataset.npz",
+  "operators": [
+   "CT only (standard formula)=/Users/ishansaha/neuro-proj/outputs/guide_speed/seed1_skull_basis/op_start.npy",
+   "CT + learned prior fitted to images (main result)=/Users/ishansaha/neuro-proj/outputs/guide_speed/seed1_skull_basis/op_final.npy",
+   "Oracle upper bound (ideal start, true prior)=/Users/ishansaha/neuro-proj/outputs/refine_speed/seed1_signal/op_final.npy"
+  ],
+  "volumes": [],
+  "main": "CT + learned prior fitted to images (main result)",
+  "seed": 1,
+  "out": "results/figures/subject_results/subject1/blood"
+ }
+}
