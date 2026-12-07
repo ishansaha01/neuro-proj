@@ -307,6 +307,12 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — One-page project summary with a comparison to established methods
+- **What:** new `docs/SUMMARY.md`: abstract, approach, highlight results with the experiment behind each number, a comparison with CT-based correction, microbubble guide stars and echo-mode sound-speed estimation (with references), limits and next steps.
+- **Why:** a short, citable statement of where the project stands, kept in the repo beside the plan it summarises.
+- **Files:** `docs/SUMMARY.md`, `ROADMAP.md`.
+- **Evals:** none added or affected; the summary only restates results already recorded in `docs/PLAN-skull-speed.md`.
+
 ### 2026-12-06 — Experiment 16 pre-registered: the skull fit on full-wave data (D-038)
 - **What:**
   - New `fus.backends.fullwave3d`: k-Wave Green's functions of a 3D medium at given points. One simulation per element; the reference is shifted and mirrored in x and y; `G = G_ref × P_medium / P_ref`. Pieces are independent jobs.
