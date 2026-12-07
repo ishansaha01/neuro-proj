@@ -1,0 +1,80 @@
+{
+ "0": {
+  "truth": {
+   "roughness": 1.2812075142213915,
+   "per_image_spread": 0.8575930362320671
+  },
+  "ct MAP": {
+   "roughness": 1.2165731399855944,
+   "per_image_spread": 0.8575930362320673
+  },
+  "ct diffusion": {
+   "roughness": 1.5783409253948022,
+   "per_image_spread": 3.634713640127312
+  },
+  "fitted MAP": {
+   "roughness": 1.7597963583143708,
+   "per_image_spread": 0.8575930362320666
+  },
+  "fitted diffusion": {
+   "roughness": 1.9684633553528608,
+   "per_image_spread": 2.384322664402072
+  },
+  "oracle diffusion": {
+   "roughness": 1.2860868597493544,
+   "per_image_spread": 0.863332339520471
+  }
+ },
+ "1": {
+  "truth": {
+   "roughness": 1.2313367879481725,
+   "per_image_spread": 0.8575930362320674
+  },
+  "ct MAP": {
+   "roughness": 1.2086664185140064,
+   "per_image_spread": 0.857593036232067
+  },
+  "ct diffusion": {
+   "roughness": 1.4467169119732206,
+   "per_image_spread": 3.576587334807475
+  },
+  "fitted MAP": {
+   "roughness": 1.5097010729674654,
+   "per_image_spread": 0.8575930362320661
+  },
+  "fitted diffusion": {
+   "roughness": 1.8679582803499073,
+   "per_image_spread": 1.8358119854254715
+  },
+  "oracle diffusion": {
+   "roughness": 1.2213780612392187,
+   "per_image_spread": 0.9750025779197982
+  }
+ },
+ "2": {
+  "truth": {
+   "roughness": 1.0967366619351304,
+   "per_image_spread": 0.8575930362320666
+  },
+  "ct MAP": {
+   "roughness": 0.8235199771508727,
+   "per_image_spread": 0.8575930362320673
+  },
+  "ct diffusion": {
+   "roughness": 0.9559019474185623,
+   "per_image_spread": 3.71459152799359
+  },
+  "fitted MAP": {
+   "roughness": 1.4314718221056564,
+   "per_image_spread": 0.8575930362320672
+  },
+  "fitted diffusion": {
+   "roughness": 1.9022382127693445,
+   "per_image_spread": 1.9097356371815517
+  },
+  "oracle diffusion": {
+   "roughness": 1.1008014592131032,
+   "per_image_spread": 0.8617718861187653
+  }
+ }
+}

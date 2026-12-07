@@ -1,0 +1,7 @@
+NVIDIA A100-PCIE-40GB, 40960 MiB
+
+skull_das
+  -0.002 R2  +0.000 map r  +0.000 rank r  0.00 Dice  12.8 peak mm  inf centr mm  prior  (12 s)
+  +0.994 R2  +1.000 map r  +0.999 rank r  1.00 Dice  0.0 peak mm  0.0 centr mm  oracle  (12 s)
+  +0.038 R2  +0.627 map r  +0.394 rank r  0.13 Dice  2.2 peak mm  1.1 centr mm  ct  (12 s)
+  +0.142 R2  +0.838 map r  +0.616 rank r  0.36 Dice  3.0 peak mm  0.6 centr mm  fitted  (12 s)

@@ -1,0 +1,31 @@
+JobId=3511689 JobName=neurosim-eval-fw
+   SLUID=s8FXM96Q1X0G00
+   UserId=is1893(339122) GroupId=student(1035) MCS_label=N/A
+   Priority=10403 Nice=0 Account=student QOS=gpu-short
+   JobState=PENDING Reason=Priority Dependency=(null)
+   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0
+   DerivedExitCode=0:0
+   RunTime=00:00:00 TimeLimit=04:00:00 TimeMin=N/A
+   SubmitTime=2026-12-06T17:19:00 EligibleTime=2026-12-06T17:19:00
+   AccrueTime=2026-12-06T17:19:01
+   StartTime=Unknown EndTime=Unknown Deadline=N/A
+   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-12-06T21:19:02 Scheduler=Backfill:*
+   Partition=gpu AllocNode:Sid=adroit5:1850197
+   ReqNodeList=(null) ExcNodeList=(null)
+   NodeList=
+   NumNodes=1-1 NumCPUs=8 NumTasks=1 CPUs/Task=8 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=8,mem=64G,node=1,billing=24,gres/gpu=1
+   AllocTRES=(null)
+   Socks/Node=* NtasksPerN:B:S:C=0:0:*:* CoreSpec=*
+   MinCPUsNode=8 MinMemoryNode=64G MinTmpDiskNode=0
+   Features=(null) DelayBoot=00:00:00
+   OverSubscribe=NO Exclusive=NO Contiguous=0 Licenses=(null) LicensesAlloc=(null) Network=(null)
+   Command=/scratch/network/is1893/neuro-proj-fullwave/scripts/adroit/eval_gpu.slurm
+   SubmitLine=sbatch --job-name=neurosim-eval-fw scripts/adroit/eval_gpu.slurm evals/fus/test_e_fus_038_fullwave3d_homogeneous.py evals/fus/test_e_fus_039_kspace_reference_speed.py
+   WorkDir=/scratch/network/is1893/neuro-proj-fullwave
+   StdErr=
+   StdIn=/dev/null
+   StdOut=/scratch/network/is1893/neuro-proj-fullwave/slurm-neurosim-eval-fw-3511689.out
+   TresPerNode=gres/gpu:1
+   TresPerTask=cpu=8
+

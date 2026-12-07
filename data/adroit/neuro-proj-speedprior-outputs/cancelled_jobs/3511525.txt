@@ -1,0 +1,34 @@
+JobId=3511525 JobName=neurosim-ex14-l1.5-r0.2
+   SLUID=s8FXM96JB1B300
+   UserId=is1893(339122) GroupId=student(1035) MCS_label=N/A
+   Priority=10422 Nice=0 Account=student QOS=gpu-short
+   JobState=RUNNING Reason=None Dependency=(null)
+   Requeue=0 Restarts=0 BatchFlag=1 Reboot=0 ExitCode=0:0
+   DerivedExitCode=0:0
+   RunTime=01:15:56 TimeLimit=03:30:00 TimeMin=N/A
+   SubmitTime=2026-12-06T15:56:37 EligibleTime=2026-12-06T15:56:37
+   AccrueTime=2026-12-06T15:56:40
+   StartTime=2026-12-06T20:03:46 EndTime=2026-12-06T23:33:46 Deadline=N/A
+   SuspendTime=None SecsPreSuspend=0 LastSchedEval=2026-12-06T20:03:46 Scheduler=Backfill
+   Partition=gpu AllocNode:Sid=adroit5:1725299
+   ReqNodeList=(null) ExcNodeList=(null)
+   NodeList=adroit-h11g3
+   BatchHost=adroit-h11g3
+   NumNodes=1 NumCPUs=6 NumTasks=1 CPUs/Task=6 ReqB:S:C:T=0:0:*:*
+   ReqTRES=cpu=6,mem=64G,node=1,billing=22,gres/gpu=1
+   AllocTRES=cpu=6,mem=64G,node=1,billing=22,gres/gpu=1
+   Socks/Node=* NtasksPerN:B:S:C=0:0:*:* CoreSpec=*
+   JOB_GRES=gpu:nvidia_a40:1
+     Nodes=adroit-h11g3 CPU_IDs=0-5 Mem=65536 GRES=gpu:nvidia_a40:1(IDX:0)
+   MinCPUsNode=6 MinMemoryNode=64G MinTmpDiskNode=0
+   Features=(null) DelayBoot=00:00:00
+   OverSubscribe=NO Exclusive=NO Contiguous=0 Licenses=(null) LicensesAlloc=(null) Network=(null)
+   Command=/scratch/network/is1893/neuro-proj-speedprior/scripts/adroit/refine_speed.slurm
+   SubmitLine=sbatch --parsable -J neurosim-ex14-l1.5-r0.2 scripts/adroit/refine_speed.slurm
+   WorkDir=/scratch/network/is1893/neuro-proj-speedprior
+   StdErr=
+   StdIn=/dev/null
+   StdOut=/scratch/network/is1893/neuro-proj-speedprior/outputs/refine_speed/slurm-neurosim-ex14-l1.5-r0.2-3511525.out
+   TresPerNode=gres/gpu:1
+   TresPerTask=cpu=6
+

@@ -1,0 +1,52 @@
+{
+ "skull_das": {
+  "prior only": {
+   "r2": -0.0017036020226091075,
+   "map_correlation": 0.0,
+   "rank_correlation": 0.0,
+   "half_max_dice": 0.0,
+   "peak_error_mm": 12.767145334803704,
+   "centroid_error_mm": Infinity
+  },
+  "oracle: true operator, Tikhonov update": {
+   "r2": 0.9937814367009359,
+   "map_correlation": 0.9997164427894613,
+   "rank_correlation": 0.9990003968219735,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.027937680648368646
+  },
+  "CT-guided: calibrated CT operator, Gaussian update MAP": {
+   "r2": 0.595038537031222,
+   "map_correlation": 0.7515600095307625,
+   "rank_correlation": 0.4763075715357873,
+   "half_max_dice": 0.23529411764705882,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 1.342970953428065
+  },
+  "CT-guided: calibrated CT operator, Gaussian update": {
+   "r2": 0.037905133697614724,
+   "map_correlation": 0.627094409819417,
+   "rank_correlation": 0.39403789915282567,
+   "half_max_dice": 0.13186813186813187,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 1.1117780965345347
+  },
+  "fitted: calibrated operator, Gaussian update MAP": {
+   "r2": 0.7747887487753947,
+   "map_correlation": 0.8685499271923172,
+   "rank_correlation": 0.6947118080416835,
+   "half_max_dice": 0.5039370078740157,
+   "peak_error_mm": 4.358898943540674,
+   "centroid_error_mm": 0.7588060914644665
+  },
+  "fitted: calibrated operator, Gaussian update": {
+   "r2": 0.14242211946995587,
+   "map_correlation": 0.8380403964837511,
+   "rank_correlation": 0.6156555455376077,
+   "half_max_dice": 0.3617021276595745,
+   "peak_error_mm": 3.0,
+   "centroid_error_mm": 0.5799013596508653
+  }
+ }
+}
