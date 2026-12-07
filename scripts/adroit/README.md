@@ -34,6 +34,8 @@ squeue -u $USER                          # queue; output in slurm-<job>-<id>.out
 
 GPUs (partition `gpu`, measured 2 Dec): one node with 4 x A100 40 GB, one with 8 MIG slices `3g.20gb` of A100s, one with 2 x A40; `--gres=gpu:1` takes whichever is free. CPU partition `all`: nodes of 32 or more cores and 375 GB or more. Jobs up to 7 days.
 
+To run experiment 11b (the learned skull prior) on another subject, see [`docs/RUN-learned-prior-subjects.md`](../../docs/RUN-learned-prior-subjects.md).
+
 ## Copy results back
 
 ```bash

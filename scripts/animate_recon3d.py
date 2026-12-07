@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -40,6 +41,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 
+from animate_skulls3d import TITLE_WIDTH, framed
 from neurosim.common.config import from_dict, load_yaml
 from neurosim.common.io import git_commit
 from neurosim.data.volume import VolumeRunConfig
@@ -55,8 +57,8 @@ from neurosim.recon.volume_inverse import (
 
 SERIES = "skull_das"
 TRUTH = "Ground truth"
-SENSOR_CLEAN = "Sensor, noise-free"
-SENSOR_NOISY = "Sensor, recorded (noisy)"
+SENSOR_CLEAN = "Sensor only (noise-free)"
+SENSOR_NOISY = "Sensor only (as recorded, noisy)"
 SENSOR_RANGE_DB = 30.0  # displayed dynamic range of the power Doppler images
 FRAMES_PER_SECOND = 6
 # Fixed categorical order for the time-course lines (dataviz skill palette, light mode).
@@ -84,6 +86,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--prior-data", required=True, help="make_prior3d_dataset.py --out")
     parser.add_argument("--operators", nargs="*", default=[], metavar="NAME=PATH")
     parser.add_argument("--volumes", nargs="*", default=[], metavar="NAME=PATH")
+    parser.add_argument("--main", help="name of the column to frame as the main result")
+    parser.add_argument("--seed", type=int, default=0, help="the subject, for the titles")
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     out = Path(args.out)
@@ -136,8 +140,15 @@ def main(argv: list[str]) -> int:
         return volume[:, :, peak[2]].T
 
     def title(name: str) -> str:
-        head = name.replace(", ", "\n", 1)
+        head = textwrap.fill(name, TITLE_WIDTH)
         return head if name == TRUTH else f"{head}\nR² {r2[name]:.2f}"
+
+    def decorate(title_ax, axes, name: str) -> None:
+        """Title the column; frame it if it is the main result."""
+        title_ax.set_title(title(name), fontweight="bold" if name == args.main else "normal")
+        if name == args.main:
+            for ax in axes:
+                framed(ax)
 
     def bare(ax) -> None:
         ax.set_xticks([])
@@ -151,8 +162,8 @@ def main(argv: list[str]) -> int:
     shown = [("high response", int(order[-1])), ("high response", int(order[-2])),
              ("low response", int(order[0])), ("low response", int(order[1]))]
     rows = 1 + len(shown) + 1
-    fig, axes = plt.subplots(rows, n, figsize=(1.0 * n + 1.4, 1.05 * rows + 0.6), dpi=250,
-                             gridspec_kw={"hspace": 0.1, "wspace": 0.05})
+    fig, axes = plt.subplots(rows, n, figsize=(1.0 * n + 1.4, 1.05 * rows + 1.2), dpi=250,
+                             gridspec_kw={"hspace": 0.1, "wspace": 0.05, "top": 0.8})
     index = shown[0][1]
     for c, name in enumerate(columns):
         look = axes[0, c].imshow(en_face(looks[name][index]), extent=extent,
@@ -166,7 +177,7 @@ def main(argv: list[str]) -> int:
                 axes[r, c].set_ylabel(f"image {i + 1}\n({kind})")
         mapped = axes[-1, c].imshow(en_face(task_change_map(changes[name], labels)),
                                     extent=extent, interpolation="nearest", **change_style)
-        axes[0, c].set_title(title(name))
+        decorate(axes[0, c], axes[:, c], name)
     axes[0, 0].set_ylabel(f"as it looks\nimage {index + 1}")
     axes[-1, 0].set_ylabel("task − rest\nmean change")
     for ax in axes.flat:
@@ -174,17 +185,18 @@ def main(argv: list[str]) -> int:
     fig.colorbar(blood_look, ax=axes[0, :], fraction=0.012, pad=0.01, label="blood volume")
     fig.colorbar(change, ax=axes[1:, :], fraction=0.012, pad=0.01,
                  label="change from rest (truth's units)")
-    fig.suptitle(f"Subject 0, en face slices at {depth_mm:.0f} mm depth (the truth's peak "
-                 f"response). Row 1, as it looks: blood volume (hot), sensor power Doppler in "
+    fig.suptitle(f"Subject {args.seed}, en face slices at {depth_mm:.0f} mm depth (the truth's "
+                 f"peak response). Row 1, as it looks: blood volume (hot), sensor power Doppler in "
                  f"dB, 0 to −{SENSOR_RANGE_DB:.0f} (gray).\nRows 2–6: change from rest of "
                  f"held-out images, every column on the truth's scale as R² scores it.",
-                 y=1.0, fontsize=7)
+                 y=0.95, fontsize=7)
     fig.savefig(out / "recon_frames.png", bbox_inches="tight")
     plt.close(fig)
 
     # Animation: every image in time order, both rows, and the peak voxel's time course.
-    fig = plt.figure(figsize=(1.1 * n + 1.0, 4.6), dpi=140)
-    grid = fig.add_gridspec(3, n, height_ratios=[1, 1, 0.9], hspace=0.3, wspace=0.05)
+    fig = plt.figure(figsize=(1.1 * n + 1.0, 5.4), dpi=140)
+    grid = fig.add_gridspec(3, n, height_ratios=[1, 1, 0.9], hspace=0.3, wspace=0.05,
+                            top=0.74, bottom=0.08)
     artists = []
     for c, name in enumerate(columns):
         top, middle = fig.add_subplot(grid[0, c]), fig.add_subplot(grid[1, c])
@@ -192,7 +204,7 @@ def main(argv: list[str]) -> int:
                                    interpolation="nearest", **look_style(name)),
                         middle.imshow(en_face(changes[name][0]), extent=extent,
                                       interpolation="nearest", **change_style)))
-        top.set_title(title(name))
+        decorate(top, (top, middle), name)
         bare(top)
         bare(middle)
         if c == 0:
@@ -219,9 +231,9 @@ def main(argv: list[str]) -> int:
             top.set_data(en_face(looks[name][i]))
             middle.set_data(en_face(changes[name][i]))
         cursor.set_xdata([i + 1, i + 1])
-        stamp.set_text(f"Subject 0, {depth_mm:.0f} mm depth. Image {i + 1} of {len(labels)}, "
-                       f"{'task' if labels[i] == 1 else 'rest'}. Top: as it looks (sensor in "
-                       f"dB). Middle: change from rest, one scale for every column.")
+        stamp.set_text(f"Subject {args.seed}, {depth_mm:.0f} mm depth. Image {i + 1} of "
+                       f"{len(labels)}, {'task' if labels[i] == 1 else 'rest'}.\nTop: as it looks "
+                       f"(sensor in dB). Middle: change from rest, one scale for every column.")
         return [a for pair in artists for a in pair] + [cursor, stamp]
 
     FuncAnimation(fig, draw, frames=len(labels), blit=False).save(
