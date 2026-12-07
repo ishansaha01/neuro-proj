@@ -307,6 +307,13 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — Image-by-image comparison of experiments 11 to 13, with an animation
+- **What:** new `scripts/animate_recon3d.py`. For subject 0 it shows, side by side: the true blood volume, the sensor's noise-free and noisy power Doppler, the MAP with the fitted (8a), experiment 11 and experiment 11b skulls, and the diffusion reconstructions of experiments 12 and 13c. Each frame has two rows. "As it looks" shows blood volume on the truth's range, with the sensor in dB. "Change from rest" shows every column through `recon.metrics.reconstruction_volumes`, the calibration R² scores, so all columns share one scale. Outputs in `results/figures/recon_comparison/`: a static figure (the two highest- and two lowest-response images and the task-minus-rest map), a 120-frame GIF with the peak voxel's time course, and the R² per column.
+- **Why:** the user asked to see the ground truth, the raw sensor images and each model's output for experiments 11 to 13 on an equal footing, as animations.
+- **Check:** the R² per column reproduces the recorded values: 0.775 (8a), 0.778 (11b), 0.142 (experiment 12), 0.345 (13c). Experiment 11's MAP gives 0.475, the noise-free sensor 0.317 and a single noisy sensor image 0.000.
+- **Files:** `scripts/animate_recon3d.py`, `results/figures/recon_comparison/`, `results/README.md`, `ROADMAP.md`.
+- **Evals:** none added or affected.
+
 ### 2026-12-06 — Paper-style figures of the skull fit (experiment 8a)
 - **What:** new `scripts/plot_skull_fit3d.py`, after figures 3, 4 and 7 of Bureau et al. 2025 (Sci. Adv. 11, eadt9778). `results/figures/skull_fit_psf.png`: the true and fitted hidden speed through the skull, fitted against true per skull voxel, PSFs at 13, 20 and 27 mm for the CT-visible start, the fit and the true skull, and PSF correlation against depth. `results/figures/skull_fit_maps.png`: task maps of the truth and of the MAP with the CT formula's, the fitted and the true operator. Numbers in `results/figures/skull_fit_figures.json`.
 - **Why:** the user asked for figures in that paper's style.

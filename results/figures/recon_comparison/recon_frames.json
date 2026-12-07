@@ -1,0 +1,58 @@
+{
+ "r2": {
+  "Sensor, noise-free": 0.3170819386318773,
+  "Sensor, recorded (noisy)": 3.9374064918606955e-05,
+  "MAP, fitted skull (8a)": 0.7747707131615731,
+  "MAP, exp. 11 skull": 0.47467081511292275,
+  "MAP, exp. 11b skull": 0.7777306870527186,
+  "Diffusion, exp. 12": 0.14242211946995564,
+  "Diffusion, exp. 13c": 0.3452450686234797
+ },
+ "peak_voxel": [
+  9,
+  9,
+  5
+ ],
+ "depth_mm": 17.0,
+ "change_limit": 0.008386689220845553,
+ "blood_range": [
+  0.0,
+  0.08764027787169337
+ ],
+ "sensor_range_db": 30.0,
+ "images_shown": [
+  [
+   "high response",
+   22
+  ],
+  [
+   "high response",
+   23
+  ],
+  [
+   "low response",
+   42
+  ],
+  [
+   "low response",
+   83
+  ]
+ ],
+ "git_commit": "827611f91a30b9196525c220eaf056ae8fe31c8a",
+ "args": {
+  "config": "configs/sim3d_demo.yaml",
+  "subject": "/Users/ishansaha/neuro-proj/outputs/recon3d/seed0",
+  "run": "/Users/ishansaha/neuro-proj/outputs/sim3d/run3d.h5",
+  "prior_data": "/Users/ishansaha/neuro-proj/outputs/prior3d/dataset.npz",
+  "operators": [
+   "MAP, fitted skull (8a)=/Users/ishansaha/neuro-proj/outputs/refine_speed/signal/op_final.npy",
+   "MAP, exp. 11 skull=/Users/ishansaha/neuro-proj/outputs/guide_speed/seed0/op_final.npy",
+   "MAP, exp. 11b skull=/Users/ishansaha/neuro-proj/outputs/guide_speed/skull_basis/op_final.npy"
+  ],
+  "volumes": [
+   "Diffusion, exp. 12=/Users/ishansaha/neuro-proj/outputs/dps_evidence/seed0/dps_skull_das_fitted.npy",
+   "Diffusion, exp. 13c=/Users/ishansaha/neuro-proj/outputs/dps_exp13/isotropic16/seed0/dps_skull_das_fitted.npy"
+  ],
+  "out": "results/figures/recon_comparison"
+ }
+}
