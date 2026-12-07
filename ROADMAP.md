@@ -307,6 +307,13 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — Paper-style figures of the skull fit (experiment 8a)
+- **What:** new `scripts/plot_skull_fit3d.py`, after figures 3, 4 and 7 of Bureau et al. 2025 (Sci. Adv. 11, eadt9778). `results/figures/skull_fit_psf.png`: the true and fitted hidden speed through the skull, fitted against true per skull voxel, PSFs at 13, 20 and 27 mm for the CT-visible start, the fit and the true skull, and PSF correlation against depth. `results/figures/skull_fit_maps.png`: task maps of the truth and of the MAP with the CT formula's, the fitted and the true operator. Numbers in `results/figures/skull_fit_figures.json`.
+- **Why:** the user asked for figures in that paper's style.
+- **Check:** the figure's numbers reproduce the recorded ones (PSF correlation 0.468 and 0.942, hidden-speed correlation 0.83, MAP R² 0.595 and 0.775). A first draft swapped `reconstruction_volumes`' two outputs (true change first, estimate second) and showed the truth in every reconstruction column; fixed before committing.
+- **Files:** `scripts/plot_skull_fit3d.py`, `results/figures/`, `results/README.md`, `ROADMAP.md`.
+- **Evals:** none added or affected.
+
 ### 2026-12-06 — Small 3D result files copied into `results/`
 - **What:** every small result file of the 3D work (result and score JSON, Slurm logs, figures, scratch scoring scripts, fitted `hidden.npy` fields, guided `speeds.npz` maps), from `outputs/` on the Mac and on Adroit, now in `results/` under its `outputs/` path. Includes experiments 2 to 15, the diffusion runs (D-033, experiments 12 and 13), the structure scores (D-036) and experiment 14's two finished fits (still running). `results/README.md` gains an index of folders by experiment and lists what is too large for git (operators, `run3d.h5`, priors, viewers); the 17 November 2D snapshot stays below it unchanged.
 - **Why:** the results were only in ignored `outputs/` folders on two machines; the user asked for them in the repo.

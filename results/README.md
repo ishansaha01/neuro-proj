@@ -25,7 +25,7 @@ Copied from `outputs/` on the Mac and on Adroit (`/scratch/network/is1893/{neuro
 | `structure3d/` | Fourier shell correlation and 3D SSIM of every reconstruction | D-036 |
 | `refine_speed/exp14/` | Fits with wrong prior hyperparameters; **partial, still running** (2 of 9 at copy time) | Experiment 14 |
 | `noisy_change/` | Pooled reconstruction from noisy images | Experiment 15 |
-| `figures/` | Figures for the experiments above | — |
+| `figures/` | Figures for the experiments above; `skull_fit_psf.png` and `skull_fit_maps.png` (with `skull_fit_figures.json`) show experiment 8a in the layout of an aberration-correction paper, made by `scripts/plot_skull_fit3d.py` | Experiment 8a |
 
 **Not here, because they are too large for git:** the 4913 × 4913 operators (`op_*.npy`, 97 MB each), the simulated runs (`run3d.h5`), the prior training data and checkpoints (`prior3d/`, `speed_prior/speed_prior.pt`), the per-image reconstructions, and the 13–26 MB viewers. They stay in `outputs/` on the Mac and on Adroit until the Google Drive copy (`scripts/push_outputs.sh`) is set up. Experiment 16 (full-wave) has no results yet.
 
