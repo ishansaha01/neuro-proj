@@ -1,0 +1,9 @@
+{
+ "variant": "alpha_0.5",
+ "hidden_rms_true": 259.923784900746,
+ "hidden_rms_error": 129.961892450373,
+ "seed": 0,
+ "config_hash": "f1bb76bda04dc651e9814f576040687dcdb1ae609fdeca9c07464796f8909510",
+ "git_commit": "d858b32783904189ef9e94378738a885e222bfe5",
+ "seconds": 435.38469767570496
+}
