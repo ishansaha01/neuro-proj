@@ -1,0 +1,13 @@
+{
+ "case": "mean_only",
+ "sigma_mm": null,
+ "operator": {
+  "gain_db": -6.701866798701425,
+  "shape_error": 0.9573969162352871,
+  "psf_correlation": 0.4579081455159915
+ },
+ "hidden_c_rms_skull": 259.923784900746,
+ "residual_rms_skull": 249.15804943991552,
+ "estimate_rms_skull": 74.03134712016183,
+ "seconds": 318.07532358169556
+}

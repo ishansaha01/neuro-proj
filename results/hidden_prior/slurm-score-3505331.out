@@ -1,0 +1,13 @@
+true                     psf 1.000 | noise_free logev   25000.32 R2 1.000 | noisy logev    1350.29 R2 0.008
+exported_ct              psf 0.404 | noise_free logev    4117.57 R2 0.595 | noisy logev     392.65 R2 0.028
+task10                   psf 0.412 | noise_free logev    4050.57 R2 0.364 | noisy logev     414.14 R2 0.004
+task11                   psf 0.456 | noise_free logev    2726.11 R2 0.306 | noisy logev      -2.65 R2 0.006
+task12                   psf 0.315 | noise_free logev    3850.60 R2 0.279 | noisy logev     337.99 R2 0.006
+task2                    psf 0.468 | noise_free logev    5134.24 R2 0.414 | noisy logev     591.79 R2 0.011
+task3                    psf 0.407 | noise_free logev    3436.59 R2 0.250 | noisy logev     251.99 R2 0.003
+task4                    psf 0.279 | noise_free logev    2618.28 R2 0.259 | noisy logev      13.14 R2 0.009
+task5                    psf 0.381 | noise_free logev    3681.32 R2 0.326 | noisy logev     330.81 R2 0.006
+task6                    psf 0.389 | noise_free logev    1880.91 R2 0.294 | noisy logev    -295.07 R2 0.004
+task7                    psf 0.419 | noise_free logev    4539.39 R2 0.470 | noisy logev     516.90 R2 0.009
+task8                    psf 0.403 | noise_free logev    4333.02 R2 0.356 | noisy logev     418.80 R2 0.008
+task9                    psf 0.392 | noise_free logev    3171.01 R2 0.329 | noisy logev     217.16 R2 0.009

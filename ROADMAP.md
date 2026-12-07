@@ -307,6 +307,12 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — Small 3D result files copied into `results/`
+- **What:** every small result file of the 3D work (result and score JSON, Slurm logs, figures, scratch scoring scripts, fitted `hidden.npy` fields, guided `speeds.npz` maps), from `outputs/` on the Mac and on Adroit, now in `results/` under its `outputs/` path. Includes experiments 2 to 15, the diffusion runs (D-033, experiments 12 and 13), the structure scores (D-036) and experiment 14's two finished fits (still running). `results/README.md` gains an index of folders by experiment and lists what is too large for git (operators, `run3d.h5`, priors, viewers); the 17 November 2D snapshot stays below it unchanged.
+- **Why:** the results were only in ignored `outputs/` folders on two machines; the user asked for them in the repo.
+- **Files:** `results/` (about 330 new files, 25 MB), `ROADMAP.md`.
+- **Evals:** none added or affected.
+
 ### 2026-12-06 — One-page project summary with a comparison to established methods
 - **What:** new `docs/SUMMARY.md`: abstract, approach, highlight results with the experiment behind each number, a comparison with CT-based correction, microbubble guide stars and echo-mode sound-speed estimation (with references), limits and next steps.
 - **Why:** a short, citable statement of where the project stands, kept in the repo beside the plan it summarises.

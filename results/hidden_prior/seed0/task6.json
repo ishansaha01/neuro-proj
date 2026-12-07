@@ -1,0 +1,24 @@
+{
+ "task": 6,
+ "operator": {
+  "gain_db": -8.524767532977629,
+  "shape_error": 0.9905365267062666,
+  "psf_correlation": 0.3891038643525543
+ },
+ "log_evidence_per_image": 1819.0998980296636,
+ "evidence_sigma": 0.17575296316352448,
+ "evidence_at_grid_edge": false,
+ "map_panel": {
+  "r2": 0.30255358237203767,
+  "map_correlation": 0.5047434047201843,
+  "rank_correlation": 0.10076345097091985,
+  "half_max_dice": 0.1322314049586777,
+  "peak_error_mm": 2.8284271247461903,
+  "centroid_error_mm": 2.3520666163628907
+ },
+ "hidden_mean_true": -74.03134155273438,
+ "hidden_mean_model": -87.23959350585938,
+ "hidden_rms_error": 315.87640380859375,
+ "hidden_correlation": 0.10094965277365939,
+ "seconds": 317.87949800491333
+}

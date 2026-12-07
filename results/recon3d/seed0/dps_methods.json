@@ -1,0 +1,54 @@
+{
+ "skull_das": {
+  "prior only": {
+   "r2": -0.0017046678748295907,
+   "map_correlation": 0.0,
+   "rank_correlation": 0.0,
+   "half_max_dice": 0.0,
+   "peak_error_mm": 12.767145334803704,
+   "centroid_error_mm": Infinity
+  },
+  "oracle: true operator, Tikhonov update": {
+   "r2": 0.9936048320817029,
+   "map_correlation": 0.9997559873797358,
+   "rank_correlation": 0.9991055330785622,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.027163632366543462
+  },
+  "CT-guided: calibrated CT operator, Gaussian update": {
+   "r2": 0.025553376533010375,
+   "map_correlation": 0.36889941494769385,
+   "rank_correlation": 0.002552235649604882,
+   "half_max_dice": 0.09090909090909091,
+   "peak_error_mm": 3.605551275463989,
+   "centroid_error_mm": 1.8844329426331874
+  }
+ },
+ "skull_ct": {
+  "prior only": {
+   "r2": -0.0017046678748295907,
+   "map_correlation": 0.0,
+   "rank_correlation": 0.0,
+   "half_max_dice": 0.0,
+   "peak_error_mm": 12.767145334803704,
+   "centroid_error_mm": Infinity
+  },
+  "oracle: true operator, Tikhonov update": {
+   "r2": 0.8877739705306229,
+   "map_correlation": 0.9997238885755558,
+   "rank_correlation": 0.9981207028924871,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.05166419507367684
+  },
+  "CT-guided: calibrated CT operator, Gaussian update": {
+   "r2": 0.044330119117556466,
+   "map_correlation": 0.574459820792497,
+   "rank_correlation": 0.08731303691073326,
+   "half_max_dice": 0.1111111111111111,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.030547838204035
+  }
+ }
+}

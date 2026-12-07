@@ -1,0 +1,13 @@
+{
+ "seed": 2,
+ "shape": [
+  17,
+  17,
+  17
+ ],
+ "spacing": 0.001,
+ "cell_volume": 1e-09,
+ "config_hash": "f1bb76bda04dc651e9814f576040687dcdb1ae609fdeca9c07464796f8909510",
+ "git_commit": "cd09ef743b7f3039b27be91db012173c7895126e",
+ "seconds": 1267.5292496681213
+}

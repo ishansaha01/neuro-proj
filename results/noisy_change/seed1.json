@@ -1,0 +1,90 @@
+{
+ "git_commit": "5c8a193c0c3b5738b961758269269229f03424e0",
+ "args": {
+  "subject": "/scratch/network/is1893/neuro-proj-speedprior/outputs/subjects/seed1/recon3d",
+  "run": "/scratch/network/is1893/neuro-proj-speedprior/outputs/subjects/seed1/run/run3d.h5",
+  "prior_data": "/scratch/network/is1893/neuro-proj/outputs/prior3d/dataset.npz",
+  "operators": [
+   "fitted skull (8a/9)=/scratch/network/is1893/neuro-proj-speedprior/outputs/refine_speed/seed1_signal/op_final.npy"
+  ],
+  "out": "/scratch/network/is1893/neuro-proj-speedprior/outputs/noisy_change/seed1.json"
+ },
+ "seconds": 89.12596225738525,
+ "rows": {
+  "change image (no reconstruction)": {
+   "map_correlation": 0.0001186102311400219,
+   "rank_correlation": 0.049941256330341334,
+   "half_max_dice": 0.046511627906976744,
+   "peak_error_mm": 7.810249675906655,
+   "centroid_error_mm": 4.1102843348548666,
+   "roughness": 6.174542852329893,
+   "fsc_map_mm": Infinity
+  },
+  "per image MAP, true skull": {
+   "map_correlation": 0.3352288751945013,
+   "rank_correlation": 0.22261571329524127,
+   "half_max_dice": 0.17391304347826086,
+   "peak_error_mm": 8.246211251235321,
+   "centroid_error_mm": 3.3047281762285037,
+   "roughness": 1.437076500075165,
+   "fsc_map_mm": Infinity,
+   "sigma": 0.09843248295450778,
+   "at_grid_edge": false
+  },
+  "pooled, true skull": {
+   "map_correlation": 0.7481974423590729,
+   "rank_correlation": 0.5620723066189365,
+   "half_max_dice": 0.4419889502762431,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 1.644302349534699,
+   "roughness": 1.2730801024070086,
+   "fsc_map_mm": 2.317412345831312,
+   "scale": 0.035481338923357565,
+   "at_grid_edge": false
+  },
+  "per image MAP, CT formula skull": {
+   "map_correlation": 0.5025784893752375,
+   "rank_correlation": 0.34803323962601795,
+   "half_max_dice": 0.3333333333333333,
+   "peak_error_mm": 7.0710678118654755,
+   "centroid_error_mm": 2.888387851906951,
+   "roughness": 1.317396417506087,
+   "fsc_map_mm": Infinity,
+   "sigma": 0.10404472587501701,
+   "at_grid_edge": false
+  },
+  "pooled, CT formula skull": {
+   "map_correlation": 0.46356362050321176,
+   "rank_correlation": 0.3333612683426091,
+   "half_max_dice": 0.06965174129353234,
+   "peak_error_mm": 3.7416573867739413,
+   "centroid_error_mm": 2.071338095954062,
+   "roughness": 1.0410928544907625,
+   "fsc_map_mm": 6.163487213462831,
+   "scale": 0.004466835921509635,
+   "at_grid_edge": false
+  },
+  "per image MAP, fitted skull (8a/9)": {
+   "map_correlation": 0.3362358513695635,
+   "rank_correlation": 0.20317031791344328,
+   "half_max_dice": 0.11578947368421053,
+   "peak_error_mm": 6.48074069840786,
+   "centroid_error_mm": 3.288093583010296,
+   "roughness": 1.369910165304137,
+   "fsc_map_mm": Infinity,
+   "sigma": 0.09789210759337394,
+   "at_grid_edge": false
+  },
+  "pooled, fitted skull (8a/9)": {
+   "map_correlation": 0.7086218953701166,
+   "rank_correlation": 0.5739540898488643,
+   "half_max_dice": 0.471976401179941,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 2.075221294614395,
+   "roughness": 1.1871697357502424,
+   "fsc_map_mm": 2.438782406247829,
+   "scale": 0.05011872336272725,
+   "at_grid_edge": false
+  }
+ }
+}

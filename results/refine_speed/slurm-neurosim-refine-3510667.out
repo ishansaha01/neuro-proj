@@ -1,0 +1,2 @@
+{"update": 0, "setup_seconds": {"freeze": 68.80175375938416, "factors": 80.53883075714111}}
+[2026-12-06T02:05:39.820] error: *** JOB 3510667 ON adroit-10 CANCELLED AT 2026-12-06T02:05:39 DUE to SIGNAL Terminated ***

@@ -1,0 +1,74 @@
+{
+ "skull_das": {
+  "truth (reference for roughness and spread)": {
+   "r2": 1.0,
+   "map_correlation": 1.0,
+   "rank_correlation": 1.0,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.0,
+   "roughness": 1.2812075142213915,
+   "image_spread": 0.8575930362320671
+  },
+  "prior only": {
+   "r2": -0.00016610287018004044,
+   "map_correlation": 0.0,
+   "rank_correlation": 0.0,
+   "half_max_dice": 0.0,
+   "peak_error_mm": 12.767145334803704,
+   "centroid_error_mm": Infinity,
+   "roughness": NaN,
+   "image_spread": Infinity
+  },
+  "oracle: true operator, Tikhonov update": {
+   "r2": 0.9985833092332124,
+   "map_correlation": 0.999787983616883,
+   "rank_correlation": 0.9991022981168209,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.025293330978113794,
+   "roughness": 1.2838770832278072,
+   "image_spread": 0.8586965049982859
+  },
+  "ct: Gaussian-prior MAP at the evidence's noise level": {
+   "r2": 0.595038537031222,
+   "map_correlation": 0.7515600095307625,
+   "rank_correlation": 0.4763075715357873,
+   "half_max_dice": 0.23529411764705882,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 1.342970953428065,
+   "roughness": 1.216573139985592,
+   "image_spread": 0.8575930362320667
+  },
+  "CT-guided: calibrated CT operator, isotropic update": {
+   "r2": 0.11255597646695004,
+   "map_correlation": 0.5680045563048436,
+   "rank_correlation": 0.31211466867238946,
+   "half_max_dice": 0.10256410256410256,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 0.714310971761586,
+   "roughness": 1.643939082072365,
+   "image_spread": 1.8682512239422175
+  },
+  "fitted: Gaussian-prior MAP at the evidence's noise level": {
+   "r2": 0.7747887487753947,
+   "map_correlation": 0.8685499271923172,
+   "rank_correlation": 0.6947118080416835,
+   "half_max_dice": 0.5039370078740157,
+   "peak_error_mm": 4.358898943540674,
+   "centroid_error_mm": 0.7588060914644665,
+   "roughness": 1.7597963583144307,
+   "image_spread": 0.8575930362320672
+  },
+  "fitted: calibrated operator, isotropic update": {
+   "r2": 0.34524506862347937,
+   "map_correlation": 0.8131040879342767,
+   "rank_correlation": 0.5907856357431612,
+   "half_max_dice": 0.3333333333333333,
+   "peak_error_mm": 3.0,
+   "centroid_error_mm": 0.5346331924791226,
+   "roughness": 2.2789824621152204,
+   "image_spread": 1.3694124419224645
+  }
+ }
+}

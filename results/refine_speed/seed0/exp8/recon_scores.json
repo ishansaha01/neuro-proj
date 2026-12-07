@@ -1,0 +1,149 @@
+{
+ "subject": "/scratch/network/is1893/neuro-proj/outputs/recon3d/seed0",
+ "run": "/scratch/network/is1893/neuro-proj/outputs/sim3d/run3d.h5",
+ "rows": {
+  "true": {
+   "operator": {
+    "gain_db": 0.0,
+    "shape_error": 0.0,
+    "psf_correlation": 1.0
+   },
+   "noise_free": {
+    "log_evidence_per_image": 25000.317048730867,
+    "sigma": 2.23910054529552e-09,
+    "at_grid_edge": false,
+    "gain": 0.9525083211289139,
+    "map_panel": {
+     "r2": 0.9999988959270774,
+     "map_correlation": 0.9999993939141311,
+     "rank_correlation": 0.9999880306415577,
+     "half_max_dice": 1.0,
+     "peak_error_mm": 0.0,
+     "centroid_error_mm": 0.0003868657969705157
+    }
+   },
+   "noisy": {
+    "log_evidence_per_image": 1350.2910423145022,
+    "sigma": 0.16976124717838467,
+    "at_grid_edge": false,
+    "gain": 0.9536809234633027,
+    "map_panel": {
+     "r2": 0.007523020371181022,
+     "map_correlation": 0.38285214599370987,
+     "rank_correlation": 0.3893856591989372,
+     "half_max_dice": 0.1411764705882353,
+     "peak_error_mm": 7.3484692283495345,
+     "centroid_error_mm": 3.862932427776086
+    }
+   }
+  },
+  "exported_ct": {
+   "operator": {
+    "gain_db": 19.757714825971547,
+    "shape_error": 0.9567606140157761,
+    "psf_correlation": 0.40422878003877194
+   },
+   "noise_free": {
+    "log_evidence_per_image": 4117.56772878203,
+    "sigma": 0.09418620622835244,
+    "at_grid_edge": false,
+    "gain": 239.0220905152337,
+    "map_panel": {
+     "r2": 0.5950385370312239,
+     "map_correlation": 0.7515600095307636,
+     "rank_correlation": 0.4763075715357873,
+     "half_max_dice": 0.23529411764705882,
+     "peak_error_mm": 2.23606797749979,
+     "centroid_error_mm": 1.3429709534280585
+    }
+   },
+   "noisy": {
+    "log_evidence_per_image": 392.65498785905675,
+    "sigma": 0.2144529333174191,
+    "at_grid_edge": false,
+    "gain": 239.31634291711978,
+    "map_panel": {
+     "r2": 0.02796718983433666,
+     "map_correlation": 0.6054967476752006,
+     "rank_correlation": 0.415503661976691,
+     "half_max_dice": 0.3183673469387755,
+     "peak_error_mm": 3.0,
+     "centroid_error_mm": 2.3216402087116124
+    }
+   }
+  },
+  "exp8a_final": {
+   "operator": {
+    "gain_db": -0.46765830455929186,
+    "shape_error": 0.2603457978910917,
+    "psf_correlation": 0.9421304985252613
+   },
+   "noise_free": {
+    "log_evidence_per_image": 14232.189504452475,
+    "sigma": 0.00625454607913259,
+    "at_grid_edge": false,
+    "gain": 0.8450677787613259,
+    "map_panel": {
+     "r2": 0.774788748775495,
+     "map_correlation": 0.8685499271923793,
+     "rank_correlation": 0.6947118080416835,
+     "half_max_dice": 0.5039370078740157,
+     "peak_error_mm": 4.358898943540674,
+     "centroid_error_mm": 0.7588060914645125
+    }
+   },
+   "noisy": {
+    "log_evidence_per_image": 1323.29676643952,
+    "sigma": 0.17600356423583835,
+    "at_grid_edge": false,
+    "gain": 0.846108114502349,
+    "map_panel": {
+     "r2": 0.0071341072090690405,
+     "map_correlation": 0.36207038483917287,
+     "rank_correlation": 0.3136701934938449,
+     "half_max_dice": 0.043010752688172046,
+     "peak_error_mm": 7.3484692283495345,
+     "centroid_error_mm": 3.8222862802433335
+    }
+   }
+  },
+  "exp8b_final": {
+   "operator": {
+    "gain_db": -0.4454577853113264,
+    "shape_error": 0.2610344604448363,
+    "psf_correlation": 0.9415033327298259
+   },
+   "noise_free": {
+    "log_evidence_per_image": 14104.156102469584,
+    "sigma": 0.006319079359222256,
+    "at_grid_edge": false,
+    "gain": 0.8524866248439381,
+    "map_panel": {
+     "r2": 0.7734398430073839,
+     "map_correlation": 0.8678085453375639,
+     "rank_correlation": 0.6976684552410694,
+     "half_max_dice": 0.5409836065573771,
+     "peak_error_mm": 1.7320508075688772,
+     "centroid_error_mm": 0.7547581687827837
+    }
+   },
+   "noisy": {
+    "log_evidence_per_image": 1323.9449147764763,
+    "sigma": 0.1714968595241881,
+    "at_grid_edge": false,
+    "gain": 0.8535360936875724,
+    "map_panel": {
+     "r2": 0.00708293240778779,
+     "map_correlation": 0.362726667329726,
+     "rank_correlation": 0.3292320847818773,
+     "half_max_dice": 0.06521739130434782,
+     "peak_error_mm": 7.3484692283495345,
+     "centroid_error_mm": 3.839234048239613
+    }
+   }
+  }
+ },
+ "n_images": 120,
+ "git_commit": "c75d798d7c8223b763b65c1009ea07afebd5de76",
+ "seconds": 210.20469164848328
+}

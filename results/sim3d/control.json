@@ -1,0 +1,259 @@
+{
+ "runs": [
+  {
+   "run": "outputs/sim3d/run3d.h5",
+   "seed": 0,
+   "config_hash": "f1bb76bda04dc651e9814f576040687dcdb1ae609fdeca9c07464796f8909510",
+   "git_commit": "4f9b6b9f1ef2807c43bfa63a71078779a4002e14-dirty"
+  }
+ ],
+ "per_run": [
+  {
+   "truth": {
+    "response_r2": 0.9999999999999993,
+    "reconstruction_r2": 0.9999999999990672,
+    "decoding_accuracy": 0.7,
+    "matched_filter_accuracy": 0.7,
+    "activation_dice": 0.32161874334398294,
+    "activation_cnr": 1.1686349049395979,
+    "cbv_correlation": 0.999999999999999
+   },
+   "skull_das": {
+    "response_r2": 0.9999999999999993,
+    "reconstruction_r2": 0.3170819390806979,
+    "decoding_accuracy": 0.7,
+    "matched_filter_accuracy": 0.7,
+    "activation_dice": 0.07918196119559517,
+    "activation_cnr": 1.1686180404267201,
+    "cbv_correlation": 0.06801215081940365
+   },
+   "skull_ct": {
+    "response_r2": 0.9999999999999993,
+    "reconstruction_r2": 0.44701845028659093,
+    "decoding_accuracy": 0.7,
+    "matched_filter_accuracy": 0.7,
+    "activation_dice": 0.07918196119559517,
+    "activation_cnr": 1.1685645431819125,
+    "cbv_correlation": 0.16455254513433742
+   },
+   "skull_true": {
+    "response_r2": 0.9999999999999993,
+    "reconstruction_r2": 0.8398853077748537,
+    "decoding_accuracy": 0.7,
+    "matched_filter_accuracy": 0.7,
+    "activation_dice": 0.07918196119559517,
+    "activation_cnr": 1.1686218292420132,
+    "cbv_correlation": 0.5164073330508067
+   },
+   "clean_das": {
+    "response_r2": 0.9999999999999993,
+    "reconstruction_r2": 0.9847462774123141,
+    "decoding_accuracy": 0.7,
+    "matched_filter_accuracy": 0.7,
+    "activation_dice": 0.07918196119559517,
+    "activation_cnr": 1.168631763687159,
+    "cbv_correlation": 0.6808806009384814
+   }
+  }
+ ],
+ "summary": {
+  "truth": {
+   "response_r2": {
+    "mean": 0.9999999999999993,
+    "sd": 0.0,
+    "n": 1
+   },
+   "reconstruction_r2": {
+    "mean": 0.9999999999990672,
+    "sd": 0.0,
+    "n": 1
+   },
+   "decoding_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "matched_filter_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_dice": {
+    "mean": 0.32161874334398294,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_cnr": {
+    "mean": 1.1686349049395979,
+    "sd": 0.0,
+    "n": 1
+   },
+   "cbv_correlation": {
+    "mean": 0.999999999999999,
+    "sd": 0.0,
+    "n": 1
+   }
+  },
+  "skull_das": {
+   "response_r2": {
+    "mean": 0.9999999999999993,
+    "sd": 0.0,
+    "n": 1
+   },
+   "reconstruction_r2": {
+    "mean": 0.3170819390806979,
+    "sd": 0.0,
+    "n": 1
+   },
+   "decoding_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "matched_filter_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_dice": {
+    "mean": 0.07918196119559517,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_cnr": {
+    "mean": 1.1686180404267201,
+    "sd": 0.0,
+    "n": 1
+   },
+   "cbv_correlation": {
+    "mean": 0.06801215081940365,
+    "sd": 0.0,
+    "n": 1
+   }
+  },
+  "skull_ct": {
+   "response_r2": {
+    "mean": 0.9999999999999993,
+    "sd": 0.0,
+    "n": 1
+   },
+   "reconstruction_r2": {
+    "mean": 0.44701845028659093,
+    "sd": 0.0,
+    "n": 1
+   },
+   "decoding_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "matched_filter_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_dice": {
+    "mean": 0.07918196119559517,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_cnr": {
+    "mean": 1.1685645431819125,
+    "sd": 0.0,
+    "n": 1
+   },
+   "cbv_correlation": {
+    "mean": 0.16455254513433742,
+    "sd": 0.0,
+    "n": 1
+   }
+  },
+  "skull_true": {
+   "response_r2": {
+    "mean": 0.9999999999999993,
+    "sd": 0.0,
+    "n": 1
+   },
+   "reconstruction_r2": {
+    "mean": 0.8398853077748537,
+    "sd": 0.0,
+    "n": 1
+   },
+   "decoding_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "matched_filter_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_dice": {
+    "mean": 0.07918196119559517,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_cnr": {
+    "mean": 1.1686218292420132,
+    "sd": 0.0,
+    "n": 1
+   },
+   "cbv_correlation": {
+    "mean": 0.5164073330508067,
+    "sd": 0.0,
+    "n": 1
+   }
+  },
+  "clean_das": {
+   "response_r2": {
+    "mean": 0.9999999999999993,
+    "sd": 0.0,
+    "n": 1
+   },
+   "reconstruction_r2": {
+    "mean": 0.9847462774123141,
+    "sd": 0.0,
+    "n": 1
+   },
+   "decoding_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "matched_filter_accuracy": {
+    "mean": 0.7,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_dice": {
+    "mean": 0.07918196119559517,
+    "sd": 0.0,
+    "n": 1
+   },
+   "activation_cnr": {
+    "mean": 1.168631763687159,
+    "sd": 0.0,
+    "n": 1
+   },
+   "cbv_correlation": {
+    "mean": 0.6808806009384814,
+    "sd": 0.0,
+    "n": 1
+   }
+  }
+ },
+ "metrics_config": {
+  "n_folds": 5,
+  "n_components": 10,
+  "t_threshold": 3.0,
+  "activation_threshold": 0.5,
+  "reference_threshold": 0.01,
+  "coverage_levels": [
+   0.5,
+   0.8,
+   0.9
+  ]
+ },
+ "code_commit": "4f9b6b9f1ef2807c43bfa63a71078779a4002e14-dirty"
+}

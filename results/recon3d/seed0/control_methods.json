@@ -1,0 +1,346 @@
+{
+ "skull_das": {
+  "as beamformed, blood-to-noise": {
+   "r2": 0.3170819386318773,
+   "map_correlation": 0.5354682964721386,
+   "rank_correlation": 0.5464272004209764,
+   "half_max_dice": 0.10126582278481013,
+   "peak_error_mm": 5.744562646538029,
+   "centroid_error_mm": 1.252030677465265
+  },
+  "oracle: Tikhonov, true operator (GCV alpha 1e-12)": {
+   "r2": 0.9992574093539883,
+   "map_correlation": 0.9995922592112977,
+   "rank_correlation": 0.9977092157590083,
+   "half_max_dice": 0.9925925925925926,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.015506713177532685
+  },
+  "oracle: Gaussian-prior MAP, residual sigma 7.9e-09 (D-033 rule)": {
+   "r2": 0.9999927621176673,
+   "map_correlation": 0.9999960267339308,
+   "rank_correlation": 0.9999438194977612,
+   "half_max_dice": 0.9925925925925926,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.000995014658832643
+  },
+  "oracle: same, evidence sigma 2.5e-09 (rule chosen later)": {
+   "r2": 0.999998780303921,
+   "map_correlation": 0.999999330442292,
+   "rank_correlation": 0.9999873836492092,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.0004056917774828693
+  },
+  "CT-guided: Tikhonov, CT-predicted operator (GCV alpha 1e-09)": {
+   "r2": 0.009096791868245746,
+   "map_correlation": 0.08999614711263118,
+   "rank_correlation": 0.040359167018918056,
+   "half_max_dice": 0.025,
+   "peak_error_mm": 5.0,
+   "centroid_error_mm": 3.644163594838872
+  },
+  "CT-guided: same, blood volume >= 0": {
+   "r2": 0.1088918901432201,
+   "map_correlation": 0.31484762116868426,
+   "rank_correlation": -0.041308523827294184,
+   "half_max_dice": 0.05263157894736842,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 0.5594153800837847
+  },
+  "CT-guided: Gaussian-prior MAP, residual sigma 4.2e-03 (D-033 rule)": {
+   "r2": 0.6677410105211932,
+   "map_correlation": 0.7987398832307422,
+   "rank_correlation": 0.5995365378145461,
+   "half_max_dice": 0.265625,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 0.6317669313740486
+  },
+  "CT-guided: same, evidence sigma 2.4e-01 (rule chosen later)": {
+   "r2": 0.5456920720853262,
+   "map_correlation": 0.7154090139272019,
+   "rank_correlation": 0.4193806557914441,
+   "half_max_dice": 0.20276497695852536,
+   "peak_error_mm": 1.0,
+   "centroid_error_mm": 0.8713179537940593
+  },
+  "CT-guided, gain calibrated: Gaussian-prior MAP, residual sigma 4.2e-03 (D-033 rule)": {
+   "r2": 0.15489983352780456,
+   "map_correlation": 0.37231641495336104,
+   "rank_correlation": 0.02564440437884421,
+   "half_max_dice": 0.05405405405405406,
+   "peak_error_mm": 1.7320508075688772,
+   "centroid_error_mm": 1.0440717887749609
+  },
+  "CT-guided, gain calibrated: same, evidence sigma 7.5e-02 (rule chosen later)": {
+   "r2": 0.571934891405701,
+   "map_correlation": 0.7358772622077303,
+   "rank_correlation": 0.45535386168166253,
+   "half_max_dice": 0.23333333333333334,
+   "peak_error_mm": 2.23606797749979,
+   "centroid_error_mm": 1.4161231973734933
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-06": {
+   "r2": 0.04264594324424864,
+   "map_correlation": 0.1968205034652253,
+   "rank_correlation": 0.05095086308779254,
+   "half_max_dice": 0.028169014084507043,
+   "peak_error_mm": 1.7320508075688772,
+   "centroid_error_mm": 1.6646477619834739
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-05": {
+   "r2": 0.06540908345686125,
+   "map_correlation": 0.24272085889755313,
+   "rank_correlation": 0.07490198065924207,
+   "half_max_dice": 0.028169014084507043,
+   "peak_error_mm": 1.7320508075688772,
+   "centroid_error_mm": 1.0092838413161302
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-04": {
+   "r2": 0.10772625242326439,
+   "map_correlation": 0.31093784419266585,
+   "rank_correlation": 0.04150833326144529,
+   "half_max_dice": 0.05405405405405406,
+   "peak_error_mm": 1.7320508075688772,
+   "centroid_error_mm": 0.5645946705227038
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-03": {
+   "r2": 0.1889883106992778,
+   "map_correlation": 0.4132847056094079,
+   "rank_correlation": 0.07446040838157021,
+   "half_max_dice": 0.08,
+   "peak_error_mm": 1.7320508075688772,
+   "centroid_error_mm": 0.5062842752694097
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-02": {
+   "r2": 0.29917363127414964,
+   "map_correlation": 0.5225182182153817,
+   "rank_correlation": 0.2582971377058514,
+   "half_max_dice": 0.10810810810810811,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 0.9415290673905129
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-01": {
+   "r2": 0.3421220897890874,
+   "map_correlation": 0.553256849312148,
+   "rank_correlation": 0.35692249462996345,
+   "half_max_dice": 0.14457831325301204,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.4648464515436141
+  },
+  "no CT (ablation): Gaussian-prior MAP, residual sigma 2.6e-12 (D-033 rule)": {
+   "r2": 0.3189568500670995,
+   "map_correlation": 0.5281341486536338,
+   "rank_correlation": 0.5191413764546544,
+   "half_max_dice": 0.10256410256410256,
+   "peak_error_mm": 5.744562646538029,
+   "centroid_error_mm": 1.886728886761836
+  },
+  "no CT (ablation): same, evidence sigma 2.6e-14 (rule chosen later)": {
+   "r2": 0.3189568500670995,
+   "map_correlation": 0.5281341486536338,
+   "rank_correlation": 0.5191413764546544,
+   "half_max_dice": 0.10256410256410256,
+   "peak_error_mm": 5.744562646538029,
+   "centroid_error_mm": 1.886728886761836
+  }
+ },
+ "skull_ct": {
+  "as beamformed, blood-to-noise": {
+   "r2": 0.447018446356351,
+   "map_correlation": 0.6358835525851937,
+   "rank_correlation": 0.3424325618309021,
+   "half_max_dice": 0.13333333333333333,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.254331361655786
+  },
+  "oracle: Tikhonov, true operator (GCV alpha 1e-12)": {
+   "r2": 0.9997481396042842,
+   "map_correlation": 0.9998617263573717,
+   "rank_correlation": 0.9988577350091872,
+   "half_max_dice": 0.9927007299270073,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.01764489260395108
+  },
+  "oracle: Gaussian-prior MAP, residual sigma 1.1e-06 (D-033 rule)": {
+   "r2": 0.9997247112261138,
+   "map_correlation": 0.9998489014546024,
+   "rank_correlation": 0.999986520992745,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.07905604262100417
+  },
+  "oracle: same, evidence sigma 3.5e-08 (rule chosen later)": {
+   "r2": 0.9999015309830526,
+   "map_correlation": 0.9999459429928641,
+   "rank_correlation": 0.9999989216794195,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.040482501038534104
+  },
+  "CT-guided: Tikhonov, CT-predicted operator (GCV alpha 3e-06)": {
+   "r2": 0.3499737477801532,
+   "map_correlation": 0.5612372099048382,
+   "rank_correlation": 0.09110277689115864,
+   "half_max_dice": 0.11538461538461539,
+   "peak_error_mm": 5.830951894845301,
+   "centroid_error_mm": 0.6001334819758511
+  },
+  "CT-guided: same, blood volume >= 0": {
+   "r2": 0.4022469973602698,
+   "map_correlation": 0.6060687792560401,
+   "rank_correlation": 0.22586437741979695,
+   "half_max_dice": 0.10752688172043011,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.1470442970154409
+  },
+  "CT-guided: Gaussian-prior MAP, residual sigma 3.7e-02 (D-033 rule)": {
+   "r2": 0.5908461673682481,
+   "map_correlation": 0.7475362346318138,
+   "rank_correlation": 0.48220814175171023,
+   "half_max_dice": 0.24452554744525548,
+   "peak_error_mm": 1.0,
+   "centroid_error_mm": 0.7868862142628384
+  },
+  "CT-guided: same, evidence sigma 3.7e-01 (rule chosen later)": {
+   "r2": 0.5553494782314943,
+   "map_correlation": 0.7232183758600753,
+   "rank_correlation": 0.4396543766875717,
+   "half_max_dice": 0.21895424836601307,
+   "peak_error_mm": 1.0,
+   "centroid_error_mm": 0.8434600947934027
+  },
+  "CT-guided, gain calibrated: Gaussian-prior MAP, residual sigma 3.7e-02 (D-033 rule)": {
+   "r2": 0.42120630546940896,
+   "map_correlation": 0.619500100159624,
+   "rank_correlation": 0.0952168934015407,
+   "half_max_dice": 0.13333333333333333,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.2726263926664132
+  },
+  "CT-guided, gain calibrated: same, evidence sigma 1.2e-01 (rule chosen later)": {
+   "r2": 0.5248484018133683,
+   "map_correlation": 0.6991546984521558,
+   "rank_correlation": 0.23458551513530765,
+   "half_max_dice": 0.16058394160583941,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.3806725936930957
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-06": {
+   "r2": 0.33076988960255505,
+   "map_correlation": 0.5446202238126948,
+   "rank_correlation": 0.07700804858481207,
+   "half_max_dice": 0.024390243902439025,
+   "peak_error_mm": 5.830951894845301,
+   "centroid_error_mm": 0.5999985087663584
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-05": {
+   "r2": 0.37246390709081545,
+   "map_correlation": 0.5802925048457324,
+   "rank_correlation": 0.12160943659906315,
+   "half_max_dice": 0.11965811965811966,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 0.6872617331133793
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-04": {
+   "r2": 0.4192001847303216,
+   "map_correlation": 0.6179292038371978,
+   "rank_correlation": 0.25777059376644434,
+   "half_max_dice": 0.13333333333333333,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.1730570843950412
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-03": {
+   "r2": 0.4122551038348454,
+   "map_correlation": 0.6071739462104719,
+   "rank_correlation": 0.4107842841245331,
+   "half_max_dice": 0.13333333333333333,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 1.5092519436143221
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-02": {
+   "r2": 0.3047599274900892,
+   "map_correlation": 0.503920168560587,
+   "rank_correlation": 0.44005022817263484,
+   "half_max_dice": 0.10989010989010989,
+   "peak_error_mm": 5.0990195135927845,
+   "centroid_error_mm": 1.795698491414413
+  },
+  "[tuned on truth] CT-predicted Tikhonov, alpha 1e-01": {
+   "r2": 0.257167447779466,
+   "map_correlation": 0.45413780217917193,
+   "rank_correlation": 0.44592772232813727,
+   "half_max_dice": 0.05063291139240506,
+   "peak_error_mm": 5.0990195135927845,
+   "centroid_error_mm": 1.902542774843073
+  }
+ },
+ "skull_true": {
+  "as beamformed, blood-to-noise": {
+   "r2": 0.8398853091407272,
+   "map_correlation": 0.9098010086654224,
+   "rank_correlation": 0.8655547743722016,
+   "half_max_dice": 0.6407766990291263,
+   "peak_error_mm": 5.916079783099616,
+   "centroid_error_mm": 0.7313541979384872
+  },
+  "oracle: Tikhonov, true operator (GCV alpha 2e-07)": {
+   "r2": 0.999987206327652,
+   "map_correlation": 0.9999929777635975,
+   "rank_correlation": 0.9999029511477645,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.004000370886375069
+  },
+  "oracle: Gaussian-prior MAP, residual sigma 3.1e-03 (D-033 rule)": {
+   "r2": 0.9999999421037132,
+   "map_correlation": 0.9999999682259709,
+   "rank_correlation": 0.9999987060153035,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.0005938615130114426
+  },
+  "oracle: same, evidence sigma 3.1e-02 (rule chosen later)": {
+   "r2": 0.9997370677118339,
+   "map_correlation": 0.9998557353244562,
+   "rank_correlation": 0.9995005219071608,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 0.04787990088696742
+  }
+ },
+ "clean_das": {
+  "as beamformed, blood-to-noise": {
+   "r2": 0.9847462779083905,
+   "map_correlation": 0.9918425858213964,
+   "rank_correlation": 0.978090358951355,
+   "half_max_dice": 0.9047619047619048,
+   "peak_error_mm": 1.4142135623730951,
+   "centroid_error_mm": 0.08261119512952896
+  },
+  "oracle: Tikhonov, true operator (GCV alpha 6e-07)": {
+   "r2": 0.9999999999999042,
+   "map_correlation": 0.9999999999999493,
+   "rank_correlation": 1.0,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 2.8444327327723837e-07
+  },
+  "oracle: Gaussian-prior MAP, residual sigma 1.6e-02 (D-033 rule)": {
+   "r2": 1.0,
+   "map_correlation": 0.9999999999999992,
+   "rank_correlation": 1.0,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 2.762363184546069e-09
+  },
+  "oracle: same, evidence sigma 1.6e+00 (rule chosen later)": {
+   "r2": 0.9999999999818983,
+   "map_correlation": 0.9999999999900705,
+   "rank_correlation": 1.0,
+   "half_max_dice": 1.0,
+   "peak_error_mm": 0.0,
+   "centroid_error_mm": 2.7622685505611494e-05
+  }
+ }
+}

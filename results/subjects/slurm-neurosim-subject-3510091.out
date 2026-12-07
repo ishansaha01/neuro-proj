@@ -1,0 +1,15 @@
+2026-12-06 01:07:12,968 neurosim.data.volume: medium grid (57, 57, 62), ROI (19, 19, 19), voxels (17, 17, 17)
+2026-12-06 01:11:08,308 neurosim.data.volume: whole-head CT (182, 228, 205) done
+2026-12-06 01:16:44,156 neurosim.data.volume: operator skull_das done
+2026-12-06 01:19:11,032 neurosim.data.volume: operator skull_ct done
+2026-12-06 01:21:37,438 neurosim.data.volume: operator skull_true done
+2026-12-06 01:23:05,312 neurosim.data.volume: operator clean_das done
+  truth: peak activated-region change +0.096
+  skull_das: peak activated-region change +0.170
+  skull_ct: peak activated-region change +0.219
+  skull_true: peak activated-region change +0.246
+  clean_das: peak activated-region change +0.185
+simulated in 991 s; saved outputs/subjects/seed1/run/run3d.h5
+saved outputs/subjects/seed1/run/sim3d.html (26.2 MiB)
+done in 991 s
+saved outputs/subjects/seed1/recon3d in 1224 s

@@ -1,0 +1,20 @@
+{
+ "task": 0,
+ "operator": {
+  "gain_db": 0.0,
+  "shape_error": 0.0,
+  "psf_correlation": 1.0
+ },
+ "log_evidence_per_image": 24999.912213272335,
+ "evidence_sigma": 2.512312132859162e-09,
+ "evidence_at_grid_edge": false,
+ "map_panel": {
+  "r2": 0.9999986788394325,
+  "map_correlation": 0.9999992747427685,
+  "rank_correlation": 0.9999860896645127,
+  "half_max_dice": 1.0,
+  "peak_error_mm": 0.0,
+  "centroid_error_mm": 0.0004213454826968654
+ },
+ "seconds": 20.122794151306152
+}

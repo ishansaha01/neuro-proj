@@ -1,4 +1,35 @@
-# Results and analysis (for the write-up)
+# Results
+
+All numbers here come from simulation. The one-page summary is [`docs/SUMMARY.md`](../docs/SUMMARY.md); each experiment's design, pre-registered thresholds and verdict are in [`docs/PLAN-skull-speed.md`](../docs/PLAN-skull-speed.md), and every change is in the [`ROADMAP.md`](../ROADMAP.md) change log.
+
+## 3D results (as of 6 December 2026)
+
+Copied from `outputs/` on the Mac and on Adroit (`/scratch/network/is1893/{neuro-proj,neuro-proj-speedprior}/outputs`), keeping each file's path under `outputs/`. Only small files are here: result and score JSON, logs (`slurm-*.out`, `*.log`), figures, the scratch scripts that made some of them, the fitted hidden speed fields (`hidden.npy`, 57 × 57 × 62, m/s) and the guided speed maps (`speeds.npz`). Each `result.json` stores its arguments, seed, config hash and git commit.
+
+| Folder | What it holds | Experiment |
+| --- | --- | --- |
+| `sim3d/`, `sim3d_seeds/`, `sim3d_lab/`, `scene3d/`, `3d_preview/`, `demo/` | 3D simulator runs, per-subject decoding, small viewers | D-024 to D-032 |
+| `recon3d/seed0/` | Subject 0's CT-guided reconstruction: method scores, masks, labels, the diffusion (DPS) method scores | D-033, D-034 |
+| `diag/` | Speed-ceiling and hidden-speed blur diagnostics | Plan steps 0 and 1 |
+| `hidden_path/seed0/` | Operators from the CT-visible to the true skull, scored | Experiment 2 |
+| `refine_speed/seed0/` | First skull fit from noisy images | Experiment 4 |
+| `refine_speed/heldout/`, `clean/`, `clean_long/`, `clean_signal/` | Fits with held-out images and on noise-free images (runs A, B, B2, B3) | Experiment 5 |
+| `noise_models/` | Ranking of noise models by evidence | Experiment 7 |
+| `fisher_speed/` | Fisher information of the images in the hidden speed | Experiment 6b |
+| `refine_speed/signal/`, `signal_heldout/` | The speckle-noise fit (the main result) and its held-out check | Experiments 8a, 8b |
+| `refine_speed/seed1_signal/`, `seed2_signal/`, `subjects/` | The same fit on subjects 1 and 2 | Experiment 9 |
+| `refine_speed/blood_subject/`, `blood_known/` | Fits with oracle blood priors | Experiment 10 |
+| `speed_prior/`, `hidden_prior/`, `guide_speed/` | Learned speed prior, its prior ensemble, and the CT-guided learned prior | Experiment 11, 11b |
+| `dps_evidence/` | Diffusion reconstruction at the evidence's noise level | Experiment 12 |
+| `dps_exp13/` | Diffusion with the isotropic data step and 16 samples | Experiment 13 |
+| `structure3d/` | Fourier shell correlation and 3D SSIM of every reconstruction | D-036 |
+| `refine_speed/exp14/` | Fits with wrong prior hyperparameters; **partial, still running** (2 of 9 at copy time) | Experiment 14 |
+| `noisy_change/` | Pooled reconstruction from noisy images | Experiment 15 |
+| `figures/` | Figures for the experiments above | — |
+
+**Not here, because they are too large for git:** the 4913 × 4913 operators (`op_*.npy`, 97 MB each), the simulated runs (`run3d.h5`), the prior training data and checkpoints (`prior3d/`, `speed_prior/speed_prior.pt`), the per-image reconstructions, and the 13–26 MB viewers. They stay in `outputs/` on the Mac and on Adroit until the Google Drive copy (`scripts/push_outputs.sh`) is set up. Experiment 16 (full-wave) has no results yet.
+
+# Earlier snapshot: 2D results (17 November 2026)
 
 This folder holds everything needed to write up the project as it stands on 17 November 2026: figures, result tables, the trained prior, and this summary. It is a snapshot. The living record is elsewhere: every change and its numbers are in the change log of [`ROADMAP.md`](../ROADMAP.md), every design choice is a numbered decision there (D-001 to D-023), and the status of every physics check is in [`evals/REGISTRY.md`](../evals/REGISTRY.md).
 
