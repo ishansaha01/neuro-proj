@@ -307,6 +307,13 @@ The skull fit has only been tested on data from its own bent-ray physics. Subjec
 
 ## 3. Change log
 
+### 2026-12-06 — Animated slices through the true and fitted skulls
+- **What:** new `scripts/animate_skulls3d.py`. For subject 0 it shows the skull's sound speed on the acoustic grid, en face slice by slice: the true skull, the CT-visible start, and the skulls fitted by experiments 8a, 11 and 11b. Each column shows its speed, its error against the true speed, and a side slice with the current depth marked. Inputs are the saved maps (`speeds.npz` of experiments 11 and 11b, 8a's `hidden.npy`). Outputs in `results/figures/skull_maps/`: a static figure at three depths that are at least half skull, a GIF sweeping down through the skull and back, and the scores.
+- **Why:** the user asked for animations of the fitted skulls next to the reconstruction ones.
+- **Check:** RMS speed error and hidden-speed correlation reproduce the recorded values: 8a 141 m/s and 0.83; experiment 11 302 m/s and 0.13; 11b 233 m/s and 0.54.
+- **Files:** `scripts/animate_skulls3d.py`, `results/figures/skull_maps/`, `results/README.md`, `ROADMAP.md`.
+- **Evals:** none added or affected.
+
 ### 2026-12-06 — Image-by-image comparison of experiments 11 to 13, with an animation
 - **What:** new `scripts/animate_recon3d.py`. For subject 0 it shows, side by side: the true blood volume, the sensor's noise-free and noisy power Doppler, the MAP with the fitted (8a), experiment 11 and experiment 11b skulls, and the diffusion reconstructions of experiments 12 and 13c. Each frame has two rows. "As it looks" shows blood volume on the truth's range, with the sensor in dB. "Change from rest" shows every column through `recon.metrics.reconstruction_volumes`, the calibration R² scores, so all columns share one scale. Outputs in `results/figures/recon_comparison/`: a static figure (the two highest- and two lowest-response images and the task-minus-rest map), a 120-frame GIF with the peak voxel's time course, and the R² per column.
 - **Why:** the user asked to see the ground truth, the raw sensor images and each model's output for experiments 11 to 13 on an equal footing, as animations.
